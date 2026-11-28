@@ -346,7 +346,7 @@ export function RichTextContent({ content, className }: RichTextContentProps) {
     <div
       ref={rootRef}
       {...{ [RICH_TEXT_CONTENT_ATTR]: '' }}
-      className={cn('neo-rich-text', className)}
+      className={cn('neo-rich-text pangu-autospace', className)}
       dangerouslySetInnerHTML={{ __html: html }}
     />
   )
