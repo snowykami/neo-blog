@@ -16,6 +16,7 @@ import {
   MoonIcon,
   SendIcon,
   Settings2Icon,
+  SpaceIcon,
   SunIcon,
   Undo2Icon,
 } from 'lucide-react'
@@ -26,6 +27,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -79,6 +81,9 @@ export interface EditorAppBarProps {
   onToggleFocusMode: () => void
   onToggleFullScreen: () => void
   onCopyHtml: () => void
+  onFormatPangu: () => void
+  autoFormatPanguOnSave: boolean
+  onToggleAutoFormatPangu: (checked: boolean) => void
   // 版本：放弃本次修改 / 放弃未发布的修改 / 版本历史
   canRevertSession: boolean
   canDiscardUnpublished: boolean
@@ -134,6 +139,9 @@ export function EditorAppBar(props: EditorAppBarProps) {
     onToggleFocusMode,
     onToggleFullScreen,
     onCopyHtml,
+    onFormatPangu,
+    autoFormatPanguOnSave,
+    onToggleAutoFormatPangu,
     canRevertSession,
     canDiscardUnpublished,
     onRevertSession,
@@ -147,6 +155,7 @@ export function EditorAppBar(props: EditorAppBarProps) {
   const operationT = useOperationT()
   const { resolvedTheme, setTheme } = useTheme()
   const isDark = resolvedTheme === 'dark'
+  const restoreEditorFocusRef = React.useRef(false)
 
   const statusText = isUnpublished
     ? t('status_draft')
@@ -244,7 +253,18 @@ export function EditorAppBar(props: EditorAppBarProps) {
             </Button>
           </DropdownMenuTrigger>
         </EditorTooltip>
-        <DropdownMenuContent align="end" className="min-w-56 rounded-xl p-1">
+        <DropdownMenuContent
+          align="end"
+          className="min-w-56 rounded-xl p-1"
+          onCloseAutoFocus={(event) => {
+            if (restoreEditorFocusRef.current) {
+              restoreEditorFocusRef.current = false
+              event.preventDefault()
+              if (!editor.isDestroyed)
+                editor.commands.focus()
+            }
+          }}
+        >
           <DropdownMenuItem onSelect={onToggleFocusMode} className={cn(focusMode && 'text-primary')}>
             <FocusIcon />
             <span className="flex-1">
@@ -274,6 +294,24 @@ export function EditorAppBar(props: EditorAppBarProps) {
             <FileXIcon />
             {t('revision.discard_unpublished')}
           </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            disabled={readOnly || !!aiBusy}
+            onSelect={() => {
+              restoreEditorFocusRef.current = true
+              onFormatPangu()
+            }}
+          >
+            <SpaceIcon />
+            {t('pangu_format')}
+          </DropdownMenuItem>
+          <DropdownMenuCheckboxItem
+            checked={autoFormatPanguOnSave}
+            onCheckedChange={checked => onToggleAutoFormatPangu(Boolean(checked))}
+            onSelect={e => e.preventDefault()}
+          >
+            {t('pangu_auto_on_save')}
+          </DropdownMenuCheckboxItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={onCopyHtml}>
             <CopyIcon />

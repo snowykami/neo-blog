@@ -24,6 +24,7 @@ import { AIPromptsProvider } from './ai-prompts-context'
 import { EditorAppBar } from './editor-app-bar'
 import { EditorBubbleMenu } from './editor-bubble-menu'
 import { EditorCanvas } from './editor-canvas'
+import { formatShortcut } from './editor-commands'
 import { EditorContextMenu } from './editor-context-menu'
 import { EditorStatusBar } from './editor-status-bar'
 import { EditorTocFloating, EditorTocRail, useEditorToc } from './editor-toc'
@@ -333,6 +334,14 @@ function LoadedShell({
     }
   }
 
+  const handleFormatPangu = React.useCallback(() => {
+    const changed = controller.formatPangu()
+    if (changed)
+      toast.success(t('pangu_formatted', { shortcut: formatShortcut('mod+z') }))
+    else
+      toast.info(t('pangu_unchanged'))
+  }, [controller, t])
+
   const chromeClass = cn('transition-opacity duration-200', focusMode && 'pointer-events-none opacity-0')
 
   return (
@@ -381,6 +390,9 @@ function LoadedShell({
             onToggleFocusMode={() => toggleFocusMode()}
             onToggleFullScreen={toggleFullScreen}
             onCopyHtml={copyHtml}
+            onFormatPangu={handleFormatPangu}
+            autoFormatPanguOnSave={controller.autoFormatPanguOnSave}
+            onToggleAutoFormatPangu={checked => controller.setAutoFormatPanguOnSave(checked)}
             canRevertSession={controller.canRevertSession}
             canDiscardUnpublished={controller.canDiscardUnpublished}
             onRevertSession={() => setRevisionConfirm('session')}

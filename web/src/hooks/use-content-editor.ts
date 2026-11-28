@@ -29,6 +29,7 @@ import { useEditSession } from '@/hooks/use-edit-session'
 import { useUnsavedChangesWarning } from '@/hooks/use-editor-helpers'
 import { useErrorMessageT, useOperationT } from '@/hooks/use-translations'
 import { createContentExtensions } from '@/lib/tiptap-extensions'
+import { formatEditorPangu } from '@/lib/tiptap-pangu'
 import { mergeRemoteContent } from '@/lib/tiptap-remote-sync'
 import { MAX_FILE_SIZE, MAX_VIDEO_FILE_SIZE } from '@/lib/tiptap-utils'
 import { compressImage, DEFAULT_COMPRESS_LEVEL } from '@/utils/client/image-compress'
@@ -88,6 +89,7 @@ function snapshotContent(ed: Editor): SavedContent {
 // 停止输入后自动保存的延迟；定时器作为兜底，同时用于检查编辑会话
 const AUTOSAVE_DEBOUNCE_MS = 2000
 const AUTOSAVE_INTERVAL_MS = 10_000
+const AUTO_PANGU_STORAGE_KEY = 'neo-blog:editor:auto-pangu-on-save'
 
 interface UpdateArgs {
   id: number
@@ -357,6 +359,31 @@ export function useContentEditor(kind: ContentKind, routeId: string, initialDoc?
   // 已保存的草稿与已发布的正文，用于判断“有未发布的修改”
   const [savedHtml, setSavedHtml] = useState<string | null>(null)
   const [publishedHtml, setPublishedHtml] = useState<string | null>(null)
+  // 手动保存或发布前自动执行盘古之白（默认关闭，持久化到 localStorage）
+  const [autoFormatPanguOnSave, setAutoFormatPanguState] = useState(false)
+  const autoFormatPanguRef = useRef(false)
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(AUTO_PANGU_STORAGE_KEY) === '1'
+      autoFormatPanguRef.current = stored
+      setAutoFormatPanguState(stored)
+    }
+    catch {}
+  }, [])
+  const setAutoFormatPanguOnSave = useCallback((next?: boolean) => {
+    setAutoFormatPanguState((prev) => {
+      const value = next ?? !prev
+      autoFormatPanguRef.current = value
+      try {
+        if (value)
+          window.localStorage.setItem(AUTO_PANGU_STORAGE_KEY, '1')
+        else
+          window.localStorage.removeItem(AUTO_PANGU_STORAGE_KEY)
+      }
+      catch {}
+      return value
+    })
+  }, [])
 
   // 同一内容同时只允许最新打开的编辑页保存，被顶掉后只读；有 SSR 初始文档时提前用其 id 申请编辑会话
   const editSession = useEditSession(kind, doc?.id ?? pendingDoc?.id ?? 0)
@@ -558,6 +585,7 @@ export function useContentEditor(kind: ContentKind, routeId: string, initialDoc?
   savedHtmlRef.current = savedHtml
   const savingRef = useRef(false)
   const pendingSaveRef = useRef(false)
+  const pendingManualSaveRef = useRef(false)
   // 合并他人修改的状态（见下方 syncRemote）：进行中、期间又有新事件，以及最近一次远端保存来自哪个外部 AI 工具
   const syncingRef = useRef(false)
   const pendingSyncRef = useRef(false)
@@ -578,8 +606,16 @@ export function useContentEditor(kind: ContentKind, routeId: string, initialDoc?
   const isDirtyRef = useRef(isDirty)
   isDirtyRef.current = isDirty
 
+  /** 在当前正文文档上执行单步可 Ctrl+Z 撤销的盘古之白排版；无变更或只读/锁定时返回 false */
+  const formatPangu = useCallback((): boolean => {
+    if (!editor || editor.isDestroyed || editorStaleRef.current || readOnlyRef.current || aiBusyRef.current)
+      return false
+    return formatEditorPangu(editor)
+  }, [editor])
+
   // 草稿冲突时合并最新草稿（定义见下方），保存失败后调用
   const syncRemoteRef = useRef<() => Promise<void>>(async () => {})
+  const saveRef = useRef<(options?: { manual?: boolean, flush?: boolean, keepalive?: boolean, content?: SavedContent, retryFailedMeta?: boolean }) => Promise<boolean>>(async () => false)
   // content：要保存的正文快照（离开编辑页时编辑器随后会被销毁，由调用方先取下）；未传时读取编辑器，AI 写作中读取打开面板时的正文
   // retryFailedMeta：重新提交上次保存失败的元信息（点返回离开前用：自动保存会跳过它，不重试的话会当作没有修改直接离开，丢掉这些修改）
   const save = useCallback(async ({ manual = false, flush = false, keepalive = false, content, retryFailedMeta = false }: { manual?: boolean, flush?: boolean, keepalive?: boolean, content?: SavedContent, retryFailedMeta?: boolean } = {}): Promise<boolean> => {
@@ -590,21 +626,23 @@ export function useContentEditor(kind: ContentKind, routeId: string, initialDoc?
       scheduleAutosaveRef.current()
       return false
     }
+    // 正在合并他人的修改或已有保存在途：先挂起请求，等当前合并/保存结束后再执行，避免提前执行 formatPangu 伪造三方合并冲突
+    if (syncingRef.current || savingRef.current) {
+      pendingSaveRef.current = true
+      if (manual)
+        pendingManualSaveRef.current = true
+      return false
+    }
+    // 仅在手动保存（严禁在自动保存、离开补存/keepalive 卸载保存中触发）且开启开关时，在快照前执行盘古之白
+    if (manual && !flush && !keepalive && !content && !aiBusyRef.current && autoFormatPanguRef.current) {
+      formatPangu()
+    }
     const source = content ?? (aiBusyRef.current ? aiBaseRef.current : null)
     // 编辑器在保存过程中可能被销毁（离开编辑页），此时读不到内容
     const readContent = (): SavedContent | null => source ?? (editor && !editor.isDestroyed && !editorStaleRef.current ? snapshotContent(editor) : null)
     const current = aiBusyRef.current && !source ? null : readContent()
     if (!current)
       return false
-    // 正在合并他人的修改：合并结束后会重新安排保存
-    if (syncingRef.current) {
-      pendingSaveRef.current = true
-      return false
-    }
-    if (savingRef.current) {
-      pendingSaveRef.current = true
-      return false
-    }
     if (autosaveTimerRef.current) {
       window.clearTimeout(autosaveTimerRef.current)
       autosaveTimerRef.current = null
@@ -685,14 +723,18 @@ export function useContentEditor(kind: ContentKind, routeId: string, initialDoc?
     finally {
       savingRef.current = false
       setSaving(false)
-      if (pendingSaveRef.current) {
+      if (pendingManualSaveRef.current && !readOnlyRef.current && !unmountedRef.current) {
+        pendingManualSaveRef.current = false
+        pendingSaveRef.current = false
+        void saveRef.current({ manual: true })
+      }
+      else if (pendingSaveRef.current) {
         pendingSaveRef.current = false
         scheduleAutosaveRef.current()
       }
     }
-  }, [editor, doc, canSave, adapter, sessionId, operationT, errorMessageT, markTakenOver])
+  }, [editor, doc, canSave, adapter, sessionId, operationT, errorMessageT, markTakenOver, formatPangu])
 
-  const saveRef = useRef(save)
   saveRef.current = save
 
   // 离开编辑页前（隐藏/关闭标签页、点返回、SPA 跳走卸载）把待保存的修改立即写入，不让防抖窗口内的编辑丢掉
@@ -742,6 +784,7 @@ export function useContentEditor(kind: ContentKind, routeId: string, initialDoc?
     unmountedRef.current = false
     return () => {
       unmountedRef.current = true
+      pendingManualSaveRef.current = false
       if (autosaveTimerRef.current) {
         window.clearTimeout(autosaveTimerRef.current)
         autosaveTimerRef.current = null
@@ -927,7 +970,12 @@ export function useContentEditor(kind: ContentKind, routeId: string, initialDoc?
     }
     finally {
       syncingRef.current = false
-      if (pendingSaveRef.current && !readOnlyRef.current) {
+      if (pendingManualSaveRef.current && !readOnlyRef.current && !unmountedRef.current) {
+        pendingManualSaveRef.current = false
+        pendingSaveRef.current = false
+        void saveRef.current({ manual: true })
+      }
+      else if (pendingSaveRef.current && !readOnlyRef.current) {
         pendingSaveRef.current = false
         scheduleAutosaveRef.current()
       }
@@ -964,18 +1012,39 @@ export function useContentEditor(kind: ContentKind, routeId: string, initialDoc?
       toast.error(postEditT('title_required'))
       return false
     }
-    // 正在上传的占位块不发布（与保存一致）
-    const { html, doc: savedDoc } = snapshotContent(editor)
-    const patch = diffMeta(currentMeta, savedMetaRef.current)
+    if (autosaveTimerRef.current) {
+      window.clearTimeout(autosaveTimerRef.current)
+      autosaveTimerRef.current = null
+    }
     setPublishing(true)
     try {
+      // 等待飞行中的自动保存或远端合并先落定，避免用过期 baseDraftVersion 自冲突触发伪 409
+      if (savingRef.current || syncingRef.current)
+        await waitForSaveSettled(() => savingRef.current || syncingRef.current)
+      if (!editor || editor.isDestroyed || editorStaleRef.current || readOnlyRef.current || aiBusyRef.current)
+        return false
+
+      // 开启自动盘古之白时，在发布快照前先格式化正文，并清掉事务派发顺带安排的防抖自动保存
+      if (autoFormatPanguRef.current)
+        formatPangu()
+      if (autosaveTimerRef.current) {
+        window.clearTimeout(autosaveTimerRef.current)
+        autosaveTimerRef.current = null
+      }
+
+      // 正在上传的占位块不发布（与保存一致）
+      const latestMeta = metaRef.current
+      const { html, doc: savedDoc } = snapshotContent(editor)
+      const patch = diffMeta(latestMeta, savedMetaRef.current)
       const res = await adapter.update({ id: doc.id, draftContent: html, content: html, meta: patch ?? {}, sessionId, baseDraftVersion: baseVersionRef.current })
       baseVersionRef.current = res.data.draftVersion
       baseDocRef.current = savedDoc
       setSavedHtml(html)
+      savedHtmlRef.current = html
       setPublishedHtml(html)
       if (patch) {
         const appliedPatch = patch
+        savedMetaRef.current = { ...savedMetaRef.current, ...appliedPatch }
         setSavedMeta(prev => ({ ...prev, ...appliedPatch }))
         setDoc(prev => (prev ? adapter.mergeMeta(prev, appliedPatch) : prev))
       }
@@ -1000,6 +1069,8 @@ export function useContentEditor(kind: ContentKind, routeId: string, initialDoc?
         toast.warning(t('remote.publish_conflict'))
         return false
       }
+      if (!unmountedRef.current && !readOnlyRef.current && !editor.isDestroyed && snapshotContent(editor).html !== savedHtmlRef.current)
+        scheduleAutosaveRef.current()
       const message = errorMessageT(error)
       toast.error(message ? `${operationT('publish_failed')}: ${message}` : operationT('publish_failed'))
       return false
@@ -1007,7 +1078,7 @@ export function useContentEditor(kind: ContentKind, routeId: string, initialDoc?
     finally {
       setPublishing(false)
     }
-  }, [editor, doc, canSave, publishing, adapter, sessionId, operationT, postEditT, errorMessageT, markTakenOver, t])
+  }, [editor, doc, canSave, publishing, adapter, sessionId, operationT, postEditT, errorMessageT, markTakenOver, t, formatPangu])
 
   // ---------- 接管 ----------
   // 重新申请会话并加载服务端最新内容（本地未保存的内容以服务端为准）
@@ -1034,6 +1105,7 @@ export function useContentEditor(kind: ContentKind, routeId: string, initialDoc?
       autosaveTimerRef.current = null
     }
     pendingSaveRef.current = false
+    pendingManualSaveRef.current = false
     for (let i = 0; savingRef.current && i < 100; i++)
       await new Promise(resolve => window.setTimeout(resolve, 50))
     try {
@@ -1131,6 +1203,9 @@ export function useContentEditor(kind: ContentKind, routeId: string, initialDoc?
     uiActionsRef,
     aiBusy,
     setAiBusy,
+    formatPangu,
+    autoFormatPanguOnSave,
+    setAutoFormatPanguOnSave,
   }
 }
 

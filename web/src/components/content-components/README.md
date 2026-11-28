@@ -10,7 +10,7 @@
 - **盘古之白兼容（`pangu-autospace`）**：
   - 博客正文的盘古之白通过 [globals.css](../../app/globals.css) 中的纯 CSS `text-autospace: normal` 实现（不改动实际文本内容）。
   - `RichTextContent` 根节点默认自带 `neo-rich-text pangu-autospace` 类名，确保组件无论渲染在文章正文内，还是侧边栏、编辑器属性弹窗预览等独立上下文中，中英文/数字混排均自动保留间距。
-  - 代码（`pre` / `code` / `kbd` / `samp`）、数学公式（`.katex`）以及自带内间距的元素（`a`、`[data-annotation]`）会按全局 `.pangu-autospace` 规则保持 `no-autospace`。
+  - 代码（`pre` / `code` / `kbd` / `samp`）与数学公式（`.katex`）会按全局 `.pangu-autospace` 规则保持 `no-autospace`；链接（`a`）与行内注释（`[data-annotation]`）无左右内间距，正常参与自动留白。
 
 ## 2. 包体隔离与清单同步
 
