@@ -269,4 +269,36 @@ describe('friend-card 技术栈展示与双端悬浮窗', () => {
       root.unmount()
     })
   })
+
+  it('存在 lastPostAt 时展示确定性的 YYYY-MM-DD 最近更新日期，且不污染 .cf-friends-name 爬虫节点', async () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+
+    await act(async () => {
+      root.render(
+        React.createElement(NextIntlClientProvider, {
+          locale: 'zh',
+          messages: zhMessages,
+          children: React.createElement(FriendCard, {
+            item: {
+              name: 'Alice 博客',
+              url: 'https://alice.example.com',
+              avatar: 'https://alice.example.com/avatar.png',
+              description: '技术与随笔',
+              colorKey: 'sky',
+              lastPostAt: '2026-11-28T16:30:00Z',
+            },
+          }),
+        }),
+      )
+    })
+
+    expect(container.querySelector('.cf-friends-name')?.textContent).toBe('Alice 博客')
+    expect(container.textContent).toContain('2026-11-28')
+
+    await act(async () => {
+      root.unmount()
+    })
+  })
 })

@@ -408,7 +408,7 @@ func TestFriendLinkReorderAndSortMode(t *testing.T) {
 		t.Fatalf("moving link to group2 should append after otherLink (%d), got %+v err=%v", otherLink.SortOrder, movedAlpha, err)
 	}
 
-	// 5. 排序工作台嵌套 Group 结构与排序模式校验（?sort=activity 未接入前公开接口同样回退返回 manual）
+	// 5. 排序工作台嵌套 Group 结构与排序模式切换校验（支持 manual 与 activity）
 	overview, err := svc.AdminGetSortOverview(userCtx(admin))
 	if err != nil || overview.SortMode != model.FriendSortModeManual || len(overview.Groups) < 2 {
 		t.Fatalf("sort overview failed: %+v err=%v", overview, err)
@@ -420,15 +420,18 @@ func TestFriendLinkReorderAndSortMode(t *testing.T) {
 		t.Fatalf("overview group[0] links order mismatch: %+v", overview.Groups[0].Links)
 	}
 
-	pubActivityFallback, svcerr := svc.ListPublicFriends(context.Background(), group1.Slug, "activity")
-	if svcerr != nil || pubActivityFallback.SortMode != model.FriendSortModeManual {
-		t.Fatalf("expected ?sort=activity to coerce to manual before RSS integration, got %+v err=%v", pubActivityFallback, svcerr)
+	pubActivity, svcerr := svc.ListPublicFriends(context.Background(), group1.Slug, "activity")
+	if svcerr != nil || pubActivity.SortMode != model.FriendSortModeActivity {
+		t.Fatalf("expected ?sort=activity to return activity sort mode, got %+v err=%v", pubActivity, svcerr)
 	}
 
+	if mode, err := svc.AdminUpdateSortMode(userCtx(admin), &dto.AdminUpdateFriendSortModeReq{SortMode: "activity"}); err != nil || mode != "activity" {
+		t.Fatalf("set activity sort mode failed: mode=%q err=%v", mode, err)
+	}
 	if mode, err := svc.AdminUpdateSortMode(userCtx(admin), &dto.AdminUpdateFriendSortModeReq{SortMode: "manual"}); err != nil || mode != "manual" {
 		t.Fatalf("set manual sort mode failed: mode=%q err=%v", mode, err)
 	}
-	if _, err := svc.AdminUpdateSortMode(userCtx(admin), &dto.AdminUpdateFriendSortModeReq{SortMode: "activity"}); err == nil || err.Message != "friend_sort_activity_pending_rss" {
-		t.Fatalf("expected friend_sort_activity_pending_rss for activity mode before RSS, got %v", err)
+	if _, err := svc.AdminUpdateSortMode(userCtx(admin), &dto.AdminUpdateFriendSortModeReq{SortMode: "invalid"}); err == nil || err.Message != "invalid_friend_sort_mode" {
+		t.Fatalf("expected invalid_friend_sort_mode, got %v", err)
 	}
 }

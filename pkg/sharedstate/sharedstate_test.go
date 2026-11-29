@@ -394,3 +394,58 @@ func TestMemoryEvictionProtectsLocksAndLeases(t *testing.T) {
 		t.Fatalf("migration lease key was evicted: v=%q ok=%v", v, ok)
 	}
 }
+
+func TestZSetContract(t *testing.T) {
+	for name, use := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			use()
+
+			if items, exists, err := ZRevRangeWithScores("rank:g1", 0, -1); err != nil || exists || len(items) != 0 {
+				t.Fatalf("missing zset: items=%v exists=%v err=%v", items, exists, err)
+			}
+
+			if err := ZAdd("rank:g1", time.Minute,
+				ZMember{Member: "10", Score: 100},
+				ZMember{Member: "20", Score: 300},
+				ZMember{Member: "30", Score: 200},
+			); err != nil {
+				t.Fatal(err)
+			}
+
+			// 更新单个成员分数并验证逆序排列
+			if err := ZAdd("rank:g1", time.Minute, ZMember{Member: "10", Score: 500}); err != nil {
+				t.Fatal(err)
+			}
+			got, exists, err := ZRevRange("rank:g1", 0, -1)
+			if err != nil || !exists || strings.Join(got, ",") != "10,20,30" {
+				t.Fatalf("ZRevRange = %v exists=%v err=%v", got, exists, err)
+			}
+
+			// 移除成员
+			if err := ZRem("rank:g1", "20"); err != nil {
+				t.Fatal(err)
+			}
+			got, exists, err = ZRevRange("rank:g1", 0, -1)
+			if err != nil || !exists || strings.Join(got, ",") != "10,30" {
+				t.Fatalf("after ZRem = %v exists=%v err=%v", got, exists, err)
+			}
+
+			// 原子替换与短 TTL 过期
+			if err := ZReplace("rank:g1", 60*time.Millisecond,
+				ZMember{Member: "a", Score: 10},
+				ZMember{Member: "b", Score: 10},
+			); err != nil {
+				t.Fatal(err)
+			}
+			got, exists, err = ZRevRange("rank:g1", 0, 0)
+			if err != nil || !exists || len(got) != 1 || got[0] != "b" {
+				t.Fatalf("ZReplace tie & slice = %v exists=%v err=%v", got, exists, err)
+			}
+
+			time.Sleep(120 * time.Millisecond)
+			if _, exists, err := ZRevRange("rank:g1", 0, -1); err != nil || exists {
+				t.Fatalf("expected zset to expire, exists=%v err=%v", exists, err)
+			}
+		})
+	}
+}

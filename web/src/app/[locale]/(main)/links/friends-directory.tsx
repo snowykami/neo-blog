@@ -5,6 +5,7 @@ import type {
   FriendColorKey,
   FriendGroupPresetKey,
   FriendLinkMine,
+  FriendSortMode,
   FriendStatus,
   MyFriendLinksData,
   PublicFriendsData,
@@ -19,9 +20,11 @@ import {
   GlobeIcon,
   LayoutGridIcon,
   Link2Icon,
+  ListOrderedIcon,
   Loader2Icon,
   PencilIcon,
   PlusIcon,
+  RssIcon,
   ShuffleIcon,
   SparklesIcon,
   Trash2Icon,
@@ -63,12 +66,14 @@ import copyToClipboard from '@/lib/clipboard'
 import { cn } from '@/lib/utils'
 import {
   EMPTY_FRIEND_AUTO_META,
+  formatFriendPostDate,
   isPreviewableAvatarUrl,
   isRelatedFriendUrlHost,
   normalizeFriendUrlHost,
   parseFriendTextSnippet,
   pickFriendColorFromSeed,
   resolveAutofillOptionalFields,
+  sortFriendLinksInGroup,
 } from '@/models/friend'
 import { isAdmin } from '@/utils/common/permission'
 
@@ -140,8 +145,10 @@ export function FriendsDirectory({ initialData }: { initialData: PublicFriendsDa
   const { siteInfo: runtimeSiteInfo } = useSiteInfo()
 
   const [publicData, setPublicData] = useState<PublicFriendsData>(initialData)
+  const [sortMode, setSortMode] = useState<FriendSortMode>(initialData.sortMode ?? 'manual')
   useEffect(() => {
     setPublicData(initialData)
+    setSortMode(initialData.sortMode ?? 'manual')
   }, [initialData])
   const [activeGroupTab, setActiveGroupTab] = useState<string>('all')
   const [copyFormat, setCopyFormat] = useState<CopyFormat>('text')
@@ -168,7 +175,13 @@ export function FriendsDirectory({ initialData }: { initialData: PublicFriendsDa
     setClientOrigin(window.location.origin)
   }, [])
 
-  const groups = publicData.groups
+  const groups = useMemo(
+    () => publicData.groups.map(g => ({
+      ...g,
+      links: sortFriendLinksInGroup(g.links, sortMode),
+    })),
+    [publicData.groups, sortMode],
+  )
   const allLinks = useMemo(() => groups.flatMap(g => g.links), [groups])
 
   const resolvedSiteCard = useMemo(() => {
@@ -663,6 +676,34 @@ export function FriendsDirectory({ initialData }: { initialData: PublicFriendsDa
           <p className="text-sm wrap-anywhere text-muted-foreground">{t('subtitle')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+          {allLinks.length > 1 && (
+            <div
+              role="group"
+              aria-label={t('sort_aria')}
+              className={cn(tabsListVariants({ variant: 'default' }), 'h-8 p-0.5')}
+            >
+              <button
+                type="button"
+                data-state={sortMode === 'manual' ? 'active' : 'inactive'}
+                aria-pressed={sortMode === 'manual'}
+                onClick={() => setSortMode('manual')}
+                className={cn(tabsTriggerVariants({ variant: 'default' }), 'h-7 gap-1 px-2.5 text-xs')}
+              >
+                <ListOrderedIcon className="size-3.5" aria-hidden />
+                <span>{t('sort_manual')}</span>
+              </button>
+              <button
+                type="button"
+                data-state={sortMode === 'activity' ? 'active' : 'inactive'}
+                aria-pressed={sortMode === 'activity'}
+                onClick={() => setSortMode('activity')}
+                className={cn(tabsTriggerVariants({ variant: 'default' }), 'h-7 gap-1 px-2.5 text-xs')}
+              >
+                <RssIcon className="size-3.5" aria-hidden />
+                <span>{t('sort_activity')}</span>
+              </button>
+            </div>
+          )}
           {allLinks.length > 0 && (
             <Button type="button" variant="outline" size="sm" onClick={handleRandomVisit}>
               <ShuffleIcon className="size-4" />
@@ -887,6 +928,12 @@ export function FriendsDirectory({ initialData }: { initialData: PublicFriendsDa
                                     {item.name}
                                   </a>
                                   {renderStatusBadge(item.status)}
+                                  {formatFriendPostDate(item.lastPostAt) && (
+                                    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+                                      <RssIcon className="size-3 shrink-0" aria-hidden />
+                                      <span>{t('last_post_at', { date: formatFriendPostDate(item.lastPostAt)! })}</span>
+                                    </span>
+                                  )}
                                 </div>
                                 {item.reviewNote
                                   ? (

@@ -110,6 +110,7 @@ import { useErrorMessageT, useOperationT } from '@/hooks/use-translations'
 import { cn } from '@/lib/utils'
 import {
   EMPTY_FRIEND_AUTO_META,
+  formatFriendPostDate,
   FRIEND_GROUP_PRESETS,
   FRIEND_STATUSES,
   isPreviewableAvatarUrl,
@@ -1248,6 +1249,7 @@ export function FriendManage() {
                               healthStatus: item.healthStatus,
                               latencyMs: item.latencyMs,
                               techStack: item.techStack,
+                              lastPostAt: item.lastPostAt,
                             }}
                           />
                           <a
@@ -1324,11 +1326,18 @@ export function FriendManage() {
                                   </Badge>
                                 )}
                           </div>
-                          {item.lastCheckedAt && (
-                            <span className="text-xs text-muted-foreground">
-                              {format.dateTime(new Date(item.lastCheckedAt), { dateStyle: 'short', timeStyle: 'short' })}
-                            </span>
-                          )}
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                            {formatFriendPostDate(item.lastPostAt) && (
+                              <span className="tabular-nums">
+                                {t('last_post_label', { date: formatFriendPostDate(item.lastPostAt)! })}
+                              </span>
+                            )}
+                            {item.lastCheckedAt && (
+                              <span>
+                                {format.dateTime(new Date(item.lastCheckedAt), { dateStyle: 'short', timeStyle: 'short' })}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </TableCell>
 
@@ -1476,21 +1485,25 @@ export function FriendManage() {
               <button
                 type="button"
                 aria-pressed={sortMode === 'activity'}
-                disabled
-                aria-disabled="true"
+                disabled={savingSortMode}
+                onClick={() => handleChangeSortMode('activity')}
                 className={cn(
-                  'flex min-w-0 cursor-not-allowed flex-col items-start gap-1.5 rounded-xl border border-dashed bg-muted/25 p-3.5 text-left opacity-80',
-                  sortMode === 'activity' && 'border-primary/60 bg-primary/[0.04] ring-1 ring-primary/25',
+                  'flex min-w-0 flex-col items-start gap-1.5 rounded-xl border p-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60',
+                  sortMode === 'activity'
+                    ? 'border-primary/60 bg-primary/[0.04] ring-1 ring-primary/25'
+                    : 'bg-background/60 hover:bg-muted/50',
                 )}
               >
                 <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex min-w-0 items-center gap-2 text-sm font-medium text-foreground/85">
-                    <RssIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                  <span className="inline-flex min-w-0 items-center gap-2 text-sm font-medium">
+                    <RssIcon className="size-4 shrink-0 text-primary" aria-hidden />
                     <span className="wrap-anywhere">{t('sort_mode_activity')}</span>
                   </span>
-                  <Badge variant="secondary" className="shrink-0 text-[11px]">
-                    {t('sort_mode_pending_rss_badge')}
-                  </Badge>
+                  {sortMode === 'activity' && (
+                    <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                      <CheckIcon className="size-3" aria-hidden />
+                    </span>
+                  )}
                 </div>
                 <p className="text-xs leading-relaxed wrap-anywhere text-muted-foreground">
                   {t('sort_mode_activity_desc')}
@@ -1623,6 +1636,13 @@ export function FriendManage() {
                                       </div>
                                       <div className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
                                         <span className="min-w-0 truncate font-mono">{item.url}</span>
+                                        {formatFriendPostDate(item.lastPostAt) && (
+                                          <span className="hidden shrink-0 tabular-nums sm:inline">
+                                            ·
+                                            {' '}
+                                            {t('last_post_label', { date: formatFriendPostDate(item.lastPostAt)! })}
+                                          </span>
+                                        )}
                                         {item.description && (
                                           <span className="hidden min-w-0 truncate md:inline">
                                             ·

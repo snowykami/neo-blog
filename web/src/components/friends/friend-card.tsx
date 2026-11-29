@@ -8,14 +8,14 @@ import type {
   FriendTechCategory,
   FriendTechItem,
 } from '@/models/friend'
-import { InfoIcon, XIcon } from 'lucide-react'
+import { InfoIcon, RssIcon, XIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ImageAvatar } from '@/components/common/avatar'
 import { FriendTechIcon, getFriendTechVisualMeta } from '@/components/friends/friend-tech-icon'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
-import { FRIEND_TECH_CATEGORIES, resolveFriendPalette } from '@/models/friend'
+import { formatFriendPostDate, FRIEND_TECH_CATEGORIES, resolveFriendPalette } from '@/models/friend'
 import './friend-card.css'
 
 const HOVER_OPEN_DELAY_MS = 60
@@ -31,6 +31,7 @@ export interface FriendCardItem {
   healthStatus?: FriendHealthStatus
   latencyMs?: number
   techStack?: FriendTechItem[]
+  lastPostAt?: string | null
 }
 
 export function useFriendPresetTranslator() {
@@ -154,11 +155,13 @@ function FriendTechPopover({
   techStack,
   healthStatus = 'unknown',
   latencyMs = 0,
+  lastPostDate = null,
 }: {
   siteName: string
   techStack: FriendTechItem[]
   healthStatus?: FriendHealthStatus
   latencyMs?: number
+  lastPostDate?: string | null
 }) {
   const t = useTranslations('Friends')
   const [open, setOpen] = useState(false)
@@ -382,6 +385,13 @@ function FriendTechPopover({
               </div>
             ))}
           </div>
+
+          {lastPostDate && (
+            <div className="flex items-center gap-1.5 border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
+              <RssIcon aria-hidden="true" className="size-3 shrink-0" />
+              <span className="truncate tabular-nums">{t('last_post_at', { date: lastPostDate })}</span>
+            </div>
+          )}
         </div>
       </PopoverContent>
     </Popover>
@@ -410,6 +420,7 @@ export function FriendCard({
   const techStack = useMemo(() => normalizeTechStack(item.techStack), [item.techStack])
   const hasTechStack = techStack.length > 0
   const hasSignal = Boolean(item.healthStatus && item.healthStatus !== 'unknown')
+  const lastPostDate = useMemo(() => formatFriendPostDate(item.lastPostAt), [item.lastPostAt])
 
   let textRightPadClass = 'pr-1'
   if (hasTechStack && hasSignal)
@@ -443,6 +454,12 @@ export function FriendCard({
         <div className="mt-0.5 line-clamp-2 text-xs leading-snug wrap-anywhere text-(--fl-desc)">
           {item.description || t('no_description')}
         </div>
+        {lastPostDate && (
+          <div className="mt-1 flex items-center gap-1 text-[11px] leading-none text-(--fl-desc) opacity-80">
+            <RssIcon aria-hidden="true" className="size-2.5 shrink-0" />
+            <span className="truncate tabular-nums">{t('last_post_at', { date: lastPostDate })}</span>
+          </div>
+        )}
       </div>
     </>
   )
@@ -481,6 +498,7 @@ export function FriendCard({
               techStack={techStack}
               healthStatus={item.healthStatus}
               latencyMs={item.latencyMs}
+              lastPostDate={lastPostDate}
             />
           )}
           {hasSignal && (

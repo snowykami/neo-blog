@@ -37,6 +37,7 @@ type FriendTechItem struct {
 
 // FriendLinkPublicDto 前台公开展示的友链（物理隔离审核备注、反链状态、提交人等内部字段）
 type FriendLinkPublicDto struct {
+	LastPostAt   *time.Time       `json:"last_post_at"`
 	Name         string           `json:"name"`
 	URL          string           `json:"url"`
 	Avatar       string           `json:"avatar"`
@@ -56,6 +57,7 @@ type FriendLinkPublicDto struct {
 type FriendLinkMineDto struct {
 	CreatedAt    time.Time        `json:"created_at"`
 	UpdatedAt    time.Time        `json:"updated_at"`
+	LastPostAt   *time.Time       `json:"last_post_at"`
 	Name         string           `json:"name"`
 	URL          string           `json:"url"`
 	Avatar       string           `json:"avatar"`
@@ -79,6 +81,7 @@ type FriendLinkAdminDto struct {
 	UpdatedAt      time.Time        `json:"updated_at"`
 	User           *PublicUserDto   `json:"user,omitempty"`
 	LastCheckedAt  *time.Time       `json:"last_checked_at"`
+	LastPostAt     *time.Time       `json:"last_post_at"`
 	Name           string           `json:"name"`
 	URL            string           `json:"url"`
 	Avatar         string           `json:"avatar"`

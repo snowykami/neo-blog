@@ -3587,8 +3587,8 @@
       "sort_mode_desc": "/links ページの各グループ内におけるリンクのデフォルト表示順を設定します。",
       "sort_mode_manual": "手動デフォルト順",
       "sort_mode_manual_desc": "下でドラッグ編集したグループ内の並び順で固定表示します",
-      "sort_mode_activity": "更新頻度順",
-      "sort_mode_activity_desc": "今後の RSS フィード連携後、最新記事や更新頻度に応じた自動並び替えに対応予定",
+      "sort_mode_activity": "最新更新順",
+      "sort_mode_activity_desc": "各グループ内で RSS の最新記事日時順に自動ソートします（RSS 未取得時は手動順を維持）",
       "sort_mode_pending_rss_badge": "RSS 連携予定",
       "sort_mode_saved": "デフォルトの並び順モードを更新しました",
       "links_sort_title": "グループ内リンクのドラッグ並び替え",
@@ -3623,7 +3623,8 @@
       "backlink_alias_active_label": "有効な別名",
       "backlink_alias_load_failed": "リンク設定の読み込みに失敗しました。再読み込みしてから編集してください。",
       "backlink_alias_retry": "再読み込み",
-      "backlink_alias_saved": "リンク設定を保存しました"
+      "backlink_alias_saved": "リンク設定を保存しました",
+      "last_post_label": "最新記事: {date}"
     }
   },
   "NotificationDelivery": {
@@ -5520,7 +5521,11 @@
     "submit_update": "変更を保存して再審査へ",
     "submit_apply": "リンクを申請する",
     "update_submitted": "変更を送信しました。審査をお待ちください",
-    "create_submitted": "リンク申請を送信しました"
+    "create_submitted": "リンク申請を送信しました",
+    "sort_aria": "リンクの並び順",
+    "sort_manual": "標準順",
+    "sort_activity": "最新更新順",
+    "last_post_at": "最終更新 {date}"
   },
   "OAuth": {
     "title": "「{client}」へのアクセスを許可",

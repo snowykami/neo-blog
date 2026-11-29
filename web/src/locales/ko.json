@@ -3587,8 +3587,8 @@
       "sort_mode_desc": "/links 페이지의 각 그룹 내 링크 기본 표시 순서를 제어합니다.",
       "sort_mode_manual": "수동 기본 정렬",
       "sort_mode_manual_desc": "아래 각 그룹에서 드래그로 배치한 순서대로 고정 표시합니다",
-      "sort_mode_activity": "업데이트 빈도 정렬",
-      "sort_mode_activity_desc": "추후 RSS 피드 연동 후 최근 글 작성 및 업데이트 활동도에 따라 자동 정렬을 지원합니다",
+      "sort_mode_activity": "최근 업데이트순",
+      "sort_mode_activity_desc": "각 그룹 내에서 RSS 최신 글 발행 시간순으로 자동 정렬합니다 (RSS 미확인 시 수동 순서 유지)",
       "sort_mode_pending_rss_badge": "RSS 연동 예정",
       "sort_mode_saved": "링크 기본 정렬 방식이 업데이트되었습니다",
       "links_sort_title": "그룹 내 링크 드래그 정렬",
@@ -3623,7 +3623,8 @@
       "backlink_alias_active_label": "적용 중인 별칭",
       "backlink_alias_load_failed": "친구 링크 설정을 불러오지 못했습니다. 다시 시도한 후 편집해 주세요.",
       "backlink_alias_retry": "다시 불러오기",
-      "backlink_alias_saved": "친구 링크 설정이 저장되었습니다"
+      "backlink_alias_saved": "친구 링크 설정이 저장되었습니다",
+      "last_post_label": "최근 글: {date}"
     }
   },
   "NotificationDelivery": {
@@ -5520,7 +5521,11 @@
     "submit_update": "수정 저장 및 재심사 요청",
     "submit_apply": "친구 링크 신청",
     "update_submitted": "수정 사항이 제출되었으며 심사를 기다리고 있습니다",
-    "create_submitted": "친구 링크 신청이 제출되었습니다"
+    "create_submitted": "친구 링크 신청이 제출되었습니다",
+    "sort_aria": "링크 정렬 방식",
+    "sort_manual": "기본순",
+    "sort_activity": "최근 업데이트순",
+    "last_post_at": "최근 글 {date}"
   },
   "OAuth": {
     "title": "\"{client}\" 접근 허용",

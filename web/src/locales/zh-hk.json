@@ -3587,8 +3587,8 @@
       "sort_mode_desc": "控制前台 /links 頁面各分組內友鏈的預設展示順序。",
       "sort_mode_manual": "手動預設排序",
       "sort_mode_manual_desc": "按下方各分組內拖曳編排的先後順序固定展示",
-      "sort_mode_activity": "更新頻次排序",
-      "sort_mode_activity_desc": "後續接入友鏈 RSS 訂閱後，支援按最近發文與更新活躍度自動排序",
+      "sort_mode_activity": "最近更新排序",
+      "sort_mode_activity_desc": "按各分組內友鏈 RSS 最新文章時間由新至舊自動排序（無 RSS 時間保持手動順序）",
       "sort_mode_pending_rss_badge": "待接入 RSS",
       "sort_mode_saved": "友鏈預設排序方式已更新",
       "links_sort_title": "分組內友鏈拖曳排序",
@@ -3623,7 +3623,8 @@
       "backlink_alias_active_label": "已生效別名",
       "backlink_alias_load_failed": "載入友鏈設定失敗，請重試後再編輯",
       "backlink_alias_retry": "重新載入",
-      "backlink_alias_saved": "友鏈設定已儲存"
+      "backlink_alias_saved": "友鏈設定已儲存",
+      "last_post_label": "最近文章：{date}"
     }
   },
   "NotificationDelivery": {
@@ -5520,7 +5521,11 @@
     "submit_update": "儲存修改並重新送審",
     "submit_apply": "提交友鏈申請",
     "update_submitted": "友鏈修改已提交，等待審核",
-    "create_submitted": "友鏈申請已提交"
+    "create_submitted": "友鏈申請已提交",
+    "sort_aria": "友鏈排序方式",
+    "sort_manual": "預設順序",
+    "sort_activity": "最近更新",
+    "last_post_at": "最近更新 {date}"
   },
   "OAuth": {
     "title": "授權「{client}」存取",

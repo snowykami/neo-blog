@@ -3587,8 +3587,8 @@
       "sort_mode_desc": "Controls the default display order of links within each group on /links.",
       "sort_mode_manual": "Manual Default Order",
       "sort_mode_manual_desc": "Display links in the fixed drag-and-drop sequence arranged below",
-      "sort_mode_activity": "Update Activity Order",
-      "sort_mode_activity_desc": "Automatically rank links by recent posts and update frequency once RSS feeds are connected",
+      "sort_mode_activity": "Latest Post Order",
+      "sort_mode_activity_desc": "Automatically sort links within each group by latest RSS post date (falls back to manual order when unavailable)",
       "sort_mode_pending_rss_badge": "Pending RSS",
       "sort_mode_saved": "Default friend link sort mode updated",
       "links_sort_title": "Drag-and-Drop Link Ordering",
@@ -3623,7 +3623,8 @@
       "backlink_alias_active_label": "Active Aliases",
       "backlink_alias_load_failed": "Failed to load friend link settings. Please retry before editing.",
       "backlink_alias_retry": "Retry",
-      "backlink_alias_saved": "Friend link settings saved"
+      "backlink_alias_saved": "Friend link settings saved",
+      "last_post_label": "Latest post: {date}"
     }
   },
   "NotificationDelivery": {
@@ -5520,7 +5521,11 @@
     "submit_update": "Save & Resubmit for Review",
     "submit_apply": "Submit Application",
     "update_submitted": "Changes submitted for review",
-    "create_submitted": "Friend link application submitted"
+    "create_submitted": "Friend link application submitted",
+    "sort_aria": "Sort friend links",
+    "sort_manual": "Default",
+    "sort_activity": "Latest Post",
+    "last_post_at": "Updated {date}"
   },
   "OAuth": {
     "title": "Authorize \"{client}\"",

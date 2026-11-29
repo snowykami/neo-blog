@@ -22,14 +22,27 @@ func (i memoryItem) expired(now time.Time) bool {
 	return !i.expireAt.IsZero() && !now.Before(i.expireAt)
 }
 
+type memoryZSet struct {
+	expireAt time.Time
+	scores   map[string]float64
+}
+
+func (z memoryZSet) expired(now time.Time) bool {
+	return !z.expireAt.IsZero() && !now.Before(z.expireAt)
+}
+
 // memoryStore 进程内存实现，只在本实例可见（单实例部署）；过期项在访问或写满时清理
 type memoryStore struct {
 	items map[string]memoryItem
+	zsets map[string]memoryZSet
 	mu    sync.Mutex
 }
 
 func newMemoryStore() *memoryStore {
-	return &memoryStore{items: map[string]memoryItem{}}
+	return &memoryStore{
+		items: map[string]memoryItem{},
+		zsets: map[string]memoryZSet{},
+	}
 }
 
 func expireAt(now time.Time, ttl time.Duration) time.Time {
@@ -200,8 +213,104 @@ func (m *memoryStore) Delete(keys ...string) error {
 	defer m.mu.Unlock()
 	for _, key := range keys {
 		delete(m.items, key)
+		delete(m.zsets, key)
 	}
 	return nil
+}
+
+func (m *memoryStore) getZSetLocked(key string, now time.Time) (memoryZSet, bool) {
+	zs, ok := m.zsets[key]
+	if !ok {
+		return memoryZSet{}, false
+	}
+	if zs.expired(now) {
+		delete(m.zsets, key)
+		return memoryZSet{}, false
+	}
+	return zs, true
+}
+
+func (m *memoryStore) ZAdd(key string, ttl time.Duration, members ...ZMember) error {
+	if len(members) == 0 {
+		return nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	now := time.Now()
+	zs, ok := m.getZSetLocked(key, now)
+	if !ok {
+		if len(m.zsets) >= 4096 {
+			for k, v := range m.zsets {
+				if v.expired(now) {
+					delete(m.zsets, k)
+				}
+			}
+		}
+		zs = memoryZSet{scores: make(map[string]float64, len(members))}
+	}
+	for _, item := range members {
+		zs.scores[item.Member] = item.Score
+	}
+	if ttl > 0 {
+		zs.expireAt = expireAt(now, ttl)
+	}
+	m.zsets[key] = zs
+	return nil
+}
+
+func (m *memoryStore) ZRem(key string, members ...string) error {
+	if len(members) == 0 {
+		return nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	zs, ok := m.getZSetLocked(key, time.Now())
+	if !ok {
+		return nil
+	}
+	for _, member := range members {
+		delete(zs.scores, member)
+	}
+	if len(zs.scores) == 0 {
+		delete(m.zsets, key)
+		return nil
+	}
+	m.zsets[key] = zs
+	return nil
+}
+
+func (m *memoryStore) ZReplace(key string, ttl time.Duration, members ...ZMember) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if len(members) == 0 {
+		delete(m.zsets, key)
+		return nil
+	}
+	now := time.Now()
+	scores := make(map[string]float64, len(members))
+	for _, item := range members {
+		scores[item.Member] = item.Score
+	}
+	m.zsets[key] = memoryZSet{
+		expireAt: expireAt(now, ttl),
+		scores:   scores,
+	}
+	return nil
+}
+
+func (m *memoryStore) ZRevRangeWithScores(key string, start, stop int64) ([]ZMember, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	zs, ok := m.getZSetLocked(key, time.Now())
+	if !ok {
+		return nil, false, nil
+	}
+	list := make([]ZMember, 0, len(zs.scores))
+	for member, score := range zs.scores {
+		list = append(list, ZMember{Member: member, Score: score})
+	}
+	sortZMembersDesc(list)
+	return sliceZRange(list, start, stop), true, nil
 }
 
 func (m *memoryStore) Incr(key string, ttl time.Duration) (int64, error) {

@@ -71,7 +71,7 @@ const (
 
 	// 友链前台展示排序方式
 	FriendSortModeManual   = "manual"   // 手动默认排序：按各分组内拖拽调整的 sort_order 升序展示
-	FriendSortModeActivity = "activity" // 更新频次排序：预留接入友链 RSS 聚合后按最近发文活跃度排序
+	FriendSortModeActivity = "activity" // 最近更新排序：按各分组内友链 RSS 最新文章发布时间降序展示（无 RSS 时间回退 sort_order）
 
 	// 友链技术栈分类
 	FriendTechCategoryCDN       = "cdn"
@@ -231,7 +231,8 @@ type FriendLink struct {
 	UserID         *uint `gorm:"index"`
 	User           *User `gorm:"constraint:OnDelete:SET NULL"`
 	LastCheckedAt  *time.Time
-	Name           string `gorm:"type:varchar(64);not null"`
+	LastPostAt     *time.Time `gorm:"index"`
+	Name           string     `gorm:"type:varchar(64);not null"`
 	URL            string `gorm:"type:varchar(512);not null"`
 	NormalizedHost string `gorm:"type:varchar(255);uniqueIndex;not null"`
 	Avatar         string `gorm:"type:varchar(512);not null;default:''"`
@@ -319,6 +320,7 @@ func (l *FriendLink) ToPublicDto() dto.FriendLinkPublicDto {
 		HealthStatus: l.HealthStatus,
 		LatencyMs:    l.LatencyMs,
 		TechStack:    ParseFriendTechStack(l.TechStack),
+		LastPostAt:   l.LastPostAt,
 	}
 }
 
@@ -339,6 +341,7 @@ func (l *FriendLink) ToMineDto() dto.FriendLinkMineDto {
 		HealthStatus: l.HealthStatus,
 		LatencyMs:    l.LatencyMs,
 		TechStack:    ParseFriendTechStack(l.TechStack),
+		LastPostAt:   l.LastPostAt,
 		CreatedAt:    l.CreatedAt,
 		UpdatedAt:    l.UpdatedAt,
 	}
@@ -380,6 +383,7 @@ func (l *FriendLink) ToAdminDto() dto.FriendLinkAdminDto {
 		BacklinkStatus: l.BacklinkStatus,
 		TechStack:      ParseFriendTechStack(l.TechStack),
 		LastCheckedAt:  l.LastCheckedAt,
+		LastPostAt:     l.LastPostAt,
 		CreatedAt:      l.CreatedAt,
 		UpdatedAt:      l.UpdatedAt,
 	}

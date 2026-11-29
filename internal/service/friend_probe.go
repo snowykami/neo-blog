@@ -558,6 +558,13 @@ func probeAndPersistSingleLink(ctx context.Context, link *model.FriendLink, forc
 		"backlink_status": backlinkStatus,
 		"last_checked_at": &now,
 	}
+	var nextLastPostAt *time.Time
+	if effectiveRSS := strings.TrimSpace(link.RSSURL); effectiveRSS != "" && ctx.Err() == nil && (!home.IsWAF || forceRecheck) {
+		if latestPostAt, ok := fetchFriendLatestFeedPostTime(ctx, effectiveRSS, now); ok && latestPostAt != nil {
+			nextLastPostAt = latestPostAt
+			updates["last_post_at"] = latestPostAt
+		}
+	}
 	var nextTechStack string
 	var updatedTechStack bool
 	if home.Reachable {
@@ -607,7 +614,13 @@ func probeAndPersistSingleLink(ctx context.Context, link *model.FriendLink, forc
 	if updatedTechStack {
 		link.TechStack = nextTechStack
 	}
+	if nextLastPostAt != nil {
+		link.LastPostAt = nextLastPostAt
+	}
 	link.LastCheckedAt = &now
+	if link.Status == model.FriendStatusApproved && link.LastPostAt != nil {
+		upsertLinkGroupActivityZSet(probedGroupID, link.ID, *link.LastPostAt)
+	}
 	if ctx.Err() == nil && link.Status == model.FriendStatusApproved {
 		WarmFriendAvatarCache(ctx, link.Avatar)
 	}
@@ -771,6 +784,9 @@ func runFriendReviewTask(linkID uint, triggerUserID uint) {
 		}
 	}
 	if commitAIReviewIfStillPending(link.ID, verdict, reason) && verdict == model.FriendStatusApproved {
+		if link.LastPostAt != nil {
+			upsertLinkGroupActivityZSet(link.GroupID, link.ID, *link.LastPostAt)
+		}
 		warmCtx, cancelWarm := context.WithTimeout(context.Background(), 15*time.Second)
 		WarmFriendAvatarCache(warmCtx, link.Avatar)
 		cancelWarm()

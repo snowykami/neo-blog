@@ -102,15 +102,14 @@ func (r *friendRepo) CountLinksInGroup(groupID uint) (int64, error) {
 	return count, err
 }
 
-// ListApprovedByGroupIDs 按分组 ID 集合与排序策略查询所有已通过审核的友链
+// ListApprovedByGroupIDs 按分组 ID 集合查询所有已通过审核的友链（基础顺序保持 sort_order ASC, id ASC；activity 模式在 service 层按分组 ZSet 排行榜编排，此处同步提供数据库层兜底排序）
 func (r *friendRepo) ListApprovedByGroupIDs(groupIDs []uint, sortMode string) ([]model.FriendLink, error) {
 	if len(groupIDs) == 0 {
 		return []model.FriendLink{}, nil
 	}
 	orderExpr := "sort_order ASC, id ASC"
 	if sortMode == model.FriendSortModeActivity {
-		// 预留 RSS 更新活动排序槽位：后续接入 RSS 聚合字段后按最近更新时间降序排列，当前回退默认拖拽顺序
-		orderExpr = "sort_order ASC, id ASC"
+		orderExpr = "CASE WHEN last_post_at IS NULL THEN 1 ELSE 0 END ASC, last_post_at DESC, sort_order ASC, id ASC"
 	}
 	var links []model.FriendLink
 	err := GetDB().Model(&model.FriendLink{}).

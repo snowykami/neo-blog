@@ -180,12 +180,7 @@ func buildSiteCardDto() dto.FriendSiteCardDto {
 }
 
 func resolveEffectiveFriendSortMode(raw string) string {
-	mode := model.NormalizeFriendSortMode(raw)
-	if mode == model.FriendSortModeActivity {
-		// RSS 更新频次排序尚未接入，统一回退为已生效的手动排序，确保返回 sort_mode 与实际排序一致
-		return model.FriendSortModeManual
-	}
-	return mode
+	return model.NormalizeFriendSortMode(raw)
 }
 
 func validateFriendSortOrderRange(order int) *errs.ServiceError {
@@ -221,7 +216,7 @@ func (s *FriendService) ListPublicFriends(ctx context.Context, groupSlug string,
 	for _, g := range groups {
 		groupIDs = append(groupIDs, g.ID)
 	}
-	links, err := repo.Friend.ListApprovedByGroupIDs(groupIDs, sortMode)
+	links, err := repo.Friend.ListApprovedByGroupIDs(groupIDs, model.FriendSortModeManual)
 	if err != nil {
 		return nil, errs.Internal("failed_to_get_target", err).WithResource("friend_link")
 	}
@@ -237,7 +232,12 @@ func (s *FriendService) ListPublicFriends(ctx context.Context, groupSlug string,
 	}
 	outGroups := make([]dto.FriendGroupPublicDto, 0, len(groups))
 	for i := range groups {
-		outGroups = append(outGroups, groups[i].ToPublicDto(byGroup[groups[i].ID]))
+		gid := groups[i].ID
+		groupLinks := byGroup[gid]
+		if sortMode == model.FriendSortModeActivity && len(groupLinks) > 1 {
+			groupLinks = sortGroupPublicLinksByActivity(gid, groupLinks)
+		}
+		outGroups = append(outGroups, groups[i].ToPublicDto(groupLinks))
 	}
 	return &dto.PublicFriendsResp{
 		SortMode: sortMode,
@@ -617,13 +617,17 @@ func validateFriendLinkFields(name, rawURL, rawAvatar, desc, rawRSS, rawBacklink
 	return cleanName, cleanURL, normHost, cleanAvatar, cleanDesc, cleanRSS, cleanBacklink, colorKey, nil
 }
 
-// invalidateFriendProbeStateOnEdit 在编辑友链关键属性时重置可能失效的旧拨测状态并清理 7 天冷却键
+// invalidateFriendProbeStateOnEdit 在编辑友链关键属性时重置可能失效的旧拨测状态并清理 7 天冷却键与旧分组 ZSet 条目
 func invalidateFriendProbeStateOnEdit(link *model.FriendLink, cleanURL, cleanRSS, cleanBacklink string, newGroupID uint) {
 	urlChanged := cleanURL != link.URL
+	rssChanged := cleanRSS != link.RSSURL
 	backlinkChanged := cleanBacklink != link.BacklinkURL
 	groupChanged := newGroupID != link.GroupID
 	rssCleared := cleanRSS == "" && (link.RSSURL != "" || urlChanged)
 
+	if urlChanged || rssChanged || groupChanged {
+		removeLinkFromGroupActivityZSet(link.GroupID, link.ID)
+	}
 	if urlChanged || backlinkChanged || groupChanged {
 		_ = sharedstate.Current().Delete(friendBacklinkCooldownKey(link.ID, link.URL, link.BacklinkURL))
 		_ = sharedstate.Current().Delete(friendBacklinkCooldownKey(link.ID, cleanURL, cleanBacklink))
@@ -640,8 +644,14 @@ func invalidateFriendProbeStateOnEdit(link *model.FriendLink, cleanURL, cleanRSS
 		link.BacklinkStatus = model.FriendBacklinkUnchecked
 		link.TechStack = "[]"
 		link.LastCheckedAt = nil
-	} else if backlinkChanged || groupChanged {
-		link.BacklinkStatus = model.FriendBacklinkUnchecked
+		link.LastPostAt = nil
+	} else {
+		if rssChanged {
+			link.LastPostAt = nil
+		}
+		if backlinkChanged || groupChanged {
+			link.BacklinkStatus = model.FriendBacklinkUnchecked
+		}
 	}
 }
 
@@ -806,6 +816,11 @@ func (s *FriendService) UpdateMyFriendLink(ctx context.Context, id uint, req *dt
 	if err := repo.Friend.SaveLink(link); err != nil {
 		return nil, errs.Internal("failed_to_update_target", err).WithResource("friend_link")
 	}
+	if status == model.FriendStatusApproved && link.LastPostAt != nil {
+		upsertLinkGroupActivityZSet(link.GroupID, link.ID, *link.LastPostAt)
+	} else {
+		removeLinkFromGroupActivityZSet(link.GroupID, link.ID)
+	}
 	if oldAvatar != "" && (oldAvatar != cleanAvatar || status != model.FriendStatusApproved) {
 		EvictFriendAvatarCache(oldAvatar)
 	}
@@ -841,6 +856,7 @@ func (s *FriendService) DeleteMyFriendLink(ctx context.Context, id uint) *errs.S
 	if err := repo.Friend.DeleteLink(link.ID); err != nil {
 		return errs.Internal("failed_to_delete_target", err).WithResource("friend_link")
 	}
+	removeLinkFromGroupActivityZSet(link.GroupID, link.ID)
 	EvictFriendAvatarCache(link.Avatar)
 	return nil
 }
@@ -1119,25 +1135,24 @@ func (s *FriendService) AdminGetSortOverview(ctx context.Context) (*dto.AdminFri
 	}, nil
 }
 
-// AdminUpdateSortMode 更新全站默认友链排序模式（activity 更新频次排序预留待接入 RSS 后开放）
+// AdminUpdateSortMode 更新全站默认友链排序模式（manual 手动默认排序 / activity 按分组内最新文章时间排序）
 func (s *FriendService) AdminUpdateSortMode(ctx context.Context, req *dto.AdminUpdateFriendSortModeReq) (string, *errs.ServiceError) {
 	if _, svcerr := requireAdminUser(ctx); svcerr != nil {
 		return "", svcerr
 	}
 	mode := strings.TrimSpace(strings.ToLower(req.SortMode))
 	switch mode {
-	case model.FriendSortModeManual:
+	case model.FriendSortModeManual, model.FriendSortModeActivity:
 		unlock, err := sharedstate.Lock(ctx, friendApplyLockKey, friendApplyLockTTL)
 		if err != nil {
 			return "", errs.Internal("failed_to_lock", err)
 		}
 		defer unlock()
-		if err := repo.KV.SetKV(friendSortModeKVKey, model.FriendSortModeManual); err != nil {
+		if err := repo.KV.SetKV(friendSortModeKVKey, mode); err != nil {
 			return "", errs.Internal("failed_to_update_target", err)
 		}
-		return model.FriendSortModeManual, nil
-	case model.FriendSortModeActivity:
-		return "", errs.NewBadRequest("friend_sort_activity_pending_rss")
+		repo.TouchCacheTags(repo.CacheTagFriends)
+		return mode, nil
 	default:
 		return "", errs.NewBadRequest("invalid_friend_sort_mode")
 	}
@@ -1490,6 +1505,11 @@ func (s *FriendService) AdminUpdateLink(ctx context.Context, id uint, req *dto.A
 	if err := repo.Friend.SaveLink(link); err != nil {
 		return nil, errs.Internal("failed_to_update_target", err).WithResource("friend_link")
 	}
+	if link.Status == model.FriendStatusApproved && link.LastPostAt != nil {
+		upsertLinkGroupActivityZSet(link.GroupID, link.ID, *link.LastPostAt)
+	} else {
+		removeLinkFromGroupActivityZSet(link.GroupID, link.ID)
+	}
 	if oldAvatar != "" && (avatarChanged || link.Status != model.FriendStatusApproved) {
 		EvictFriendAvatarCache(oldAvatar)
 	}
@@ -1569,6 +1589,16 @@ func (s *FriendService) AdminReviewLink(ctx context.Context, id uint, req *dto.A
 	// 仅更新审核相关列，避免 SaveLink 用旧内存快照覆盖后台并发拨测刚回填的 rss_url / backlink_url 与健康状态
 	if err := repo.Friend.UpdateLinkColumns(link.ID, reviewUpdates); err != nil {
 		return nil, errs.Internal("failed_to_update_target", err).WithResource("friend_link")
+	}
+	if groupChanged {
+		removeLinkFromGroupActivityZSet(oldGroupID, link.ID)
+	}
+	if link.Status == model.FriendStatusApproved {
+		if link.LastPostAt != nil {
+			upsertLinkGroupActivityZSet(link.GroupID, link.ID, *link.LastPostAt)
+		}
+	} else {
+		removeLinkFromGroupActivityZSet(link.GroupID, link.ID)
 	}
 	if (groupChanged || reEnabled) && link.Status != model.FriendStatusRejected {
 		EnqueueFriendProbe(link.ID, true)
@@ -1657,6 +1687,7 @@ func (s *FriendService) AdminDeleteLink(ctx context.Context, id uint) *errs.Serv
 		return errs.Internal("failed_to_delete_target", err).WithResource("friend_link")
 	}
 	if link != nil {
+		removeLinkFromGroupActivityZSet(link.GroupID, link.ID)
 		EvictFriendAvatarCache(link.Avatar)
 	}
 	return nil

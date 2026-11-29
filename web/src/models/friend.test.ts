@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   EMPTY_FRIEND_AUTO_META,
+  formatFriendPostDate,
   isRelatedFriendUrlHost,
   parseFriendTextSnippet,
   resolveAutofillOptionalFields,
+  sortFriendLinksInGroup,
   splitFriendBacklinkAliasesInput,
 } from './friend'
 
@@ -163,5 +165,29 @@ describe('splitFriendBacklinkAliasesInput', () => {
     ])
     expect(splitFriendBacklinkAliasesInput('//example.org')).toEqual(['//example.org'])
     expect(splitFriendBacklinkAliasesInput('http:///example.org')).toEqual(['http://'])
+  })
+})
+
+describe('formatFriendPostDate & sortFriendLinksInGroup', () => {
+  it('formats valid ISO timestamps to deterministic UTC YYYY-MM-DD and rejects invalid inputs', () => {
+    expect(formatFriendPostDate('2026-11-29T08:15:30Z')).toBe('2026-11-29')
+    expect(formatFriendPostDate('2026-11-29T02:00:00+08:00')).toBe('2026-11-28')
+    expect(formatFriendPostDate('')).toBeNull()
+    expect(formatFriendPostDate(null)).toBeNull()
+    expect(formatFriendPostDate('not-a-date')).toBeNull()
+  })
+
+  it('sorts links within a group by latest post timestamp desc in activity mode and places timeless links after in manual order', () => {
+    const items = [
+      { id: 10, sortOrder: 1, name: 'No RSS A', lastPostAt: null },
+      { id: 20, sortOrder: 2, name: 'Older RSS', lastPostAt: '2026-10-01T12:00:00Z' },
+      { id: 30, sortOrder: 3, name: 'Newest RSS', lastPostAt: '2026-11-25T09:00:00Z' },
+      { id: 40, sortOrder: 4, name: 'No RSS B', lastPostAt: undefined },
+      { id: 50, sortOrder: 0, name: 'Tie RSS Earlier Manual', lastPostAt: '2026-11-25T09:00:00.800Z' },
+    ]
+
+    expect(sortFriendLinksInGroup(items, 'manual').map(x => x.id)).toEqual([50, 10, 20, 30, 40])
+    // 同秒级时间戳按手动 sortOrder 兜底，无时间的保持手动顺序置后
+    expect(sortFriendLinksInGroup(items, 'activity').map(x => x.id)).toEqual([50, 30, 20, 10, 40])
   })
 })

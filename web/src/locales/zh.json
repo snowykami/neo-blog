@@ -3587,8 +3587,8 @@
       "sort_mode_desc": "控制前台 /links 页面各分组内友链的默认展示顺序。",
       "sort_mode_manual": "手动默认排序",
       "sort_mode_manual_desc": "按下方各分组内拖拽编排的先后顺序固定展示",
-      "sort_mode_activity": "更新频次排序",
-      "sort_mode_activity_desc": "后续接入友链 RSS 订阅后，支持按最近发文与更新活跃度自动排序",
+      "sort_mode_activity": "最近更新排序",
+      "sort_mode_activity_desc": "按各分组内友链 RSS 最新文章时间从新到旧自动排序（无 RSS 时间保持手动顺序）",
       "sort_mode_pending_rss_badge": "待接入 RSS",
       "sort_mode_saved": "友链默认排序方式已更新",
       "links_sort_title": "分组内友链拖拽排序",
@@ -3623,7 +3623,8 @@
       "backlink_alias_active_label": "已生效别名",
       "backlink_alias_load_failed": "加载友链设置失败，请重试后编辑",
       "backlink_alias_retry": "重新加载",
-      "backlink_alias_saved": "友链设置已保存"
+      "backlink_alias_saved": "友链设置已保存",
+      "last_post_label": "最近文章：{date}"
     }
   },
   "NotificationDelivery": {
@@ -5520,7 +5521,11 @@
     "submit_update": "保存修改并重新送审",
     "submit_apply": "提交友链申请",
     "update_submitted": "友链修改已提交，等待审核",
-    "create_submitted": "友链申请已提交"
+    "create_submitted": "友链申请已提交",
+    "sort_aria": "友链排序方式",
+    "sort_manual": "默认顺序",
+    "sort_activity": "最近更新",
+    "last_post_at": "最近更新 {date}"
   },
   "OAuth": {
     "title": "授权「{client}」访问",

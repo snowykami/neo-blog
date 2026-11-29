@@ -119,6 +119,7 @@ export interface FriendLinkPublic {
   healthStatus: FriendHealthStatus
   latencyMs: number
   techStack?: FriendTechItem[]
+  lastPostAt?: string | null
 }
 
 export interface FriendGroupPublic {
@@ -160,6 +161,7 @@ export interface FriendLinkMine {
   healthStatus: FriendHealthStatus
   latencyMs: number
   techStack?: FriendTechItem[]
+  lastPostAt?: string | null
   createdAt: string
   updatedAt: string
 }
@@ -231,6 +233,7 @@ export interface FriendLinkAdmin {
   backlinkStatus: FriendBacklinkStatus
   techStack?: FriendTechItem[]
   lastCheckedAt: string | null
+  lastPostAt: string | null
   createdAt: string
   updatedAt: string
 }
@@ -606,4 +609,58 @@ export function parseFriendTextSnippet(raw: string): ParsedFriendSnippet {
     }
   }
   return out
+}
+
+/**
+ * 将后端返回的友链最新文章 ISO 时间格式化为跨时区确定性的 YYYY-MM-DD（避免 SSR 水合偏移）
+ */
+export function formatFriendPostDate(raw?: string | null): string | null {
+  if (!raw || typeof raw !== 'string')
+    return null
+  const trimmed = raw.trim()
+  if (!trimmed)
+    return null
+  const ms = Date.parse(trimmed)
+  if (!Number.isFinite(ms) || ms <= 0)
+    return null
+  return new Date(ms).toISOString().slice(0, 10)
+}
+
+function parseFriendPostUnixSeconds(raw?: string | null): number {
+  if (!raw || typeof raw !== 'string')
+    return 0
+  const ms = Date.parse(raw.trim())
+  if (!Number.isFinite(ms) || ms <= 0)
+    return 0
+  return Math.floor(ms / 1000)
+}
+
+/**
+ * 在单个友链分组内部执行排序（与后端 Redis ZSet 规则严格一致）：
+ * - manual：按 sortOrder ASC, id ASC
+ * - activity：有最新文章时间的按秒级时间戳降序（同秒按 sortOrder ASC, id ASC），无时间的保持手动顺序置后
+ */
+export function sortFriendLinksInGroup<T extends { id: number, sortOrder: number, lastPostAt?: string | null }>(
+  links: readonly T[],
+  mode: FriendSortMode,
+): T[] {
+  if (links.length <= 1)
+    return [...links]
+
+  const copied = [...links]
+  if (mode !== 'activity') {
+    return copied.sort((a, b) => (a.sortOrder - b.sortOrder) || (a.id - b.id))
+  }
+
+  return copied.sort((a, b) => {
+    const secA = parseFriendPostUnixSeconds(a.lastPostAt)
+    const secB = parseFriendPostUnixSeconds(b.lastPostAt)
+    const hasA = secA > 0
+    const hasB = secB > 0
+    if (hasA !== hasB)
+      return hasA ? -1 : 1
+    if (hasA && secA !== secB)
+      return secB - secA
+    return (a.sortOrder - b.sortOrder) || (a.id - b.id)
+  })
 }

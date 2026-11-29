@@ -191,6 +191,91 @@ func (s *redisStore) IncrBy(key string, delta int64, ttl time.Duration) (int64, 
 	return incrByScript.Run(ctx, s.client, []string{s.key(key)}, delta, max(ttl, 0).Milliseconds()).Int64()
 }
 
+func toRedisZSlice(members []ZMember) []redis.Z {
+	out := make([]redis.Z, len(members))
+	for i := range members {
+		out[i] = redis.Z{
+			Score:  members[i].Score,
+			Member: members[i].Member,
+		}
+	}
+	return out
+}
+
+func (s *redisStore) ZAdd(key string, ttl time.Duration, members ...ZMember) error {
+	if len(members) == 0 {
+		return nil
+	}
+	ctx, cancel := s.ctx()
+	defer cancel()
+	fullKey := s.key(key)
+	pipe := s.client.Pipeline()
+	pipe.ZAdd(ctx, fullKey, toRedisZSlice(members)...)
+	if ttl > 0 {
+		pipe.PExpire(ctx, fullKey, ttl)
+	}
+	_, err := pipe.Exec(ctx)
+	return err
+}
+
+func (s *redisStore) ZRem(key string, members ...string) error {
+	if len(members) == 0 {
+		return nil
+	}
+	ctx, cancel := s.ctx()
+	defer cancel()
+	args := make([]any, len(members))
+	for i := range members {
+		args[i] = members[i]
+	}
+	return s.client.ZRem(ctx, s.key(key), args...).Err()
+}
+
+func (s *redisStore) ZReplace(key string, ttl time.Duration, members ...ZMember) error {
+	ctx, cancel := s.ctx()
+	defer cancel()
+	fullKey := s.key(key)
+	if len(members) == 0 {
+		return s.client.Del(ctx, fullKey).Err()
+	}
+	pipe := s.client.TxPipeline()
+	pipe.Del(ctx, fullKey)
+	pipe.ZAdd(ctx, fullKey, toRedisZSlice(members)...)
+	if ttl > 0 {
+		pipe.PExpire(ctx, fullKey, ttl)
+	}
+	_, err := pipe.Exec(ctx)
+	return err
+}
+
+func (s *redisStore) ZRevRangeWithScores(key string, start, stop int64) ([]ZMember, bool, error) {
+	ctx, cancel := s.ctx()
+	defer cancel()
+	fullKey := s.key(key)
+	pipe := s.client.Pipeline()
+	existsCmd := pipe.Exists(ctx, fullKey)
+	rangeCmd := pipe.ZRevRangeWithScores(ctx, fullKey, start, stop)
+	if _, err := pipe.Exec(ctx); err != nil {
+		return nil, false, err
+	}
+	if existsCmd.Val() == 0 {
+		return nil, false, nil
+	}
+	raw := rangeCmd.Val()
+	out := make([]ZMember, 0, len(raw))
+	for _, z := range raw {
+		memberStr, ok := z.Member.(string)
+		if !ok {
+			memberStr = fmt.Sprint(z.Member)
+		}
+		out = append(out, ZMember{
+			Member: memberStr,
+			Score:  z.Score,
+		})
+	}
+	return out, true, nil
+}
+
 // globEscaper 转义 SCAN MATCH 中的通配符
 var globEscaper = strings.NewReplacer(`\`, `\\`, `*`, `\*`, `?`, `\?`, `[`, `\[`, `]`, `\]`)
 
