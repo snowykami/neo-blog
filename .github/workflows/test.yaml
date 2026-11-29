@@ -56,6 +56,13 @@ jobs:
         with:
           go-version-file: go.mod
 
+      # 结构体内存字节对齐与 GC 指针前缀检查（排除不可变历史迁移 internal/repo/migrations）
+      # 固定 betteralign 版本避免上游规则漂移；其模块自身要求更高 Go 版本时通过局部 GOTOOLCHAIN=auto 编译安装
+      - name: Check struct alignment
+        run: |
+          GOTOOLCHAIN=auto go install github.com/dkorunic/betteralign/cmd/betteralign@v0.16.1
+          "$(go env GOPATH)/bin/betteralign" -exclude_dirs internal/repo/migrations ./...
+
       # 包含 internal/config 的文案键清单校验：配置表改动后 web/src/locales/config-keys.generated.json 必须同步
       - name: Go tests
         run: go test ./...
