@@ -54,6 +54,7 @@ func (s *AdminService) SaveConfig(req *dto.SaveConfigReq) *errs.ServiceError {
 	changes := make([]config.Change, 0, len(req.Items))
 	touchedSearch := false
 	touchedMisskey := false
+	touchedOutboundSSRF := false
 	for _, item := range req.Items {
 		if it := config.Lookup(item.Key); it != nil {
 			if _, fromEnv := it.EnvValue(); fromEnv {
@@ -70,6 +71,9 @@ func (s *AdminService) SaveConfig(req *dto.SaveConfigReq) *errs.ServiceError {
 		if strings.HasPrefix(item.Key, "misskey_") {
 			touchedMisskey = true
 		}
+		if IsOutboundSSRFConfigKey(item.Key) {
+			touchedOutboundSSRF = true
+		}
 	}
 	if len(changes) == 0 {
 		return nil
@@ -83,6 +87,11 @@ func (s *AdminService) SaveConfig(req *dto.SaveConfigReq) *errs.ServiceError {
 	}
 	if touchedMisskey {
 		OnMisskeyConfigSaved()
+	}
+	if touchedOutboundSSRF {
+		ReloadOutboundAllowlist()
+		repo.TouchCacheTags(repo.CacheTagFriends)
+		EnqueueFriendProbeRound(true)
 	}
 	return nil
 }
@@ -206,6 +215,11 @@ func (s *AdminService) DeleteKV(key string) *errs.ServiceError {
 		}
 		if strings.HasPrefix(key, "misskey_") {
 			OnMisskeyConfigSaved()
+		}
+		if IsOutboundSSRFConfigKey(key) {
+			ReloadOutboundAllowlist()
+			repo.TouchCacheTags(repo.CacheTagFriends)
+			EnqueueFriendProbeRound(true)
 		}
 		return nil
 	}

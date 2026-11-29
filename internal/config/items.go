@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/snowykami/neo-blog/pkg/constant"
+	"github.com/snowykami/neo-blog/pkg/utils"
 )
 
 // 这里声明全部后台配置。字段说明见 Item；Label / Description 等为前端 Console.global 下的 i18n 键，新增配置时同步补充各语言的文案（zh / zh-tw / en / ja / ko；地区变体只写与上一级不同的条目）
@@ -34,6 +35,7 @@ var tabs = []Tab{
 	{Key: "content", Title: "tab_content"},
 	{Key: "account", Title: "tab_account"},
 	{Key: "ai", Title: "tab_ai"},
+	{Key: "security", Title: "tab_security"},
 }
 
 // 站点内置的配色方案，对应前端 app/styles 下的主题文件
@@ -310,6 +312,14 @@ var sections = []*Section{
 		{Key: "ai_agents_memory_days_expert", Type: TypeInt, Label: "ai_agents_memory_days_expert", Description: "ai_agents_memory_days_expert_desc", Min: num(1), Max: num(3650), Default: 180, ShowWhen: when("ai_agents_enabled", "true")},
 		{Key: "ai_agents_run_retention_days", Type: TypeInt, Label: "ai_agents_run_retention_days", Description: "ai_agents_run_retention_days_desc", Min: num(1), Max: num(3650), Default: 90, ShowWhen: when("ai_agents_enabled", "true")},
 	}},
+
+	// ---- 安全配置 ----
+	// 出站防 SSRF 白名单：域名白名单与 IP/CIDR 白名单为 OR 豁免关系，仅存为独立 KV 键（不下发公开 site_info）
+	{Tab: "security", Key: "outbound_ssrf", Title: "section_outbound_ssrf", Description: "section_outbound_ssrf_desc", Widget: "outbound_ssrf_notice", Items: []*Item{
+		{Key: "outbound_ssrf_domain_whitelist", Type: TypeText, Label: "outbound_ssrf_domain_whitelist", Description: "outbound_ssrf_domain_whitelist_desc", PlaceholderKey: "outbound_ssrf_domain_whitelist_placeholder", Rows: 5, Wide: true, Default: ""},
+		{Key: "outbound_ssrf_cidr_whitelist", Type: TypeText, Label: "outbound_ssrf_cidr_whitelist", Description: "outbound_ssrf_cidr_whitelist_desc", PlaceholderKey: "outbound_ssrf_cidr_whitelist_placeholder", Rows: 5, Wide: true, Default: ""},
+		{Key: "outbound_ssrf_apply_to_friends", Type: TypeBool, Label: "outbound_ssrf_apply_to_friends", Description: "outbound_ssrf_apply_to_friends_desc", Default: true},
+	}},
 }
 
 // crossChecks 涉及多项配置的保存校验：keys 中任一项被修改时执行，get 取保存后实际生效的值，返回错误码
@@ -368,6 +378,36 @@ var crossChecks = []struct {
 			}
 			if _, ok := NormalizeMisskeyUsername(strings.TrimSpace(rawUser)); !ok {
 				return "invalid_config_value"
+			}
+			return ""
+		},
+	},
+	{
+		// 校验出站防 SSRF 域名白名单格式（禁止 *、顶级域通配 *.com、协议/路径/端口与 IP 字面量）
+		keys: []string{"outbound_ssrf_domain_whitelist"},
+		check: func(get func(string) any) string {
+			raw, _ := get("outbound_ssrf_domain_whitelist").(string)
+			domains := utils.SplitOutboundAllowlistInput(raw)
+			if len(domains) == 0 {
+				return ""
+			}
+			if _, err := utils.ParseOutboundAllowlist(domains, nil); err != nil {
+				return "invalid_outbound_domain_whitelist"
+			}
+			return ""
+		},
+	},
+	{
+		// 校验出站防 SSRF IP / CIDR 白名单格式（仅允许合法 IPv4/IPv6 地址或 CIDR 网段，禁止 Zone ID）
+		keys: []string{"outbound_ssrf_cidr_whitelist"},
+		check: func(get func(string) any) string {
+			raw, _ := get("outbound_ssrf_cidr_whitelist").(string)
+			cidrs := utils.SplitOutboundAllowlistInput(raw)
+			if len(cidrs) == 0 {
+				return ""
+			}
+			if _, err := utils.ParseOutboundAllowlist(nil, cidrs); err != nil {
+				return "invalid_outbound_cidr_whitelist"
 			}
 			return ""
 		},

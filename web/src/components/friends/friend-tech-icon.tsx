@@ -29,6 +29,7 @@ interface StaticTechLogoEntry {
   src: string
   width: number
   height: number
+  imgClassName?: string
   meta?: FriendTechVisualMeta
 }
 
@@ -50,15 +51,14 @@ const STATIC_TECH_LOGOS: Record<string, StaticTechLogoEntry> = {
   'nextjs': { src: '/tech-logos/nextjs.webp', width: 140, height: 88, meta: VTUBER_EXACT_META },
   'sveltekit': {
     src: '/tech-logos/sveltekit.svg',
-    width: 483,
-    height: 239,
+    width: 390,
+    height: 174,
     meta: { isWordmarkBadge: true, srPrefix: 'Svelte', badgeSuffix: 'Kit', badgeHeightClass: 'h-5 w-auto' },
   },
   'react': { src: '/tech-logos/react.webp', width: 173, height: 88, meta: VTUBER_EXACT_META },
   'vue': { src: '/tech-logos/vue.webp', width: 170, height: 88, meta: VTUBER_EXACT_META },
 
   // ── Tier 2: 官方多色矢量 SVG ──
-  'netlify': { src: '/tech-logos/netlify.svg', width: 16, height: 16 },
   'cloudfront': { src: '/tech-logos/cloudfront.svg', width: 16, height: 16 },
   'aliyun-cdn': { src: '/tech-logos/aliyun-cdn.svg', width: 16, height: 16 },
   'tencent-cdn': { src: '/tech-logos/tencent-cdn.svg', width: 16, height: 16 },
@@ -79,7 +79,13 @@ const STATIC_TECH_LOGOS: Record<string, StaticTechLogoEntry> = {
 
   // ── Tier 3: 官方预裁切压缩 WebP 标量图标 ──
   'edgeone': { src: '/tech-logos/edgeone.webp', width: 64, height: 64 },
-  'openresty': { src: '/tech-logos/openresty.webp', width: 64, height: 64 },
+  'openresty': {
+    src: '/tech-logos/openresty.webp',
+    width: 64,
+    height: 64,
+    // 原图标采用浅荧光绿（#b2f394），亮色胶囊底上加深明度与饱和度确保高可读性，暗色恢复原色
+    imgClassName: 'brightness-[0.52] saturate-150 contrast-125 dark:brightness-100 dark:saturate-100 dark:contrast-100',
+  },
   'tengine': {
     src: '/tech-logos/tengine.webp',
     width: 194,
@@ -174,13 +180,28 @@ export function FriendTechIcon({ id, category, className }: FriendTechIconProps)
         loading="lazy"
         decoding="async"
         draggable={false}
-        className={cn('shrink-0 select-none', defaultSizeClass, className)}
+        className={cn('shrink-0 select-none', defaultSizeClass, staticEntry.imgClassName, className)}
       />
     )
   }
 
   // ── 暗色自适应 currentColor 与精简官方单路径矢量图标 ──
   switch (key) {
+    case 'netlify':
+      return (
+        <svg viewBox="0 0 256 226" fill="none" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>
+          <polygon fill="#05BDBA" points="69.18 188.09 66.76 188.09 54.7 176.02 54.7 173.61 73.14 155.16 85.92 155.16 87.62 156.86 87.62 169.64" />
+          <polygon fill="#05BDBA" points="54.7 51.63 54.7 49.21 66.76 37.15 69.18 37.15 87.62 55.59 87.62 68.37 85.92 70.07 73.14 70.07" />
+          <path
+            d="M160.91 149.2H143.35L141.89 147.73V106.64C141.89 99.33 139.01 93.67 130.2 93.47C125.66 93.35 120.47 93.47 114.92 93.69L114.09 94.54V147.71L112.63 149.18H95.07L93.61 147.71V77.52L95.07 76.06H134.58C149.93 76.06 162.37 88.5 162.37 103.85V147.73L160.91 149.2Z"
+            className="fill-[#014847] dark:fill-white"
+          />
+          <polygon fill="#05BDBA" points="71.68 122.89 1.47 122.89 0 121.42 0 103.83 1.47 102.36 71.68 102.36 73.14 103.83 73.14 121.42" />
+          <polygon fill="#05BDBA" points="254.53 122.89 184.32 122.89 182.86 121.42 182.86 103.83 184.32 102.36 254.53 102.36 256 103.83 256 121.42" />
+          <polygon fill="#05BDBA" points="117.88 54.12 117.88 1.47 119.34 0 136.93 0 138.4 1.47 138.4 54.12 136.93 55.59 119.34 55.59" />
+          <polygon fill="#05BDBA" points="117.88 223.79 117.88 171.13 119.34 169.66 136.93 169.66 138.4 171.13 138.4 223.79 136.93 225.25 119.34 225.25" />
+        </svg>
+      )
     case 'vercel':
       return (
         <svg viewBox="0 0 256 222" fill="currentColor" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>

@@ -141,6 +141,7 @@ func fetchFriendHTMLWithTimingURLOpts(ctx context.Context, rawURL string, timeou
 			if err != nil {
 				return friendFetchOutcome{HTTPStatus: status}
 			}
+			// 重定向每一跳独立经 NormalizeFriendOutboundURL 与拨号层校验目标协议、端口、域名白名单及 IP/CIDR 白名单，防止借白名单域名 30x 跳转绕过内网拦截
 			_, nextNorm, err := NormalizeFriendOutboundURL(nextRaw.String())
 			if err != nil || nextNorm == nil {
 				return friendFetchOutcome{BlockedByPolicy: true, HTTPStatus: status}
@@ -456,8 +457,26 @@ func friendRSSCooldownKey(linkID uint, siteURL string) string {
 	return fmt.Sprintf("friend_rss_checked:%d:%s", linkID, model.FriendAvatarHash(siteURL+"|"+probeDigest))
 }
 
+func isAdminOrSystemOwnedFriendLink(link *model.FriendLink) bool {
+	if link == nil {
+		return false
+	}
+	ownerID := link.OwnerUserID()
+	if ownerID == 0 {
+		return true
+	}
+	if link.User != nil && link.User.ID == ownerID {
+		return link.User.IsAdmin()
+	}
+	u, err := repo.User.GetUserByID(ownerID)
+	return err == nil && u != nil && u.IsAdmin()
+}
+
 func probeAndPersistSingleLink(ctx context.Context, link *model.FriendLink, forceRecheck bool, allowAIFallback bool) friendFetchOutcome {
 	probedURL := link.URL
+	probedBacklink := link.BacklinkURL
+	probedRSS := link.RSSURL
+	probedStatus := link.Status
 	probedGroupID := link.GroupID
 
 	grp, _ := repo.Friend.GetGroup(probedGroupID)
@@ -532,6 +551,7 @@ func probeAndPersistSingleLink(ctx context.Context, link *model.FriendLink, forc
 					if strings.TrimSpace(link.BacklinkURL) == "" && disc.MatchedBacklinkURL != "" {
 						if updated, err := repo.Friend.BackfillEmptyBacklinkURL(link.ID, probedURL, disc.MatchedBacklinkURL); err == nil && updated {
 							link.BacklinkURL = disc.MatchedBacklinkURL
+							probedBacklink = disc.MatchedBacklinkURL
 						}
 					}
 					finalRecheckKey := friendBacklinkCooldownKey(link.ID, probedURL, link.BacklinkURL)
@@ -542,6 +562,7 @@ func probeAndPersistSingleLink(ctx context.Context, link *model.FriendLink, forc
 				if disc.RSSURL != "" && disc.RSSURL != "__skip_rss_probe__" {
 					if updated, err := repo.Friend.BackfillEmptyRSSURL(link.ID, probedURL, disc.RSSURL); err == nil && updated {
 						link.RSSURL = disc.RSSURL
+						probedRSS = disc.RSSURL
 					}
 				}
 				if disc.RSSCheckCompleted {
@@ -560,7 +581,17 @@ func probeAndPersistSingleLink(ctx context.Context, link *model.FriendLink, forc
 	}
 	var nextLastPostAt *time.Time
 	if effectiveRSS := strings.TrimSpace(link.RSSURL); effectiveRSS != "" && ctx.Err() == nil && (!home.IsWAF || forceRecheck) {
-		if latestPostAt, ok := fetchFriendLatestFeedPostTime(ctx, effectiveRSS, now); ok && latestPostAt != nil {
+		allowSelfFeed := isAdminOrSystemOwnedFriendLink(link)
+		var migratedFeedSiteURLs []string
+		if home.Reachable && home.FinalURL != nil {
+			if _, parsedOrig, pErr := NormalizeFriendOutboundURL(probedURL); pErr == nil && parsedOrig != nil {
+				primarySelfHosts, aliasSelfHosts, _ := resolveSelfBacklinkHosts()
+				if isValidRedirectedFriendSiteURL(parsedOrig, home.FinalURL, primarySelfHosts, aliasSelfHosts, loadActiveFriendSiteURLs(link.ID)) {
+					migratedFeedSiteURLs = append(migratedFeedSiteURLs, home.FinalURL.String())
+				}
+			}
+		}
+		if latestPostAt, ok := fetchFriendLatestFeedPostTime(ctx, probedURL, effectiveRSS, allowSelfFeed, now, migratedFeedSiteURLs...); ok && latestPostAt != nil {
 			nextLastPostAt = latestPostAt
 			updates["last_post_at"] = latestPostAt
 		}
@@ -604,8 +635,14 @@ func probeAndPersistSingleLink(ctx context.Context, link *model.FriendLink, forc
 			updatedTechStack = true
 		}
 	}
-	if err := repo.Friend.UpdateLinkProbeColumns(link.ID, probedURL, link.BacklinkURL, probedGroupID, updates); err != nil {
+	updatedRow, err := repo.Friend.UpdateLinkProbeColumns(link.ID, probedURL, probedBacklink, probedRSS, probedStatus, probedGroupID, updates)
+	if err != nil {
 		logrus.Warnf("update friend probe result (id=%d): %v", link.ID, err)
+		return home
+	}
+	if !updatedRow {
+		// 拨测期间记录已被并发修改、清空 RSS、驳回、转组或删除，放弃更新内存与缓存以免污染新状态
+		return home
 	}
 	link.HealthStatus = health
 	link.LatencyMs = latencyMs
@@ -618,11 +655,16 @@ func probeAndPersistSingleLink(ctx context.Context, link *model.FriendLink, forc
 		link.LastPostAt = nextLastPostAt
 	}
 	link.LastCheckedAt = &now
-	if link.Status == model.FriendStatusApproved && link.LastPostAt != nil {
-		upsertLinkGroupActivityZSet(probedGroupID, link.ID, *link.LastPostAt)
-	}
-	if ctx.Err() == nil && link.Status == model.FriendStatusApproved {
-		WarmFriendAvatarCache(ctx, link.Avatar)
+	if probedStatus == model.FriendStatusApproved {
+		if link.LastPostAt != nil && !link.LastPostAt.IsZero() {
+			upsertLinkGroupActivityZSet(probedGroupID, link.ID, *link.LastPostAt)
+		} else {
+			removeLinkFromGroupActivityZSet(probedGroupID, link.ID)
+		}
+		repo.TouchCacheTags(repo.CacheTagFriends)
+		if ctx.Err() == nil {
+			WarmFriendAvatarCache(ctx, link.Avatar)
+		}
 	}
 	return home
 }
@@ -784,12 +826,19 @@ func runFriendReviewTask(linkID uint, triggerUserID uint) {
 		}
 	}
 	if commitAIReviewIfStillPending(link.ID, verdict, reason) && verdict == model.FriendStatusApproved {
-		if link.LastPostAt != nil {
-			upsertLinkGroupActivityZSet(link.GroupID, link.ID, *link.LastPostAt)
+		freshLink := link
+		if loaded, lErr := repo.Friend.GetLink(link.ID); lErr == nil && loaded != nil {
+			freshLink = loaded
 		}
-		warmCtx, cancelWarm := context.WithTimeout(context.Background(), 15*time.Second)
-		WarmFriendAvatarCache(warmCtx, link.Avatar)
-		cancelWarm()
+		if freshLink.Status == model.FriendStatusApproved {
+			if freshLink.LastPostAt != nil && !freshLink.LastPostAt.IsZero() {
+				upsertLinkGroupActivityZSet(freshLink.GroupID, freshLink.ID, *freshLink.LastPostAt)
+			}
+			repo.TouchCacheTags(repo.CacheTagFriends)
+			warmCtx, cancelWarm := context.WithTimeout(context.Background(), 15*time.Second)
+			WarmFriendAvatarCache(warmCtx, freshLink.Avatar)
+			cancelWarm()
+		}
 	}
 }
 

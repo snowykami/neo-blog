@@ -676,16 +676,17 @@ export function FriendsDirectory({ initialData }: { initialData: PublicFriendsDa
           <p className="text-sm wrap-anywhere text-muted-foreground">{t('subtitle')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-          {allLinks.length > 1 && (
+          {groups.some(g => g.links.length > 1) && (
             <div
-              role="group"
+              role="radiogroup"
               aria-label={t('sort_aria')}
               className={cn(tabsListVariants({ variant: 'default' }), 'h-8 p-0.5')}
             >
               <button
                 type="button"
+                role="radio"
                 data-state={sortMode === 'manual' ? 'active' : 'inactive'}
-                aria-pressed={sortMode === 'manual'}
+                aria-checked={sortMode === 'manual'}
                 onClick={() => setSortMode('manual')}
                 className={cn(tabsTriggerVariants({ variant: 'default' }), 'h-7 gap-1 px-2.5 text-xs')}
               >
@@ -694,8 +695,9 @@ export function FriendsDirectory({ initialData }: { initialData: PublicFriendsDa
               </button>
               <button
                 type="button"
+                role="radio"
                 data-state={sortMode === 'activity' ? 'active' : 'inactive'}
-                aria-pressed={sortMode === 'activity'}
+                aria-checked={sortMode === 'activity'}
                 onClick={() => setSortMode('activity')}
                 className={cn(tabsTriggerVariants({ variant: 'default' }), 'h-7 gap-1 px-2.5 text-xs')}
               >
@@ -931,7 +933,9 @@ export function FriendsDirectory({ initialData }: { initialData: PublicFriendsDa
                                   {formatFriendPostDate(item.lastPostAt) && (
                                     <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
                                       <RssIcon className="size-3 shrink-0" aria-hidden />
-                                      <span>{t('last_post_at', { date: formatFriendPostDate(item.lastPostAt)! })}</span>
+                                      <time dateTime={item.lastPostAt ?? undefined}>
+                                        {t('last_post_at', { date: formatFriendPostDate(item.lastPostAt)! })}
+                                      </time>
                                     </span>
                                   )}
                                 </div>

@@ -26,6 +26,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useColorSchemeName } from '@/hooks/use-color-scheme-name'
 import { useErrorMessageT } from '@/hooks/use-translations'
 import { cn } from '@/lib/utils'
+import { MULTI_TENANT_HOST_SUFFIXES, TWO_PART_PUBLIC_SUFFIXES } from '@/models/friend'
 import { DEFAULT_SITE_ICON_RADIUS, normalizeSiteIconRadius } from '@/utils/common/siteinfo'
 import { OwnerLinksField } from './owner-links-field'
 import { SidebarCardsField } from './sidebar-cards-field'
@@ -187,19 +188,221 @@ function TextField({ item, label, description }: FieldProps) {
   )
 }
 
+function splitAllowlistTokens(raw: string): string[] {
+  return raw
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .flatMap((line) => {
+      const hashIdx = line.indexOf('#')
+      const clean = hashIdx >= 0 ? line.slice(0, hashIdx) : line
+      return clean.split(/[\s,，;；]+/)
+    })
+    .map(tok => tok.trim())
+    .filter(Boolean)
+}
+
+function isStrictIPv4Octet(s: string): number | null {
+  if (!/^(?:0|[1-9]\d{0,2})$/.test(s))
+    return null
+  const n = Number(s)
+  return n >= 0 && n <= 255 ? n : null
+}
+
+function parseStrictIPv4(s: string): [number, number, number, number] | null {
+  const parts = s.split('.')
+  if (parts.length !== 4)
+    return null
+  const octets = parts.map(isStrictIPv4Octet)
+  if (octets.includes(null))
+    return null
+  return octets as [number, number, number, number]
+}
+
+function parseStrictIPv6(s: string): { valid: boolean, isV4Mapped: boolean, isUnspecified: boolean, isMulticast: boolean } {
+  if (!s || s.includes('[') || s.includes(']') || s.includes(':::'))
+    return { valid: false, isV4Mapped: false, isUnspecified: false, isMulticast: false }
+  const dblParts = s.split('::')
+  if (dblParts.length > 2)
+    return { valid: false, isV4Mapped: false, isUnspecified: false, isMulticast: false }
+
+  const leftRaw = dblParts[0] ? dblParts[0].split(':') : []
+  const rightRaw = dblParts.length === 2 && dblParts[1] ? dblParts[1].split(':') : []
+
+  // 检查末尾是否内嵌点分十进制 IPv4（如 ::ffff:192.168.1.1）
+  let trailingV4: [number, number, number, number] | null = null
+  const tailList = dblParts.length === 2 ? rightRaw : leftRaw
+  if (tailList.length > 0 && tailList[tailList.length - 1]!.includes('.')) {
+    const v4Candidate = tailList.pop()!
+    trailingV4 = parseStrictIPv4(v4Candidate)
+    if (!trailingV4)
+      return { valid: false, isV4Mapped: false, isUnspecified: false, isMulticast: false }
+  }
+
+  const isHexGroup = (g: string) => /^[0-9a-f]{1,4}$/i.test(g)
+  if (!leftRaw.every(isHexGroup) || !rightRaw.every(isHexGroup))
+    return { valid: false, isV4Mapped: false, isUnspecified: false, isMulticast: false }
+
+  const groupSlots = leftRaw.length + rightRaw.length + (trailingV4 ? 2 : 0)
+  if (dblParts.length === 2 ? groupSlots >= 8 : groupSlots !== 8)
+    return { valid: false, isV4Mapped: false, isUnspecified: false, isMulticast: false }
+
+  // 展开为 8 个 16-bit 段用于校验 :: 未指定、ff00::/8 组播与 ::ffff:0:0/96 映射
+  const expanded: number[] = []
+  for (const g of leftRaw)
+    expanded.push(Number.parseInt(g, 16))
+  if (dblParts.length === 2) {
+    const zeros = 8 - groupSlots
+    for (let i = 0; i < zeros; i++)
+      expanded.push(0)
+  }
+  for (const g of rightRaw)
+    expanded.push(Number.parseInt(g, 16))
+  if (trailingV4) {
+    expanded.push((trailingV4[0] << 8) | trailingV4[1])
+    expanded.push((trailingV4[2] << 8) | trailingV4[3])
+  }
+
+  const isUnspecified = expanded.every(v => v === 0)
+  const isMulticast = (expanded[0]! & 0xFF00) === 0xFF00
+  const isV4Mapped = expanded[0] === 0 && expanded[1] === 0 && expanded[2] === 0 && expanded[3] === 0 && expanded[4] === 0 && expanded[5] === 0xFFFF
+  return { valid: true, isV4Mapped, isUnspecified, isMulticast }
+}
+
+function isPlausibleDomainAllowlistEntry(token: string): boolean {
+  if (token === '*' || token.length > 253 || token.includes('://') || /[/\\?#@:[\]%\s]/.test(token))
+    return false
+  // 统一转换全角句号以便拦截 127。0。0。1 等伪装
+  let target = token.replace(/[\u3002\uFF0E\uFF61]/g, '.')
+  let isWildcard = false
+  if (target.startsWith('*.')) {
+    isWildcard = true
+    target = target.slice(2)
+  }
+  if (target.includes('*'))
+    return false
+  if (target.endsWith('.'))
+    target = target.slice(0, -1)
+  if (!target || target.startsWith('.') || target.endsWith('.') || target.includes('..'))
+    return false
+  if (parseStrictIPv4(target) !== null)
+    return false
+
+  let ascii = target.toLowerCase()
+  try {
+    const parsedHost = new URL(`http://${target}`).hostname.toLowerCase().replace(/\.$/, '')
+    if (!parsedHost)
+      return false
+    ascii = parsedHost
+  }
+  catch {
+    return false
+  }
+  if (ascii.length === 0 || ascii.length > 253 || parseStrictIPv4(ascii) !== null)
+    return false
+
+  const labels = ascii.split('.')
+  if (isWildcard) {
+    if (labels.length < 2 || ascii === 'arpa')
+      return false
+    if (ascii !== 'home.arpa' && (TWO_PART_PUBLIC_SUFFIXES.has(ascii) || (MULTI_TENANT_HOST_SUFFIXES as readonly string[]).includes(ascii)))
+      return false
+  }
+  const lastLabel = labels[labels.length - 1] ?? ''
+  if (/^\d+$/.test(lastLabel) || /^0x[0-9a-f]+$/i.test(lastLabel))
+    return false
+  return labels.every(lbl => lbl.length > 0 && lbl.length <= 63 && /^[a-z0-9-]+$/.test(lbl) && !lbl.startsWith('-') && !lbl.endsWith('-'))
+}
+
+function isPlausibleCIDRAllowlistEntry(token: string): boolean {
+  if (token.includes('%') || token.includes('://') || token.startsWith('/') || /\s/.test(token))
+    return false
+  const slashParts = token.split('/')
+  if (slashParts.length > 2)
+    return false
+  const addrPart = slashParts[0] ?? ''
+  if (!addrPart)
+    return false
+
+  let prefixBits: number | null = null
+  if (slashParts.length === 2) {
+    const prefixStr = slashParts[1] ?? ''
+    if (!/^(?:0|[1-9]\d{0,2})$/.test(prefixStr))
+      return false
+    prefixBits = Number(prefixStr)
+    if (prefixBits <= 0)
+      return false
+  }
+
+  if (addrPart.includes(':')) {
+    const v6 = parseStrictIPv6(addrPart)
+    if (!v6.valid || v6.isUnspecified || v6.isMulticast)
+      return false
+    if (prefixBits !== null) {
+      if (prefixBits > 128)
+        return false
+      if (v6.isV4Mapped && prefixBits < 96)
+        return false
+    }
+    return true
+  }
+
+  const v4 = parseStrictIPv4(addrPart)
+  if (!v4)
+    return false
+  // 拒绝 0.0.0.0 未指定地址与 224.0.0.0/4 组播地址
+  if ((v4[0] === 0 && v4[1] === 0 && v4[2] === 0 && v4[3] === 0) || (v4[0] >= 224 && v4[0] <= 239))
+    return false
+  if (prefixBits !== null && prefixBits > 32)
+    return false
+  return true
+}
+
 function TextAreaField({ item, label, description }: FieldProps) {
+  const t = useTranslations('Console.global')
   const { control } = useFormContext<ConfigValues>()
   const placeholder = usePlaceholder(item)
+  const isDomainAllowlist = item.key === 'outbound_ssrf_domain_whitelist'
+  const isCIDRAllowlist = item.key === 'outbound_ssrf_cidr_whitelist'
+  const isOutboundAllowlist = isDomainAllowlist || isCIDRAllowlist
+
+  const validate = isOutboundAllowlist
+    ? (value: unknown) => {
+        const raw = typeof value === 'string' ? value : ''
+        const tokens = splitAllowlistTokens(raw)
+        if (tokens.length === 0)
+          return true
+        if (isDomainAllowlist && tokens.some(tok => !isPlausibleDomainAllowlistEntry(tok)))
+          return t('invalid_outbound_domain_whitelist')
+        if (isCIDRAllowlist && tokens.some(tok => !isPlausibleCIDRAllowlistEntry(tok)))
+          return t('invalid_outbound_cidr_whitelist')
+        return true
+      }
+    : undefined
+
   return (
     <FormField
       control={control}
       name={item.key}
+      rules={validate ? { validate } : undefined}
       render={({ field }) => (
         <FormItem className={itemClass(item)}>
-          <FieldLabel label={label} description={description} />
+          <FieldLabel label={label} description={isOutboundAllowlist ? undefined : description} />
           <FormControl>
-            <Textarea rows={item.rows || 3} placeholder={placeholder} {...field} value={(field.value as string) ?? ''} />
+            <Textarea
+              rows={item.rows || 3}
+              spellCheck={isOutboundAllowlist ? false : undefined}
+              placeholder={placeholder}
+              className={cn(isOutboundAllowlist && 'font-mono text-xs leading-relaxed')}
+              {...field}
+              value={(field.value as string) ?? ''}
+            />
           </FormControl>
+          {isOutboundAllowlist && description && (
+            <FormDescription className="text-xs leading-relaxed">
+              {description}
+            </FormDescription>
+          )}
+          <FormMessage />
         </FormItem>
       )}
     />

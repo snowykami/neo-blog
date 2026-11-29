@@ -352,7 +352,7 @@ export function splitFriendBacklinkAliasesInput(raw: string): string[] {
     .flatMap(chunk => splitSingleAliasChunk(chunk))
 }
 
-const MULTI_TENANT_HOST_SUFFIXES = [
+export const MULTI_TENANT_HOST_SUFFIXES = [
   'github.io',
   'gitlab.io',
   'vercel.app',
@@ -367,7 +367,7 @@ const MULTI_TENANT_HOST_SUFFIXES = [
   'railway.app',
 ] as const
 
-const TWO_PART_PUBLIC_SUFFIXES = new Set([
+export const TWO_PART_PUBLIC_SUFFIXES = new Set([
   'co.uk',
   'org.uk',
   'ac.uk',

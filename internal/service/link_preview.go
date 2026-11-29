@@ -16,6 +16,7 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -99,9 +100,32 @@ func NewLinkPreviewService() *LinkPreviewService {
 	return LinkPreview
 }
 
-// IsLinkPreviewAllowedAddr 判断目标 IP 是否允许外链预览连接：复用 safefetch 的公网 + Fake-IP 判断
+// IsLinkPreviewAllowedAddr 判断目标 IP 是否允许外链预览连接：复用 safefetch 的公网 + Fake-IP 判断，并叠加后台出站 CIDR 白名单
 func IsLinkPreviewAllowedAddr(addr netip.Addr) bool {
-	return utils.IsPublicOrFakeIPAddr(addr)
+	return utils.IsPublicOrFakeIPAddr(addr) || GetOutboundAllowlist().MatchIP(addr)
+}
+
+// IsLinkPreviewAllowedHost 判断请求域名是否命中后台出站域名白名单
+func IsLinkPreviewAllowedHost(host string) bool {
+	return GetOutboundAllowlist().MatchHost(host)
+}
+
+func isAllowedLinkPreviewPortNum(portNum int) bool {
+	if portNum < 1 || portNum > 65535 {
+		return false
+	}
+	if portNum == 80 || portNum == 443 {
+		return true
+	}
+	return !utils.IsDangerousNonHTTPPort(portNum)
+}
+
+func isAllowedLinkPreviewPort(port string) bool {
+	portNum, err := strconv.Atoi(port)
+	if err != nil || strconv.Itoa(portNum) != port {
+		return false
+	}
+	return isAllowedLinkPreviewPortNum(portNum)
 }
 
 // NormalizeLinkPreviewURL 校验并规范化外链地址，使正文 HTML 提取结果与浏览器传入的 href 一致
@@ -114,7 +138,8 @@ func NormalizeLinkPreviewURL(raw string) (string, *url.URL, error) {
 	if err != nil {
 		return "", nil, errLinkPreviewBlockedAddr
 	}
-	if err := utils.CheckSafeURL(u, linkPreviewAllowPrivate || utils.SafeFetchAllowPrivate, IsLinkPreviewAllowedAddr); err != nil {
+	allowPriv := linkPreviewAllowPrivate || utils.SafeFetchAllowPrivate
+	if err := utils.CheckSafeURL(u, allowPriv, IsLinkPreviewAllowedAddr, IsLinkPreviewAllowedHost); err != nil {
 		return "", nil, errLinkPreviewBlockedAddr
 	}
 	scheme := strings.ToLower(u.Scheme)
@@ -122,6 +147,12 @@ func NormalizeLinkPreviewURL(raw string) (string, *url.URL, error) {
 
 	u.Scheme = scheme
 	port := u.Port()
+	if port != "" {
+		portNum, pErr := strconv.Atoi(port)
+		if pErr != nil || strconv.Itoa(portNum) != port || (!allowPriv && !isAllowedLinkPreviewPortNum(portNum)) {
+			return "", nil, errLinkPreviewBlockedAddr
+		}
+	}
 	if (scheme == "http" && port == "80") || (scheme == "https" && port == "443") {
 		port = ""
 	}
@@ -188,7 +219,7 @@ func (s *LinkPreviewService) Get(ctx context.Context, req *dto.LinkPreviewReq, a
 	}
 
 	lang := normalizePreviewAcceptLanguage(acceptLanguage)
-	cacheKey := fmt.Sprintf("link_preview:v1:%s:%s", lang, normalizedURL)
+	cacheKey := fmt.Sprintf("link_preview:v1:%s:%s:%s", GetOutboundAllowlist().Digest(), lang, normalizedURL)
 
 	var cached cachedLinkPreview
 	if hit, err := sharedstate.GetJSON(cacheKey, &cached); err == nil && hit {
@@ -299,17 +330,28 @@ func matchNormalizedURL(set map[string]struct{}, normalizedURL string) bool {
 	return false
 }
 
-func lookupCachedURLSet(contentHash string) (map[string]struct{}, bool) {
+func linkPreviewURLSetCacheKey(contentHash string) string {
+	return GetOutboundAllowlist().Digest() + ":" + contentHash
+}
+
+func clearLinkPreviewURLSetCache() {
 	urlSetMemCache.Lock()
-	set, ok := urlSetMemCache.entries[contentHash]
+	urlSetMemCache.entries = make(map[string]map[string]struct{})
+	urlSetMemCache.Unlock()
+}
+
+func lookupCachedURLSet(contentHash string) (map[string]struct{}, bool) {
+	scopedKey := linkPreviewURLSetCacheKey(contentHash)
+	urlSetMemCache.Lock()
+	set, ok := urlSetMemCache.entries[scopedKey]
 	urlSetMemCache.Unlock()
 	if ok {
 		return set, true
 	}
 	var list []string
-	if hit, err := sharedstate.GetJSON("link_preview:urls:"+contentHash, &list); err == nil && hit {
+	if hit, err := sharedstate.GetJSON("link_preview:urls:"+scopedKey, &list); err == nil && hit {
 		set = sliceToSet(list)
-		storeMemURLSet(contentHash, set)
+		storeMemURLSet(scopedKey, set)
 		return set, true
 	}
 	return nil, false
@@ -319,13 +361,14 @@ func getOrExtractURLSet(contentHash, content string) map[string]struct{} {
 	if set, ok := lookupCachedURLSet(contentHash); ok {
 		return set
 	}
+	scopedKey := linkPreviewURLSetCacheKey(contentHash)
 	set := ExtractContentExternalURLs(content)
-	storeMemURLSet(contentHash, set)
+	storeMemURLSet(scopedKey, set)
 	list := make([]string, 0, len(set))
 	for u := range set {
 		list = append(list, u)
 	}
-	_ = sharedstate.SetJSON("link_preview:urls:"+contentHash, list, linkPreviewURLSetTTL)
+	_ = sharedstate.SetJSON("link_preview:urls:"+scopedKey, list, linkPreviewURLSetTTL)
 	return set
 }
 
@@ -472,9 +515,11 @@ func resolvePreviewFetchURL(u *url.URL) *url.URL {
 
 var linkPreviewSafeDialOpts = utils.SafeDialOptions{
 	DialTimeout:  linkPreviewDialTimeout,
-	AllowAnyPort: true,
+	AllowAnyPort: false,
+	AllowPort:    isAllowedLinkPreviewPort,
 	AllowPrivate: func() bool { return linkPreviewAllowPrivate },
 	AllowAddr:    IsLinkPreviewAllowedAddr,
+	AllowHost:    IsLinkPreviewAllowedHost,
 	LookupNetIP: func(ctx context.Context, host string) ([]netip.Addr, error) {
 		return linkPreviewLookupNetIP(ctx, host)
 	},
@@ -585,9 +630,11 @@ func fetchLinkPreviewWithTransport(
 	return nil, errors.New("too many redirects")
 }
 
-// readPreviewHead 解压并读取响应头部的字节；stopAtHeadEnd 为 true 时读到 </head> 立即停止以节省带宽
+// readPreviewHead 解压并读取响应头部的字节；同时限制底层压缩流读取上限（防零输出 deflate 块刷流），stopAtHeadEnd 为 true 时读到 </head> 立即停止以节省带宽
 func readPreviewHead(raw io.Reader, contentEncoding string, limit int, stopAtHeadEnd bool) ([]byte, error) {
-	reader, cleanup, err := wrapDecompressReader(raw, contentEncoding)
+	rawLimit := max(limit, 64<<10)
+	boundedRaw := io.LimitReader(raw, int64(rawLimit)+1)
+	reader, cleanup, err := wrapDecompressReader(boundedRaw, contentEncoding)
 	if err != nil {
 		return nil, err
 	}

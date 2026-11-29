@@ -156,12 +156,14 @@ function FriendTechPopover({
   healthStatus = 'unknown',
   latencyMs = 0,
   lastPostDate = null,
+  lastPostAt = null,
 }: {
   siteName: string
   techStack: FriendTechItem[]
   healthStatus?: FriendHealthStatus
   latencyMs?: number
   lastPostDate?: string | null
+  lastPostAt?: string | null
 }) {
   const t = useTranslations('Friends')
   const [open, setOpen] = useState(false)
@@ -389,7 +391,9 @@ function FriendTechPopover({
           {lastPostDate && (
             <div className="flex items-center gap-1.5 border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
               <RssIcon aria-hidden="true" className="size-3 shrink-0" />
-              <span className="truncate tabular-nums">{t('last_post_at', { date: lastPostDate })}</span>
+              <time dateTime={lastPostAt ?? lastPostDate} className="truncate tabular-nums">
+                {t('last_post_at', { date: lastPostDate })}
+              </time>
             </div>
           )}
         </div>
@@ -457,7 +461,9 @@ export function FriendCard({
         {lastPostDate && (
           <div className="mt-1 flex items-center gap-1 text-[11px] leading-none text-(--fl-desc) opacity-80">
             <RssIcon aria-hidden="true" className="size-2.5 shrink-0" />
-            <span className="truncate tabular-nums">{t('last_post_at', { date: lastPostDate })}</span>
+            <time dateTime={item.lastPostAt ?? lastPostDate} className="truncate tabular-nums">
+              {t('last_post_at', { date: lastPostDate })}
+            </time>
           </div>
         )}
       </div>
@@ -499,6 +505,7 @@ export function FriendCard({
               healthStatus={item.healthStatus}
               latencyMs={item.latencyMs}
               lastPostDate={lastPostDate}
+              lastPostAt={item.lastPostAt}
             />
           )}
           {hasSignal && (

@@ -404,8 +404,26 @@ func saveLocked(pending map[string]any) *errs.ServiceError {
 		}
 	}
 
+	keys := make([]string, 0, len(pending))
+	for key := range pending {
+		keys = append(keys, key)
+	}
+	// 先持久化布尔门控开关（如 outbound_ssrf_apply_to_friends=false），再写入白名单等具体参数，消除多副本逐键广播窗口内的短暂越权暴露
+	slices.SortFunc(keys, func(a, b string) int {
+		aBool := byKey[a] != nil && byKey[a].Type == TypeBool
+		bBool := byKey[b] != nil && byKey[b].Type == TypeBool
+		if aBool != bBool {
+			if aBool {
+				return -1
+			}
+			return 1
+		}
+		return strings.Compare(a, b)
+	})
+
 	var info map[string]any
-	for key, v := range pending {
+	for _, key := range keys {
+		v := pending[key]
 		it := byKey[key]
 		if len(it.siteInfoPath) > 0 {
 			if info == nil {

@@ -70,13 +70,14 @@ var (
 	friendAvatarSingleflight singleflight.Group
 	friendAvatarDecodeSem    = make(chan struct{}, friendAvatarMaxConcurrentDecode)
 
-	// 友链出站专用安全传输层：强制校验公网 IP（拦截回环/私网/云元数据与 Fake-IP 保留段），并按后台设置动态放行合法非标 HTTP(S) 端口
+	// 友链出站专用安全传输层：默认强制校验公网 IP（拦截回环/私网/云元数据与 Fake-IP 保留段），按后台安全配置动态应用域名与 IP/CIDR 白名单豁免，并始终强制遵守端口策略
 	friendOutboundSafeDialOpts = utils.SafeDialOptions{
 		DialTimeout:  linkPreviewDialTimeout,
 		AllowAnyPort: false,
 		AllowPort:    isAllowedFriendOutboundPort,
 		AllowPrivate: func() bool { return linkPreviewAllowPrivate },
-		AllowAddr:    utils.IsPublicAddr,
+		AllowAddr:    isAllowedFriendOutboundAddr,
+		AllowHost:    isAllowedFriendOutboundHost,
 		LookupNetIP: func(ctx context.Context, host string) ([]netip.Addr, error) {
 			return linkPreviewLookupNetIP(ctx, host)
 		},
@@ -114,23 +115,9 @@ type friendAvatarFetched struct {
 	data        []byte
 }
 
-// isDangerousNonHTTPPort 拦截高危非 HTTP 文本/二进制基础协议与数据库端口（对齐 WHATWG Fetch 受限端口并补充主流数据库/缓存端口），防止跨协议 SSRF
+// isDangerousNonHTTPPort 拦截高危非 HTTP 文本/二进制基础协议与数据库端口，统一委托 pkg/utils.IsDangerousNonHTTPPort
 func isDangerousNonHTTPPort(port int) bool {
-	if port < 20 {
-		return true
-	}
-	switch port {
-	case 20, 21, 22, 23, 25, 37, 42, 43, 53, 69, 77, 79, 87, 95,
-		101, 102, 103, 104, 109, 110, 111, 113, 115, 117, 119, 123,
-		135, 137, 138, 139, 143, 161, 162, 179, 389, 427, 445, 465,
-		512, 513, 514, 515, 526, 530, 531, 532, 540, 548, 554, 556,
-		563, 587, 601, 636, 989, 990, 993, 995, 1080, 1433, 1521,
-		2049, 2375, 2376, 3306, 3389, 4190, 5060, 5061, 5432, 5900,
-		6000, 6379, 6665, 6666, 6667, 6668, 6669, 6697, 10080, 11211, 27017:
-		return true
-	default:
-		return false
-	}
+	return utils.IsDangerousNonHTTPPort(port)
 }
 
 func isAllowedFriendOutboundPortNum(portNum int) bool {
@@ -154,7 +141,15 @@ func isAllowedFriendOutboundPort(port string) bool {
 	return isAllowedFriendOutboundPortNum(portNum)
 }
 
-// NormalizeFriendOutboundURL 校验并规范化友链相关的外部 HTTP(S) URL：限制纯公网地址、按配置放行合法非标端口，并拦截本站头像缓存自环
+func isAllowedFriendOutboundAddr(addr netip.Addr) bool {
+	return utils.IsPublicAddr(addr) || GetFriendOutboundAllowlist().MatchIP(addr)
+}
+
+func isAllowedFriendOutboundHost(host string) bool {
+	return GetFriendOutboundAllowlist().MatchHost(host)
+}
+
+// NormalizeFriendOutboundURL 校验并规范化友链相关的外部 HTTP(S) URL：默认限制纯公网地址（支持按安全配置应用域名/CIDR 白名单豁免）、按配置放行合法非标端口，并拦截本站头像缓存自环
 func NormalizeFriendOutboundURL(raw string) (string, *url.URL, error) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" || len(trimmed) > 512 {
@@ -165,7 +160,7 @@ func NormalizeFriendOutboundURL(raw string) (string, *url.URL, error) {
 		return "", nil, errLinkPreviewBlockedAddr
 	}
 	allowPriv := linkPreviewAllowPrivate || utils.SafeFetchAllowPrivate
-	if err := utils.CheckSafeURL(u, allowPriv, utils.IsPublicAddr); err != nil {
+	if err := utils.CheckSafeURL(u, allowPriv, isAllowedFriendOutboundAddr, isAllowedFriendOutboundHost); err != nil {
 		return "", nil, errLinkPreviewBlockedAddr
 	}
 
@@ -176,7 +171,7 @@ func NormalizeFriendOutboundURL(raw string) (string, *url.URL, error) {
 	}
 	var host string
 	if ip, ipErr := netip.ParseAddr(rawHost); ipErr == nil {
-		if ip.Zone() != "" || (!allowPriv && !utils.IsPublicAddr(ip.Unmap())) {
+		if ip.Zone() != "" || (!allowPriv && !isAllowedFriendOutboundAddr(ip.Unmap())) {
 			return "", nil, errLinkPreviewBlockedAddr
 		}
 		host = ip.Unmap().String()
@@ -186,7 +181,7 @@ func NormalizeFriendOutboundURL(raw string) (string, *url.URL, error) {
 			return "", nil, errLinkPreviewBlockedAddr
 		}
 		if ip, ipErr := netip.ParseAddr(host); ipErr == nil {
-			if ip.Zone() != "" || (!allowPriv && !utils.IsPublicAddr(ip.Unmap())) {
+			if ip.Zone() != "" || (!allowPriv && !isAllowedFriendOutboundAddr(ip.Unmap())) {
 				return "", nil, errLinkPreviewBlockedAddr
 			}
 			host = ip.Unmap().String()
@@ -236,7 +231,7 @@ func NormalizeFriendOutboundURL(raw string) (string, *url.URL, error) {
 }
 
 func friendAvatarCacheKey(normalizedAvatarURL string) string {
-	sum := sha256.Sum256([]byte(normalizedAvatarURL))
+	sum := sha256.Sum256([]byte(GetFriendOutboundAllowlist().Digest() + "\n" + normalizedAvatarURL))
 	return friendAvatarRedisKeyPrefix + hex.EncodeToString(sum[:])
 }
 

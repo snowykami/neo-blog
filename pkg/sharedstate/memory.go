@@ -1,6 +1,7 @@
 package sharedstate
 
 import (
+	"errors"
 	"strconv"
 	"strings"
 	"sync"
@@ -129,6 +130,7 @@ func (m *memoryStore) putLocked(key string, item memoryItem, now time.Time) {
 			delete(m.items, k)
 		}
 	}
+	delete(m.zsets, key)
 	m.items[key] = item
 }
 
@@ -165,6 +167,9 @@ func (m *memoryStore) SetNX(key, value string, ttl time.Duration) (bool, error) 
 	defer m.mu.Unlock()
 	now := time.Now()
 	if _, ok := m.getLocked(key, now); ok {
+		return false, nil
+	}
+	if _, ok := m.getZSetLocked(key, now); ok {
 		return false, nil
 	}
 	m.putLocked(key, memoryItem{value: value, expireAt: expireAt(now, ttl)}, now)
@@ -230,22 +235,39 @@ func (m *memoryStore) getZSetLocked(key string, now time.Time) (memoryZSet, bool
 	return zs, true
 }
 
+func (m *memoryStore) ensureZSetCapLocked(now time.Time) {
+	if len(m.zsets) < 4096 {
+		return
+	}
+	for k, v := range m.zsets {
+		if v.expired(now) {
+			delete(m.zsets, k)
+		}
+	}
+	for k := range m.zsets {
+		if len(m.zsets) < 4096 {
+			break
+		}
+		delete(m.zsets, k)
+	}
+}
+
 func (m *memoryStore) ZAdd(key string, ttl time.Duration, members ...ZMember) error {
 	if len(members) == 0 {
 		return nil
 	}
+	if err := validateZMembers(members); err != nil {
+		return err
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	now := time.Now()
+	if _, isStr := m.getLocked(key, now); isStr {
+		return errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
+	}
 	zs, ok := m.getZSetLocked(key, now)
 	if !ok {
-		if len(m.zsets) >= 4096 {
-			for k, v := range m.zsets {
-				if v.expired(now) {
-					delete(m.zsets, k)
-				}
-			}
-		}
+		m.ensureZSetCapLocked(now)
 		zs = memoryZSet{scores: make(map[string]float64, len(members))}
 	}
 	for _, item := range members {
@@ -264,7 +286,11 @@ func (m *memoryStore) ZRem(key string, members ...string) error {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	zs, ok := m.getZSetLocked(key, time.Now())
+	now := time.Now()
+	if _, isStr := m.getLocked(key, now); isStr {
+		return errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
+	}
+	zs, ok := m.getZSetLocked(key, now)
 	if !ok {
 		return nil
 	}
@@ -280,13 +306,20 @@ func (m *memoryStore) ZRem(key string, members ...string) error {
 }
 
 func (m *memoryStore) ZReplace(key string, ttl time.Duration, members ...ZMember) error {
+	if err := validateZMembers(members); err != nil {
+		return err
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	delete(m.items, key)
 	if len(members) == 0 {
 		delete(m.zsets, key)
 		return nil
 	}
 	now := time.Now()
+	if _, exists := m.zsets[key]; !exists {
+		m.ensureZSetCapLocked(now)
+	}
 	scores := make(map[string]float64, len(members))
 	for _, item := range members {
 		scores[item.Member] = item.Score
@@ -301,7 +334,11 @@ func (m *memoryStore) ZReplace(key string, ttl time.Duration, members ...ZMember
 func (m *memoryStore) ZRevRangeWithScores(key string, start, stop int64) ([]ZMember, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	zs, ok := m.getZSetLocked(key, time.Now())
+	now := time.Now()
+	if _, isStr := m.getLocked(key, now); isStr {
+		return nil, false, errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
+	}
+	zs, ok := m.getZSetLocked(key, now)
 	if !ok {
 		return nil, false, nil
 	}

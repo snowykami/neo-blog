@@ -88,9 +88,9 @@ func (s FriendProbeSettings) EffectiveMaxRedirects() int {
 	return s.MaxRedirects
 }
 
-// CacheDigest 生成用于冷却键与自动识别缓存隔离的策略摘要
+// CacheDigest 生成用于冷却键与自动识别缓存隔离的策略摘要（纳入友链出站白名单指纹，确保开关或规则变更后自动隔离缓存）
 func (s FriendProbeSettings) CacheDigest() string {
-	return fmt.Sprintf("%t:%d:%t", s.AllowRedirects, s.EffectiveMaxRedirects(), s.AllowNonStandardPorts)
+	return fmt.Sprintf("%t:%d:%t:%s", s.AllowRedirects, s.EffectiveMaxRedirects(), s.AllowNonStandardPorts, GetFriendOutboundAllowlist().Digest())
 }
 
 func parseKVInt(v any) (int, bool) {
@@ -220,8 +220,25 @@ func normalizeExactASCIIHost(host string) string {
 	return strings.ToLower(strings.TrimRight(h, "."))
 }
 
+func stripNonPublicSuffixWWW(exactASCII string) string {
+	if !strings.HasPrefix(exactASCII, "www.") {
+		return exactASCII
+	}
+	rem := exactASCII[4:]
+	if rem == "" {
+		return exactASCII
+	}
+	// 防止 www.home.arpa / www.github.io 剥离 www. 后退化为裸公共后缀导致同后缀站点误匹配
+	if strings.Contains(rem, ".") {
+		if _, err := publicsuffix.EffectiveTLDPlusOne(rem); err != nil {
+			return exactASCII
+		}
+	}
+	return rem
+}
+
 func normalizeASCIIHost(host string) string {
-	return strings.TrimPrefix(normalizeExactASCIIHost(host), "www.")
+	return stripNonPublicSuffixWWW(normalizeExactASCIIHost(host))
 }
 
 var blockedInternalDomainSuffixes = []string{
@@ -501,7 +518,7 @@ func resolveSelfBacklinkHosts() (primaryHosts []string, aliasHosts []string, all
 	if baseURL := strings.TrimSpace(tools.GetBaseUrl()); baseURL != "" {
 		if parsedSelf, err := url.Parse(baseURL); err == nil && parsedSelf.Hostname() != "" {
 			exactBase := normalizeExactASCIIHost(parsedSelf.Hostname())
-			noWWWBase := strings.TrimPrefix(exactBase, "www.")
+			noWWWBase := stripNonPublicSuffixWWW(exactBase)
 			if noWWWBase != "" {
 				primaryHosts = append(primaryHosts, noWWWBase)
 				addAll(noWWWBase)
@@ -514,7 +531,7 @@ func resolveSelfBacklinkHosts() (primaryHosts []string, aliasHosts []string, all
 
 	for _, alias := range GetFriendBacklinkAliasHosts() {
 		aliasHosts = append(aliasHosts, alias)
-		addAll(strings.TrimPrefix(alias, "www."))
+		addAll(stripNonPublicSuffixWWW(alias))
 	}
 	return primaryHosts, aliasHosts, allSelfHosts
 }
@@ -544,6 +561,9 @@ func isAllowedFriendFeedHost(siteHost, candHost string) bool {
 	if sameFriendSiteFamily(siteHost, candHost) {
 		return true
 	}
+	if GetFriendOutboundAllowlist().MatchHost(candHost) {
+		return true
+	}
 	lowerCand := normalizeASCIIHost(candHost)
 	if lowerCand == "" {
 		return false
@@ -554,6 +574,24 @@ func isAllowedFriendFeedHost(siteHost, candHost string) bool {
 		}
 	}
 	return false
+}
+
+// isValidUserFriendFeedHost 校验普通用户或自动发现候选的 RSS 地址归属：必须属于友站同族、常见可信订阅托管商或友链出站白名单域名，且绝不能命中本站主域名/别名域名
+func isValidUserFriendFeedHost(siteHost, candHost string, primarySelfHosts, aliasSelfHosts []string) bool {
+	if isSelfOrAliasFriendHost(candHost, primarySelfHosts, aliasSelfHosts) {
+		return false
+	}
+	if !isAllowedFriendFeedHost(siteHost, candHost) {
+		return false
+	}
+	if sharesRootWithSelfOrAlias(candHost, primarySelfHosts, aliasSelfHosts) && !GetFriendOutboundAllowlist().MatchHost(candHost) {
+		normSite := normalizeASCIIHost(siteHost)
+		normCand := normalizeASCIIHost(candHost)
+		if normSite == "" || normCand == "" || !(normCand == normSite || strings.HasSuffix(normCand, "."+normSite)) {
+			return false
+		}
+	}
+	return true
 }
 
 // isSelfOrAliasFriendHost 判断目标域名是否直接命中本站主域名（含子域）或已配置的反链别名域名（含 www. 变体）
@@ -963,20 +1001,16 @@ func isValidFeedDocument(body []byte) bool {
 }
 
 func fetchAndVerifyFeedURL(ctx context.Context, siteHost string, rawCandidate string) (string, bool) {
+	primarySelfHosts, aliasSelfHosts, _ := resolveSelfBacklinkHosts()
 	allowInitialHost := func(h string) bool {
-		return isAllowedFriendFeedHost(siteHost, h)
+		return isValidUserFriendFeedHost(siteHost, h, primarySelfHosts, aliasSelfHosts)
 	}
 	_, candParsed, ok := resolveSafeFriendCandidateURL(rawCandidate, nil)
 	if !ok || !allowInitialHost(candParsed.Hostname()) {
 		return "", false
 	}
-	primarySelfHosts, aliasSelfHosts, _ := resolveSelfBacklinkHosts()
-	allowRedirectFeedHost := func(h string) bool {
-		if allowInitialHost(h) {
-			return true
-		}
-		return !isSelfOrAliasFriendHost(h, primarySelfHosts, aliasSelfHosts) && !sharesRootWithSelfOrAlias(h, primarySelfHosts, aliasSelfHosts)
-	}
+	// 重定向每一跳同样必须满足同族或可信订阅托管商白名单，防止借 /feed.xml 302 跳转第三方新闻源刷榜
+	allowRedirectFeedHost := allowInitialHost
 	const feedAccept = "application/rss+xml, application/atom+xml, application/feed+json, application/rdf+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5"
 	_, _, finalNorm, finalParsed, body, fetched := fetchFriendRawDocument(ctx, rawCandidate, feedAccept, friendFeedFetchTimeout, friendFeedMaxBytes, allowRedirectFeedHost)
 	if !fetched || finalParsed == nil || !allowRedirectFeedHost(finalParsed.Hostname()) {
@@ -1108,7 +1142,7 @@ func extractHTMLDiscoveryHints(rawHTML string, baseURL *url.URL) htmlDiscoveryHi
 		}
 		combinedLabel = cleanPreviewText(combinedLabel, 48)
 
-		if isAllowedFriendFeedHost(siteHost, parsed.Hostname()) && looksLikeFeedPathOrQuery(parsed) {
+		if isValidUserFriendFeedHost(siteHost, parsed.Hostname(), primarySelfHosts, aliasSelfHosts) && looksLikeFeedPathOrQuery(parsed) {
 			addFeed(normURL, 80)
 		}
 		if isValidBacklinkPageHost(siteHost, parsed.Hostname(), primarySelfHosts, aliasSelfHosts) && !isStaticAssetPath(parsed.Path) {
@@ -1161,7 +1195,7 @@ func extractHTMLDiscoveryHints(rawHTML string, baseURL *url.URL) htmlDiscoveryHi
 					}
 				}
 				if hasRelToken(rel, "alternate") && href != "" {
-					if normURL, parsed, ok := resolveSafeFriendCandidateURL(href, baseURL); ok && isAllowedFriendFeedHost(siteHost, parsed.Hostname()) {
+					if normURL, parsed, ok := resolveSafeFriendCandidateURL(href, baseURL); ok && isValidUserFriendFeedHost(siteHost, parsed.Hostname(), primarySelfHosts, aliasSelfHosts) {
 						mime := strings.ToLower(strings.TrimSpace(strings.Split(typ, ";")[0]))
 						switch mime {
 						case "application/rss+xml", "application/atom+xml", "application/feed+json", "application/rdf+xml":

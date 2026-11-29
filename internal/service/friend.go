@@ -498,6 +498,13 @@ func (s *FriendService) AutofillFriendLink(ctx context.Context, req *dto.FriendA
 
 	if rssURL != "" {
 		if cleanFeed, fErr := normalizeOptionalHTTPURL(rssURL, "invalid_friend_rss"); fErr == nil {
+			if !isAdminUser {
+				if rssParsed, pErr := url.Parse(cleanFeed); pErr != nil || rssParsed == nil ||
+					!isValidUserFriendFeedHost(parsedURL.Hostname(), rssParsed.Hostname(), primarySelfHosts, aliasSelfHosts) {
+					// 若站点发生整站跨域迁移（如 old.com -> new.org），自动识别先留空 RSS，交由提交后异步拨测跟随重定向回填
+					cleanFeed = ""
+				}
+			}
 			rssURL = cleanFeed
 		} else {
 			rssURL = ""
@@ -600,6 +607,12 @@ func validateFriendLinkFields(name, rawURL, rawAvatar, desc, rawRSS, rawBacklink
 	cleanRSS, errURL = normalizeOptionalHTTPURL(rawRSS, "invalid_friend_rss")
 	if errURL != nil {
 		return "", "", "", "", "", "", "", "", errURL
+	}
+	if cleanRSS != "" && !allowSelfHost {
+		parsedRSS, pErr := url.Parse(cleanRSS)
+		if pErr != nil || parsedRSS == nil || !isValidUserFriendFeedHost(parsedSiteURL.Hostname(), parsedRSS.Hostname(), primarySelfHosts, aliasSelfHosts) {
+			return "", "", "", "", "", "", "", "", errs.NewBadRequest("invalid_friend_rss")
+		}
 	}
 	cleanBacklink, errURL = normalizeOptionalHTTPURL(rawBacklink, "invalid_friend_backlink")
 	if errURL != nil {
@@ -775,11 +788,34 @@ func (s *FriendService) UpdateMyFriendLink(ctx context.Context, id uint, req *dt
 	if svcerr != nil {
 		return nil, svcerr
 	}
+	// 若普通用户编辑友链时未改动 URL 与系统此前自动跟随整站迁移回填的 RSSURL，允许保留该已核验的订阅源
+	preserveSystemRSS := !isAdminUser &&
+		strings.TrimSpace(link.RSSURL) != "" &&
+		strings.TrimSpace(req.RSSURL) == strings.TrimSpace(link.RSSURL)
+	rssForValidate := req.RSSURL
+	if preserveSystemRSS {
+		rssForValidate = ""
+	}
 	cleanName, cleanURL, normHost, cleanAvatar, cleanDesc, cleanRSS, cleanBacklink, colorKey, svcerr := validateFriendLinkFields(
-		req.Name, req.URL, req.Avatar, req.Description, req.RSSURL, req.BacklinkURL, req.ColorKey, isAdminUser, link.ID,
+		req.Name, req.URL, req.Avatar, req.Description, rssForValidate, req.BacklinkURL, req.ColorKey, isAdminUser, link.ID,
 	)
 	if svcerr != nil {
 		return nil, svcerr
+	}
+	if preserveSystemRSS {
+		if cleanURL == link.URL {
+			cleanRSS, svcerr = normalizeOptionalHTTPURL(link.RSSURL, "invalid_friend_rss")
+			if svcerr != nil {
+				return nil, svcerr
+			}
+		} else {
+			_, _, _, _, _, cleanRSS, _, _, svcerr = validateFriendLinkFields(
+				req.Name, req.URL, req.Avatar, req.Description, req.RSSURL, "", req.ColorKey, isAdminUser, link.ID,
+			)
+			if svcerr != nil {
+				return nil, svcerr
+			}
+		}
 	}
 
 	if normHost != link.NormalizedHost {
@@ -821,6 +857,7 @@ func (s *FriendService) UpdateMyFriendLink(ctx context.Context, id uint, req *dt
 	} else {
 		removeLinkFromGroupActivityZSet(link.GroupID, link.ID)
 	}
+	repo.TouchCacheTags(repo.CacheTagFriends)
 	if oldAvatar != "" && (oldAvatar != cleanAvatar || status != model.FriendStatusApproved) {
 		EvictFriendAvatarCache(oldAvatar)
 	}
@@ -1322,6 +1359,7 @@ func (s *FriendService) AdminDeleteGroup(ctx context.Context, id uint) *errs.Ser
 	if err := repo.Friend.DeleteGroup(id); err != nil {
 		return errs.Internal("failed_to_delete_target", err).WithResource("friend_group")
 	}
+	_ = sharedstate.Current().Delete(friendGroupActivityZSetKey(id))
 	return nil
 }
 
@@ -1510,6 +1548,7 @@ func (s *FriendService) AdminUpdateLink(ctx context.Context, id uint, req *dto.A
 	} else {
 		removeLinkFromGroupActivityZSet(link.GroupID, link.ID)
 	}
+	repo.TouchCacheTags(repo.CacheTagFriends)
 	if oldAvatar != "" && (avatarChanged || link.Status != model.FriendStatusApproved) {
 		EvictFriendAvatarCache(oldAvatar)
 	}
@@ -1593,13 +1632,19 @@ func (s *FriendService) AdminReviewLink(ctx context.Context, id uint, req *dto.A
 	if groupChanged {
 		removeLinkFromGroupActivityZSet(oldGroupID, link.ID)
 	}
+	if fresh, gErr := repo.Friend.GetLink(link.ID); gErr == nil && fresh != nil {
+		link.LastPostAt = fresh.LastPostAt
+	}
 	if link.Status == model.FriendStatusApproved {
-		if link.LastPostAt != nil {
+		if link.LastPostAt != nil && !link.LastPostAt.IsZero() {
 			upsertLinkGroupActivityZSet(link.GroupID, link.ID, *link.LastPostAt)
+		} else {
+			removeLinkFromGroupActivityZSet(link.GroupID, link.ID)
 		}
 	} else {
 		removeLinkFromGroupActivityZSet(link.GroupID, link.ID)
 	}
+	repo.TouchCacheTags(repo.CacheTagFriends)
 	if (groupChanged || reEnabled) && link.Status != model.FriendStatusRejected {
 		EnqueueFriendProbe(link.ID, true)
 	}

@@ -2,15 +2,29 @@ package sharedstate
 
 import (
 	"cmp"
+	"errors"
+	"math"
 	"slices"
 	"strings"
 	"time"
 )
 
+// ErrInvalidZScore 有序集合分数不能为 NaN 或 ±Inf
+var ErrInvalidZScore = errors.New("sharedstate: zset score must be finite")
+
 // ZMember 有序集合（ZSet）成员及其分数；分数相同时按 Member 字典序逆序排列（与 Redis ZREVRANGE 语义一致）
 type ZMember struct {
 	Member string  `json:"member"`
 	Score  float64 `json:"score"`
+}
+
+func validateZMembers(members []ZMember) error {
+	for i := range members {
+		if math.IsNaN(members[i].Score) || math.IsInf(members[i].Score, 0) {
+			return ErrInvalidZScore
+		}
+	}
+	return nil
 }
 
 type zsetStore interface {
@@ -59,6 +73,9 @@ func ZAdd(key string, ttl time.Duration, members ...ZMember) error {
 	if len(members) == 0 {
 		return nil
 	}
+	if err := validateZMembers(members); err != nil {
+		return err
+	}
 	s := Current()
 	if zs, ok := s.(zsetStore); ok {
 		return zs.ZAdd(key, ttl, members...)
@@ -91,11 +108,17 @@ func ZRem(key string, members ...string) error {
 	for _, m := range members {
 		delete(scores, m)
 	}
+	if len(scores) == 0 {
+		return s.Delete(fallbackKey)
+	}
 	return SetJSON(fallbackKey, scores, 0)
 }
 
 // ZReplace 原子替换整个有序集合的成员与分数（members 为空时删除该键）
 func ZReplace(key string, ttl time.Duration, members ...ZMember) error {
+	if err := validateZMembers(members); err != nil {
+		return err
+	}
 	s := Current()
 	if zs, ok := s.(zsetStore); ok {
 		return zs.ZReplace(key, ttl, members...)

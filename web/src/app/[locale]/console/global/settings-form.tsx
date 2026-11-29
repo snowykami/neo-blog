@@ -3,7 +3,7 @@
 import type { ConfigValues } from './config-fields'
 import type { ConfigItem, ConfigSchema } from '@/models/config'
 import type { SiteInfo } from '@/utils/common/siteinfo'
-import { ArrowUpRightIcon, AudioLinesIcon, BotIcon } from 'lucide-react'
+import { ArrowUpRightIcon, AudioLinesIcon, BotIcon, ShieldAlertIcon, ShieldIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { parseAsString, useQueryState } from 'nuqs'
 import { createContext, memo, use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -14,6 +14,7 @@ import { getSiteInfo } from '@/api/misc'
 import { defaultSidebarCards } from '@/components/blog-sidebar/sidebar-cards'
 import { FormFloatingSaveBar } from '@/components/console/common/floating-save-bar'
 import { ThemePackPreviewField } from '@/components/console/theme-pack-preview'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -22,6 +23,7 @@ import { useSiteInfo } from '@/contexts/site-info-context'
 import { useErrorMessageT, useOperationT } from '@/hooks/use-translations'
 import { Link } from '@/i18n/navigation'
 import { cn } from '@/lib/utils'
+import { getErrorBody } from '@/utils/common/error'
 import { consolePath } from '@/utils/common/route'
 import { fallbackSiteInfo } from '@/utils/common/siteinfo'
 import { ConfigField, useConfigT } from './config-fields'
@@ -156,7 +158,22 @@ export function SettingsForm({ advanced }: { advanced: React.ReactNode }) {
       getSiteInfo().then(res => setSiteInfo(res.data)).catch(() => {})
     }
     catch (err) {
-      toast.error(errorMessageT(err, operationT('save_failed')))
+      const msg = errorMessageT(err, operationT('save_failed'))
+      const code = getErrorBody(err)?.code
+      const fieldByErrorCode: Record<string, string> = {
+        invalid_outbound_domain_whitelist: 'outbound_ssrf_domain_whitelist',
+        invalid_outbound_cidr_whitelist: 'outbound_ssrf_cidr_whitelist',
+        indexnow_key_invalid: 'seo_indexnow_key',
+        meilisearch_url_required: 'meilisearch_url',
+      }
+      const targetKey = code ? fieldByErrorCode[code] : undefined
+      if (targetKey) {
+        form.setError(targetKey, { type: 'server', message: msg })
+        const errTab = tabOf(targetKey)
+        if (errTab)
+          selectTab(errTab)
+      }
+      toast.error(msg)
     }
     finally {
       setSaving(false)
@@ -207,6 +224,7 @@ export function SettingsForm({ advanced }: { advanced: React.ReactNode }) {
           <TabsList variant="underline" className="w-full justify-start">
             {tabs.map(({ key, title }) => (
               <TabsTrigger key={key} value={key} className="flex-none px-3">
+                {key === 'security' && <ShieldIcon className="size-4 shrink-0" aria-hidden />}
                 {tr(title)}
                 {key !== 'advanced' && <TabDirtyDot tabKey={key} tabOf={tabOf} label={t('unsaved_changes')} />}
               </TabsTrigger>
@@ -282,8 +300,9 @@ function ConditionalVisibleField({
   return <ConfigField item={item} />
 }
 
-// 组内最前面、不对应配置项的组件（后端 Section.Widget 声明，如主题包预览、发送测试邮件、测试搜索连接）
+// 组内最前面、不对应配置项的组件（后端 Section.Widget 声明，如主题包预览、发送测试邮件、测试搜索连接、出站安全风险提示）
 function SectionWidget({ name, items }: { name?: string, items?: ConfigItem[] }) {
+  const t = useTranslations('Console.global')
   switch (name) {
     case 'theme_preview':
       return <ThemePackPreviewField />
@@ -293,6 +312,14 @@ function SectionWidget({ name, items }: { name?: string, items?: ConfigItem[] })
       return <NotificationTestField />
     case 'search_test':
       return <SearchTestField items={items} />
+    case 'outbound_ssrf_notice':
+      return (
+        <Alert className="border-amber-500/35 bg-amber-500/[0.04] md:col-span-2">
+          <ShieldAlertIcon className="text-amber-600 dark:text-amber-400" />
+          <AlertTitle>{t('outbound_ssrf_notice_title')}</AlertTitle>
+          <AlertDescription>{t('outbound_ssrf_notice_desc')}</AlertDescription>
+        </Alert>
+      )
   }
   return null
 }

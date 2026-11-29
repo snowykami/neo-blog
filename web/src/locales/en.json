@@ -1539,7 +1539,22 @@
       "secret_configured_placeholder": "Configured, leave blank to keep unchanged",
       "enable_email_verify": "Enable email verification",
       "enable_email_verify_desc": "Require email verification codes when registering, resetting passwords, or changing email addresses",
-      "sidebar_card_drag": "Drag to reorder card"
+      "sidebar_card_drag": "Drag to reorder card",
+      "tab_security": "Security",
+      "section_outbound_ssrf": "Outbound SSRF Allowlist",
+      "section_outbound_ssrf_desc": "By default, outbound HTTP(S) requests only reach public routable addresses, blocking private, loopback, link-local, and cloud metadata ranges. The domain allowlist and IP/CIDR allowlist below work as an OR exemption.",
+      "outbound_ssrf_notice_title": "Security Notice on Internal Exemptions",
+      "outbound_ssrf_notice_desc": "Entries in the domain allowlist bypass private/reserved IP checks for that hostname—only add trusted domains under your control (such as internal reverse proxies, container service names, or *.home.arpa). HTTP(S)-only schemes, no URL credentials, restricted port policies, and independent validation on every 30x redirect hop remain strictly enforced.",
+      "outbound_ssrf_domain_whitelist": "Outbound Domain Allowlist",
+      "outbound_ssrf_domain_whitelist_desc": "One entry per line (commas and # comments supported). Accepts exact hostnames (e.g. rsshub, git.home.arpa) and wildcard subdomains (e.g. *.internal.example.com, *.home.arpa). Bare *, TLD/public-suffix wildcards (e.g. *.com, *.cn, *.co.uk), schemes, ports, paths, and literal IPs are prohibited.",
+      "outbound_ssrf_domain_whitelist_placeholder": "# One trusted domain or subdomain wildcard per line\nrsshub\n*.home.arpa\n*.internal.example.com",
+      "outbound_ssrf_cidr_whitelist": "Outbound IP / CIDR Allowlist",
+      "outbound_ssrf_cidr_whitelist_desc": "One entry per line (commas and # comments supported). Accepts IPv4/IPv6 single IPs (treated as /32 or /128) or CIDR blocks (e.g. 10.0.0.0/8, 192.168.50.10, fd00:1234::/32). Literal IPs or resolved target IPs matching these ranges are allowed.",
+      "outbound_ssrf_cidr_whitelist_placeholder": "# One trusted IP or CIDR block per line\n192.168.50.10\n10.20.0.0/16\nfd00:abcd::/32",
+      "outbound_ssrf_apply_to_friends": "Apply to Friend Link Probing & Avatars",
+      "outbound_ssrf_apply_to_friends_desc": "Enabled by default so friend link health probes, RSS polling, and avatar caching honor the allowlists above. Turn off if public users can submit friend links and you want to prevent them from targeting exempted internal services.",
+      "invalid_outbound_domain_whitelist": "Invalid domain allowlist: use exact hostnames or *.sub.example.com wildcards; *, TLD wildcards (*.com), literal IPs, schemes, ports, and paths are not allowed",
+      "invalid_outbound_cidr_whitelist": "Invalid IP / CIDR allowlist: enter valid IPv4/IPv6 addresses or CIDR prefixes (without % zone IDs)"
     },
     "labels": {
       "title": "Tags",
@@ -3589,7 +3604,6 @@
       "sort_mode_manual_desc": "Display links in the fixed drag-and-drop sequence arranged below",
       "sort_mode_activity": "Latest Post Order",
       "sort_mode_activity_desc": "Automatically sort links within each group by latest RSS post date (falls back to manual order when unavailable)",
-      "sort_mode_pending_rss_badge": "Pending RSS",
       "sort_mode_saved": "Default friend link sort mode updated",
       "links_sort_title": "Drag-and-Drop Link Ordering",
       "links_sort_desc": "Select a group and drag the handle or use quick buttons to reorder links within that group; pre-approved and pending items can also be positioned in advance.",
@@ -3624,7 +3638,8 @@
       "backlink_alias_load_failed": "Failed to load friend link settings. Please retry before editing.",
       "backlink_alias_retry": "Retry",
       "backlink_alias_saved": "Friend link settings saved",
-      "last_post_label": "Latest post: {date}"
+      "last_post_label": "Latest post: {date}",
+      "links_sort_activity_hint": "Public directory currently defaults to sorting by latest RSS post within each group; the manual order below serves as the tiebreaker/fallback for links without RSS dates and when visitors switch to Default Order."
     }
   },
   "NotificationDelivery": {
@@ -4365,7 +4380,9 @@
       "invalid_oauth_resource": "The requested target resource does not match this site",
       "invalid_oauth_state": "Invalid state parameter in authorization request",
       "scope_not_allowed_for_role": "Your current role cannot grant the requested scopes",
-      "scopes_required": "Select at least one permission scope to grant"
+      "scopes_required": "Select at least one permission scope to grant",
+      "invalid_outbound_domain_whitelist": "Invalid outbound domain allowlist: bare *, TLD/public-suffix wildcards (e.g. *.com, *.co.uk), literal IPs, or entries with schemes/ports/paths are not allowed",
+      "invalid_outbound_cidr_whitelist": "Invalid outbound IP / CIDR allowlist: please enter valid IPv4/IPv6 addresses or CIDR ranges"
     },
     "reasons": {
       "invalid_argument": "{scope, select, field {{field} \"{value}\" is invalid} resource {Invalid {resource} parameters} other {Invalid request parameters}}",

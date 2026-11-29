@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"io"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -227,7 +228,11 @@ func parseLatestXMLFeedPostTime(trimmed []byte, now time.Time) (time.Time, bool)
 			}
 		case xml.CharData:
 			if inItem && currentField != "" && itemDepth == fieldDepth && fieldBuf.Len() < 128 {
-				fieldBuf.Write(t)
+				chunk := []byte(t)
+				if rem := 128 - fieldBuf.Len(); len(chunk) > rem {
+					chunk = chunk[:rem]
+				}
+				fieldBuf.Write(chunk)
 			}
 		case xml.EndElement:
 			if !inItem {
@@ -258,7 +263,7 @@ func parseLatestXMLFeedPostTime(trimmed []byte, now time.Time) (time.Time, bool)
 }
 
 // fetchFriendLatestFeedPostTime 经安全出站传输层拉取友链已绑定的 RSS/Atom/JSON Feed 并解析最新文章时间
-func fetchFriendLatestFeedPostTime(ctx context.Context, rawFeedURL string, now time.Time) (*time.Time, bool) {
+func fetchFriendLatestFeedPostTime(ctx context.Context, siteURL string, rawFeedURL string, allowSelf bool, now time.Time, migratedSiteURLs ...string) (*time.Time, bool) {
 	trimmed := strings.TrimSpace(rawFeedURL)
 	if trimmed == "" {
 		return nil, false
@@ -267,9 +272,41 @@ func fetchFriendLatestFeedPostTime(ctx context.Context, rawFeedURL string, now t
 	if !ok || parsed == nil {
 		return nil, false
 	}
+	ownerHosts := make([]string, 0, 1+len(migratedSiteURLs))
+	if parsedSite, err := url.Parse(strings.TrimSpace(siteURL)); err == nil && parsedSite != nil && parsedSite.Hostname() != "" {
+		ownerHosts = append(ownerHosts, parsedSite.Hostname())
+	}
+	for _, m := range migratedSiteURLs {
+		if parsedMig, err := url.Parse(strings.TrimSpace(m)); err == nil && parsedMig != nil && parsedMig.Hostname() != "" {
+			ownerHosts = append(ownerHosts, parsedMig.Hostname())
+		}
+	}
+	initialFeedHost := normalizeASCIIHost(parsed.Hostname())
 	primarySelfHosts, aliasSelfHosts, _ := resolveSelfBacklinkHosts()
 	allowFeedHost := func(h string) bool {
-		return !isSelfOrAliasFriendHost(h, primarySelfHosts, aliasSelfHosts) && !sharesRootWithSelfOrAlias(h, primarySelfHosts, aliasSelfHosts)
+		if !allowSelf && isSelfOrAliasFriendHost(h, primarySelfHosts, aliasSelfHosts) {
+			return false
+		}
+		for _, oh := range ownerHosts {
+			if isValidUserFriendFeedHost(oh, h, primarySelfHosts, aliasSelfHosts) {
+				return true
+			}
+		}
+		if allowSelf && initialFeedHost != "" && normalizeASCIIHost(h) == initialFeedHost {
+			return true
+		}
+		if sharesRootWithSelfOrAlias(h, primarySelfHosts, aliasSelfHosts) {
+			return false
+		}
+		if allowSelf {
+			return true
+		}
+		for _, oh := range ownerHosts {
+			if isAllowedFriendFeedHost(oh, h) {
+				return true
+			}
+		}
+		return false
 	}
 	if !allowFeedHost(parsed.Hostname()) {
 		return nil, false
@@ -346,22 +383,40 @@ func sortGroupPublicLinksByActivity(groupID uint, links []dto.FriendLinkPublicDt
 	var scoreByID map[uint]float64
 	needHydrate := err != nil || !exists
 	if !needHydrate {
+		hasSentinel := false
 		scoreByID = make(map[uint]float64, len(zMembers))
 		for _, zm := range zMembers {
-			if zm.Member == friendGroupActivitySentinel || zm.Score <= 0 {
+			if zm.Member == friendGroupActivitySentinel {
+				hasSentinel = true
+				continue
+			}
+			if zm.Score <= 0 {
 				continue
 			}
 			if parsedID, pErr := strconv.ParseUint(zm.Member, 10, 64); pErr == nil && parsedID > 0 {
 				scoreByID[uint(parsedID)] = zm.Score
 			}
 		}
-		// 若数据库中已有 LastPostAt 的记录尚未进入当前 ZSet（例如刚通过审核），触发一次一致性回填
-		for i := range links {
-			if links[i].LastPostAt != nil && !links[i].LastPostAt.IsZero() && links[i].LastPostAt.UTC().Unix() > 0 {
-				if _, ok := scoreByID[links[i].ID]; !ok {
+		if !hasSentinel {
+			needHydrate = true
+		} else {
+			// 双向核对当前分组友链的 LastPostAt 与 ZSet 分数，确保分数更新、清空或删除残留都能零额外 I/O 即时自愈
+			expectedCount := 0
+			for i := range links {
+				if links[i].LastPostAt != nil && !links[i].LastPostAt.IsZero() && links[i].LastPostAt.UTC().Unix() > 0 {
+					expectedCount++
+					want := float64(links[i].LastPostAt.UTC().Unix())
+					if got, ok := scoreByID[links[i].ID]; !ok || got != want {
+						needHydrate = true
+						break
+					}
+				} else if _, ok := scoreByID[links[i].ID]; ok {
 					needHydrate = true
 					break
 				}
+			}
+			if !needHydrate && len(scoreByID) != expectedCount {
+				needHydrate = true
 			}
 		}
 	}

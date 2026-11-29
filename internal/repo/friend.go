@@ -236,15 +236,31 @@ func (r *friendRepo) UpdateLinkColumns(id uint, updates map[string]any) error {
 	return err
 }
 
-// UpdateLinkProbeColumns 仅在目标友链地址、回链配置与所属分组均未并发变更时写回拨测结果（使用 UpdateColumns 避免污染 updated_at）
-func (r *friendRepo) UpdateLinkProbeColumns(id uint, expectedURL string, expectedBacklinkURL string, expectedGroupID uint, updates map[string]any) error {
+// UpdateLinkProbeColumns 仅在目标友链地址、回链配置、RSS 地址、审核状态与所属分组均未并发变更时写回拨测结果（使用 UpdateColumns 避免污染 updated_at）
+func (r *friendRepo) UpdateLinkProbeColumns(
+	id uint,
+	expectedURL string,
+	expectedBacklinkURL string,
+	expectedRSSURL string,
+	expectedStatus string,
+	expectedGroupID uint,
+	updates map[string]any,
+) (bool, error) {
 	tx := GetDB().Model(&model.FriendLink{}).
-		Where("id = ? AND url = ? AND backlink_url = ? AND group_id = ?", id, expectedURL, expectedBacklinkURL, expectedGroupID).
+		Where(
+			"id = ? AND url = ? AND backlink_url = ? AND rss_url = ? AND status = ? AND group_id = ?",
+			id,
+			expectedURL,
+			expectedBacklinkURL,
+			expectedRSSURL,
+			expectedStatus,
+			expectedGroupID,
+		).
 		UpdateColumns(updates)
 	if tx.Error == nil && tx.RowsAffected > 0 {
 		TouchCacheTags(CacheTagFriends)
 	}
-	return tx.Error
+	return tx.RowsAffected > 0, tx.Error
 }
 
 // BackfillEmptyRSSURL 仅当友链地址未变且 rss_url 仍为空时原子回填自动探测到的 RSS 地址，绝不覆盖用户或管理员手动填写的值

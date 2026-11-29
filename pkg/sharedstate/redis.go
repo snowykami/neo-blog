@@ -206,10 +206,13 @@ func (s *redisStore) ZAdd(key string, ttl time.Duration, members ...ZMember) err
 	if len(members) == 0 {
 		return nil
 	}
+	if err := validateZMembers(members); err != nil {
+		return err
+	}
 	ctx, cancel := s.ctx()
 	defer cancel()
 	fullKey := s.key(key)
-	pipe := s.client.Pipeline()
+	pipe := s.client.TxPipeline()
 	pipe.ZAdd(ctx, fullKey, toRedisZSlice(members)...)
 	if ttl > 0 {
 		pipe.PExpire(ctx, fullKey, ttl)
@@ -232,6 +235,9 @@ func (s *redisStore) ZRem(key string, members ...string) error {
 }
 
 func (s *redisStore) ZReplace(key string, ttl time.Duration, members ...ZMember) error {
+	if err := validateZMembers(members); err != nil {
+		return err
+	}
 	ctx, cancel := s.ctx()
 	defer cancel()
 	fullKey := s.key(key)

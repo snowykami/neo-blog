@@ -12,10 +12,11 @@ import (
 )
 
 type kvRepo struct {
-	group singleflight.Group
-	cache map[string]kvCacheEntry
-	gen   uint64
-	mu    sync.RWMutex
+	group          singleflight.Group
+	cache          map[string]kvCacheEntry
+	localListeners []func(key string)
+	gen            uint64
+	mu             sync.RWMutex
 }
 
 // kvCacheEntry 配置读取缓存；配置读多写少，每个页面会读取数十个键
@@ -82,31 +83,44 @@ func (k *kvRepo) loadKV(key string) (*model.KV, error) {
 	if GetDB() == nil {
 		return nil, ErrDatabaseNotInitialized
 	}
-	res, err, _ := k.group.Do(key, func() (any, error) {
-		k.mu.RLock()
-		entry, ok := k.cache[key]
-		startGen := k.gen
-		k.mu.RUnlock()
-		if ok && time.Now().Before(entry.expiresAt) {
-			return entry.kv, entry.err
-		}
-		d := GetDB()
-		if d == nil {
-			return model.KV{}, ErrDatabaseNotInitialized
-		}
-		var kv model.KV
-		qErr := d.First(&kv, "key = ?", key).Error
-		if qErr == nil || errors.Is(qErr, gorm.ErrRecordNotFound) {
-			k.mu.Lock()
-			if k.gen == startGen {
-				k.cache[key] = kvCacheEntry{kv: *cloneModelKV(kv), err: qErr, expiresAt: time.Now().Add(kvCacheTTL)}
+	for attempt := range 2 {
+		res, err, _ := k.group.Do(key, func() (any, error) {
+			k.mu.RLock()
+			entry, ok := k.cache[key]
+			startGen := k.gen
+			k.mu.RUnlock()
+			if ok && time.Now().Before(entry.expiresAt) {
+				return kvFlightResult{kv: entry.kv, gen: startGen, matched: true}, entry.err
 			}
-			k.mu.Unlock()
+			d := GetDB()
+			if d == nil {
+				return kvFlightResult{}, ErrDatabaseNotInitialized
+			}
+			var kv model.KV
+			qErr := d.First(&kv, "key = ?", key).Error
+			matched := false
+			if qErr == nil || errors.Is(qErr, gorm.ErrRecordNotFound) {
+				k.mu.Lock()
+				if k.gen == startGen {
+					matched = true
+					k.cache[key] = kvCacheEntry{kv: *cloneModelKV(kv), err: qErr, expiresAt: time.Now().Add(kvCacheTTL)}
+				}
+				k.mu.Unlock()
+			}
+			return kvFlightResult{kv: kv, gen: startGen, matched: matched}, qErr
+		})
+		fr, _ := res.(kvFlightResult)
+		if fr.matched || attempt == 1 {
+			return cloneModelKV(fr.kv), err
 		}
-		return kv, qErr
-	})
-	kv, _ := res.(model.KV)
-	return cloneModelKV(kv), err
+	}
+	return nil, ErrDatabaseNotInitialized
+}
+
+type kvFlightResult struct {
+	kv      model.KV
+	gen     uint64
+	matched bool
 }
 
 func (k *kvRepo) invalidate(key string) {
@@ -114,12 +128,30 @@ func (k *kvRepo) invalidate(key string) {
 	k.gen++
 	delete(k.cache, key)
 	k.mu.Unlock()
+	k.group.Forget(key)
 }
 
 func (k *kvRepo) resetCache() {
 	k.mu.Lock()
 	k.gen++
+	keys := make([]string, 0, len(k.cache))
+	for key := range k.cache {
+		keys = append(keys, key)
+	}
 	k.cache = make(map[string]kvCacheEntry)
+	k.mu.Unlock()
+	for _, key := range keys {
+		k.group.Forget(key)
+	}
+}
+
+// OnLocalChange 注册本实例配置写入/删除后的同步回调（用于编译态内存快照即时刷新）
+func (k *kvRepo) OnLocalChange(fn func(key string)) {
+	if fn == nil {
+		return
+	}
+	k.mu.Lock()
+	k.localListeners = append(k.localListeners, fn)
 	k.mu.Unlock()
 }
 
@@ -137,6 +169,12 @@ func (k *kvRepo) InvalidateCache(keys ...string) {
 // changed 写入后清除本实例缓存并通知其他实例；前端带 site 标签的缓存（站点信息与全部前台页面）一并失效
 func (k *kvRepo) changed(key string) {
 	k.invalidate(key)
+	k.mu.RLock()
+	listeners := append([]func(string){}, k.localListeners...)
+	k.mu.RUnlock()
+	for _, fn := range listeners {
+		fn(key)
+	}
 	sharedstate.Notify(kvChangedChannel, key)
 	TouchCacheTags(CacheTagSite)
 }

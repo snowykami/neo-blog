@@ -84,6 +84,8 @@ func main() {
 	service.ListenMusicWhitelistChanges()
 	// 搜索配置在后台更新后，各实例重置客户端并确保目标索引结构就绪
 	service.ListenSearchConfigChanges()
+	// 出站防 SSRF 白名单在后台更新后，各实例重新编译并刷新内存快照
+	service.ListenOutboundSecurityChanges()
 
 	err = tasks.InitStorageProvider()
 	if err != nil {

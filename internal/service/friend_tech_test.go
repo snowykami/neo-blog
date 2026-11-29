@@ -277,7 +277,7 @@ func TestFriendTechStackWAFProtectionAndProbePersistence(t *testing.T) {
 	}
 
 	// 预置已验证反链状态，确认后续命中 WAF 盾页时不会把 verified 反链误改为 missing
-	if err := repo.Friend.UpdateLinkProbeColumns(link.ID, link.URL, link.BacklinkURL, link.GroupID, map[string]any{
+	if _, err := repo.Friend.UpdateLinkProbeColumns(link.ID, link.URL, link.BacklinkURL, link.RSSURL, link.Status, link.GroupID, map[string]any{
 		"backlink_status": model.FriendBacklinkVerified,
 	}); err != nil {
 		t.Fatalf("seed verified backlink: %v", err)

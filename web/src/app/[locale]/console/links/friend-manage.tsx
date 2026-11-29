@@ -1453,10 +1453,11 @@ export function FriendManage() {
               <p className="text-xs leading-relaxed text-muted-foreground">{t('sort_mode_desc')}</p>
             </div>
 
-            <div role="group" aria-label={t('sort_mode_title')} className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+            <div role="radiogroup" aria-label={t('sort_mode_title')} className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
               <button
                 type="button"
-                aria-pressed={sortMode === 'manual'}
+                role="radio"
+                aria-checked={sortMode === 'manual'}
                 disabled={savingSortMode}
                 onClick={() => handleChangeSortMode('manual')}
                 className={cn(
@@ -1484,7 +1485,8 @@ export function FriendManage() {
 
               <button
                 type="button"
-                aria-pressed={sortMode === 'activity'}
+                role="radio"
+                aria-checked={sortMode === 'activity'}
                 disabled={savingSortMode}
                 onClick={() => handleChangeSortMode('activity')}
                 className={cn(
@@ -1517,6 +1519,11 @@ export function FriendManage() {
             <div className="grid min-w-0 gap-1">
               <h3 className="text-sm font-semibold">{t('links_sort_title')}</h3>
               <p className="text-xs leading-relaxed wrap-anywhere text-muted-foreground">{t('links_sort_desc')}</p>
+              {sortMode === 'activity' && (
+                <p className="text-xs leading-relaxed wrap-anywhere text-sky-600 dark:text-sky-400">
+                  {t('links_sort_activity_hint')}
+                </p>
+              )}
             </div>
 
             {sortLoading && sortGroups.length === 0

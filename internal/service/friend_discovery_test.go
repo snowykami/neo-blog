@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/snowykami/neo-blog/internal/model"
 	"github.com/snowykami/neo-blog/internal/repo"
 	"github.com/snowykami/neo-blog/pkg/constant"
+	"github.com/snowykami/neo-blog/pkg/utils"
 )
 
 func htmlResp(status int, ct string, body string, req *http.Request) *http.Response {
@@ -979,5 +981,189 @@ func TestFriendRedirectsAndNonStandardPortsSettings(t *testing.T) {
 		ColorKey: "sky",
 	}); svcerr == nil || svcerr.Code != http.StatusBadRequest {
 		t.Fatalf("expected non-standard port rejected when AllowNonStandardPorts=false, got %v", svcerr)
+	}
+}
+
+func TestOutboundSSRFAllowlistConfigSyncAndFriendProbe(t *testing.T) {
+	alice, _, _, admin := setupFriendTest(t)
+	groups, err := repo.Friend.ListGroups(false, "")
+	if err != nil || len(groups) == 0 {
+		t.Fatalf("list default groups: %v", err)
+	}
+	groupID := groups[0].ID
+	adminSvc := &AdminService{}
+	friendSvc := NewFriendService()
+
+	if err := repo.KV.SetKV("base_url", "https://myblog.example.org"); err != nil {
+		t.Fatalf("set base_url: %v", err)
+	}
+	ListenOutboundSecurityChanges()
+
+	// 1. 非法域名白名单与非法 CIDR 白名单在 SaveConfig / SetKV 时必须直接返回 400 拒绝写入
+	for _, badDomain := range []string{"*", "*.com", "*.co.uk", "https://intra.home.arpa", "intra.home.arpa:8080", "127.0.0.1"} {
+		svcerr := adminSvc.SaveConfig(&dto.SaveConfigReq{
+			Items: []dto.KVDto{{Key: OutboundSSRFDomainWhitelistKey, Value: badDomain}},
+		})
+		if svcerr == nil || svcerr.Code != http.StatusBadRequest || svcerr.Error() != "invalid_outbound_domain_whitelist" {
+			t.Fatalf("expected SaveConfig(%q) to return 400 invalid_outbound_domain_whitelist, got %+v", badDomain, svcerr)
+		}
+	}
+	if svcerr := adminSvc.SetKV(OutboundSSRFCIDRWhitelistKey, &dto.SetKVReq{Value: "10.0.0.0/99"}); svcerr == nil ||
+		svcerr.Code != http.StatusBadRequest || svcerr.Error() != "invalid_outbound_cidr_whitelist" {
+		t.Fatalf("expected SetKV invalid CIDR to return 400 invalid_outbound_cidr_whitelist, got %+v", svcerr)
+	}
+
+	// 2. 多副本 config_changed 通知同步测试：模拟另一副本直接写库（不触发本进程 SetKV），收到广播后立即刷新缓存
+	if GetOutboundAllowlist().MatchHost("node1.home.arpa") {
+		t.Fatal("expected node1.home.arpa not matched initially")
+	}
+	peerKV := &model.KV{
+		Key:   OutboundSSRFDomainWhitelistKey,
+		Value: model.JSONMap{"value": "*.home.arpa"},
+	}
+	if err := repo.GetDB().Create(peerKV).Error; err != nil {
+		t.Fatalf("simulate peer replica DB write: %v", err)
+	}
+	// 未收到 config_changed 前本实例仍持有旧的 atomic.Pointer 快照
+	if GetOutboundAllowlist().MatchHost("node1.home.arpa") {
+		t.Fatal("expected local atomic cache to remain unchanged before config_changed notification")
+	}
+	onOutboundSecurityConfigChanged(OutboundSSRFDomainWhitelistKey)
+	if !GetOutboundAllowlist().MatchHost("node1.home.arpa") {
+		t.Fatal("expected config_changed notification to reload atomic allowlist cache on peer replica")
+	}
+	// 模拟 Redis 断线重连后的空消息全量刷新
+	if err := repo.GetDB().Where("key = ?", OutboundSSRFDomainWhitelistKey).Delete(&model.KV{}).Error; err != nil {
+		t.Fatalf("simulate peer delete: %v", err)
+	}
+	onOutboundSecurityConfigChanged("")
+	if GetOutboundAllowlist().MatchHost("node1.home.arpa") {
+		t.Fatal("expected empty reconnect notification to flush and reload allowlist cache")
+	}
+
+	// 3. 真实本地 httptest.NewServer 联调：验证友链拨测、反链核验、RSS 抓取及 302 越权跳转拦截
+	localBlog := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/", "":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write([]byte(`<!DOCTYPE html><html><head><title>Local Intra Blog</title><link rel="alternate" type="application/rss+xml" href="/rss.xml" /></head><body><a href="/friends">友链</a></body></html>`))
+		case "/friends":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write([]byte(`<!DOCTYPE html><html><body><a href="https://myblog.example.org">My Blog</a></body></html>`))
+		case "/rss.xml":
+			w.Header().Set("Content-Type", "application/rss+xml; charset=utf-8")
+			_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Intra</title><item><title>Hello LAN</title><pubDate>Sat, 28 Nov 2026 10:00:00 GMT</pubDate></item></channel></rss>`))
+		case "/evil-redirect":
+			http.Redirect(w, r, "http://169.254.169.254/latest/meta-data/", http.StatusFound)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer localBlog.Close()
+
+	allowNonStdPort := true
+	allowRedir := true
+	if _, svcerr := friendSvc.AdminUpdateSettings(userCtx(admin), &dto.AdminUpdateFriendSettingsReq{
+		AllowNonStandardPorts: &allowNonStdPort,
+		AllowRedirects:        &allowRedir,
+	}); svcerr != nil {
+		t.Fatalf("enable non-standard ports for local test server: %v", svcerr)
+	}
+
+	// 未加入白名单前：指向本机 127.0.0.1 的友链地址被拦截
+	if _, svcerr := friendSvc.AdminCreateLink(userCtx(admin), &dto.AdminUpsertFriendLinkReq{
+		GroupID:  groupID,
+		Name:     "Blocked Local",
+		URL:      localBlog.URL,
+		Avatar:   localBlog.URL + "/avatar.png",
+		ColorKey: "sky",
+		Status:   model.FriendStatusApproved,
+	}); svcerr == nil || svcerr.Code != http.StatusBadRequest {
+		t.Fatalf("expected 127.0.0.1 friend link rejected before CIDR allowlist, got %+v", svcerr)
+	}
+
+	// 将 127.0.0.1/32 写入出站 CIDR 白名单后：真实拨测本地服务可达、反链验证通过且 RSS 最新文章时间成功入库
+	if svcerr := adminSvc.SaveConfig(&dto.SaveConfigReq{
+		Items: []dto.KVDto{
+			{Key: OutboundSSRFCIDRWhitelistKey, Value: "127.0.0.1/32"},
+			{Key: OutboundSSRFApplyToFriendsKey, Value: true},
+		},
+	}); svcerr != nil {
+		t.Fatalf("save CIDR allowlist: %v", svcerr)
+	}
+
+	// 不可豁免底线：即使 127.0.0.1 在白名单中，高危非 HTTP 端口（如 Redis 6379）仍被友链与外链预览端口策略强制拦截，且通用 SafeFetch（供 AI 用户调用）绝不共享内网白名单
+	if _, _, err := NormalizeFriendOutboundURL("http://127.0.0.1:6379/"); err == nil {
+		t.Fatal("expected dangerous port 6379 to remain blocked even when 127.0.0.1 is whitelisted")
+	}
+	if _, _, err := NormalizeLinkPreviewURL("http://127.0.0.1:6379/"); err == nil {
+		t.Fatal("expected NormalizeLinkPreviewURL to block dangerous port 6379 even when 127.0.0.1 is whitelisted")
+	}
+	if _, err := utils.SafeFetch(context.Background(), localBlog.URL, 1024, "text/html"); err == nil {
+		t.Fatal("expected utils.SafeFetch (used by untrusted AI agent tools) to remain strictly public-only")
+	}
+
+	// 普通用户提交友链时不得绑定与友站无关的第三方 RSS 源霸榜
+	if _, svcerr := friendSvc.CreateMyFriendLink(userCtx(alice), &dto.UpsertMyFriendLinkReq{
+		GroupID:  groupID,
+		Name:     "Alice Indie",
+		URL:      "https://alice-indie.example.com",
+		Avatar:   "https://alice-indie.example.com/a.png",
+		RSSURL:   "https://unrelated-news.example.org/rss.xml",
+		ColorKey: "sky",
+	}); svcerr == nil || svcerr.Code != http.StatusBadRequest || svcerr.Error() != "invalid_friend_rss" {
+		t.Fatalf("expected unrelated external RSSURL rejected for ordinary user, got %+v", svcerr)
+	}
+
+	created, svcerr := friendSvc.AdminCreateLink(userCtx(admin), &dto.AdminUpsertFriendLinkReq{
+		GroupID:     groupID,
+		Name:        "Local Intra Blog",
+		URL:         localBlog.URL,
+		Avatar:      "https://public-cdn.example.com/a.png",
+		RSSURL:      localBlog.URL + "/rss.xml",
+		BacklinkURL: localBlog.URL + "/friends",
+		ColorKey:    "mint",
+		Status:      model.FriendStatusApproved,
+	})
+	if svcerr != nil {
+		t.Fatalf("create whitelisted local friend link: %v", svcerr)
+	}
+	WaitForFriendBackgroundTasks()
+
+	probed, svcerr := friendSvc.AdminProbeLink(userCtx(admin), created.ID)
+	if svcerr != nil {
+		t.Fatalf("probe whitelisted local friend link: %v", svcerr)
+	}
+	if probed.HealthStatus != model.FriendHealthHealthy {
+		t.Fatalf("expected whitelisted local blog healthy, got %s", probed.HealthStatus)
+	}
+	if probed.BacklinkStatus != model.FriendBacklinkVerified {
+		t.Fatalf("expected whitelisted local blog backlink verified, got %s", probed.BacklinkStatus)
+	}
+	if probed.LastPostAt == nil || probed.LastPostAt.UTC().Format("2006-01-02") != "2026-11-28" {
+		t.Fatalf("expected RSS LastPostAt 2026-11-28 from local blog, got %+v", probed.LastPostAt)
+	}
+
+	// 重定向每一跳独立校验：白名单目标 302 跳转到非白名单云元数据地址 169.254.169.254 时必须被拦截
+	redirOutcome := fetchFriendHTMLWithTiming(context.Background(), localBlog.URL+"/evil-redirect")
+	if !redirOutcome.BlockedByPolicy || redirOutcome.Reachable {
+		t.Fatalf("expected 302 redirect to 169.254.169.254 blocked by policy, got %+v", redirOutcome)
+	}
+
+	// 关闭 outbound_ssrf_apply_to_friends 后，友链拨测不再豁免 127.0.0.1，而通用 GetOutboundAllowlist 仍保留
+	if svcerr := adminSvc.SaveConfig(&dto.SaveConfigReq{
+		Items: []dto.KVDto{{Key: OutboundSSRFApplyToFriendsKey, Value: false}},
+	}); svcerr != nil {
+		t.Fatalf("disable apply_to_friends: %v", svcerr)
+	}
+	if !GetOutboundAllowlist().MatchIP(netip.MustParseAddr("127.0.0.1")) {
+		t.Fatal("expected general outbound allowlist to remain active when outbound_ssrf_apply_to_friends=false")
+	}
+	if GetFriendOutboundAllowlist().MatchIP(netip.MustParseAddr("127.0.0.1")) {
+		t.Fatal("expected friend outbound allowlist disabled when outbound_ssrf_apply_to_friends=false")
+	}
+	blockedOutcome := fetchFriendHTMLWithTiming(context.Background(), localBlog.URL)
+	if !blockedOutcome.BlockedByPolicy || blockedOutcome.Reachable {
+		t.Fatalf("expected friend probe blocked after outbound_ssrf_apply_to_friends=false, got %+v", blockedOutcome)
 	}
 }

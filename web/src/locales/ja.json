@@ -1539,7 +1539,22 @@
       "secret_configured_placeholder": "設定済み（空欄で変更なし）",
       "enable_email_verify": "メール認証コードを有効化",
       "enable_email_verify_desc": "有効にすると、新規登録・パスワード再設定・メールアドレス変更時に認証コードの確認が必要になります",
-      "sidebar_card_drag": "ドラッグしてカードの順序を変更"
+      "sidebar_card_drag": "ドラッグしてカードの順序を変更",
+      "tab_security": "セキュリティ",
+      "section_outbound_ssrf": "アウトバウンド SSRF 許可リスト",
+      "section_outbound_ssrf_desc": "既定ではパブリックな HTTP(S) アドレスのみ許可し、プライベート・ループバック・リンクローカル・クラウドメタデータ帯域を遮断します。下のドメイン許可リストと IP/CIDR 許可リストは OR（いずれかに一致で許可）として機能します。",
+      "outbound_ssrf_notice_title": "内部通信の免除に関するセキュリティ上の注意",
+      "outbound_ssrf_notice_desc": "ドメイン許可リストに一致したホストは解決先 IP のプライベート帯域検査をスキップします。完全に管理下にある信頼済みホスト（内部リバースプロキシ、コンテナサービス名、*.home.arpa など）のみ追加してください。HTTP(S) 限定・認証情報禁止・危険ポート遮断・30x リダイレクト各ホップの独立検証は引き続き強制されます。",
+      "outbound_ssrf_domain_whitelist": "アウトバウンド ドメイン許可リスト",
+      "outbound_ssrf_domain_whitelist_desc": "1 行に 1 件（カンマ区切り・# コメント対応）。完全一致ホスト名（例: rsshub、git.home.arpa）とサブドメインワイルドカード（例: *.internal.example.com、*.home.arpa）に対応。単独の *、TLD/公開サフィックス指定（*.com、*.cn、*.co.uk 等）、スキーム・ポート・パス付き表記は不可。IP は下の IP/CIDR 欄に入力してください。",
+      "outbound_ssrf_domain_whitelist_placeholder": "# 1 行につき 1 つの信頼済みドメインまたはワイルドカード\nrsshub\n*.home.arpa\n*.internal.example.com",
+      "outbound_ssrf_cidr_whitelist": "アウトバウンド IP / CIDR 許可リスト",
+      "outbound_ssrf_cidr_whitelist_desc": "1 行に 1 件（カンマ区切り・# コメント対応）。IPv4 / IPv6 単一 IP（自動的に /32・/128 扱い）または CIDR 範囲（例: 10.0.0.0/8、192.168.50.10、fd00:1234::/32）に対応。リテラル IP または名前解決後の接続先 IP が一致した場合に許可します。",
+      "outbound_ssrf_cidr_whitelist_placeholder": "# 1 行につき 1 つの信頼済み IP または CIDR\n192.168.50.10\n10.20.0.0/16\nfd00:abcd::/32",
+      "outbound_ssrf_apply_to_friends": "相互リンク死活監視・アイコン取得にも適用",
+      "outbound_ssrf_apply_to_friends_desc": "既定で有効。相互リンクの疎通確認・RSS 取得・アバターキャッシュにも上の許可リストを適用します。一般ユーザーのリンク申請から内部サービスへのアクセスを防ぎたい場合はオフにしてください。",
+      "invalid_outbound_domain_whitelist": "ドメイン許可リストの形式が無効です: 完全一致ホストまたは *.sub.example.com 形式で入力してください（*、*.com、IP、スキーム、ポート、パスは不可）",
+      "invalid_outbound_cidr_whitelist": "IP / CIDR 許可リストの形式が無効です: 有効な IPv4/IPv6 アドレスまたは CIDR 範囲を入力してください（% ゾーン ID 不可）"
     },
     "labels": {
       "title": "タグ管理",
@@ -3589,7 +3604,6 @@
       "sort_mode_manual_desc": "下でドラッグ編集したグループ内の並び順で固定表示します",
       "sort_mode_activity": "最新更新順",
       "sort_mode_activity_desc": "各グループ内で RSS の最新記事日時順に自動ソートします（RSS 未取得時は手動順を維持）",
-      "sort_mode_pending_rss_badge": "RSS 連携予定",
       "sort_mode_saved": "デフォルトの並び順モードを更新しました",
       "links_sort_title": "グループ内リンクのドラッグ並び替え",
       "links_sort_desc": "グループを選択し、左側のハンドルをドラッグするかボタンでリンクの表示順を調整できます。仮承認や審査待ちの項目も事前に配置できます。",
@@ -3624,7 +3638,8 @@
       "backlink_alias_load_failed": "リンク設定の読み込みに失敗しました。再読み込みしてから編集してください。",
       "backlink_alias_retry": "再読み込み",
       "backlink_alias_saved": "リンク設定を保存しました",
-      "last_post_label": "最新記事: {date}"
+      "last_post_label": "最新記事: {date}",
+      "links_sort_activity_hint": "現在フロントエンドは各グループ内の最新 RSS 記事日時順が既定です。下の手動順序は RSS 日時がないリンクのフォールバック、および訪問者が「標準順」に切り替えた際の順序として使用されます。"
     }
   },
   "NotificationDelivery": {
@@ -4365,7 +4380,9 @@
       "invalid_oauth_resource": "要求されたリソース URI がこのサイトと一致しません",
       "invalid_oauth_state": "認可リクエストの state パラメーターが無効です",
       "scope_not_allowed_for_role": "現在のロールでは要求された権限スコープを付与できません",
-      "scopes_required": "付与する権限を少なくとも 1 つ選択してください"
+      "scopes_required": "付与する権限を少なくとも 1 つ選択してください",
+      "invalid_outbound_domain_whitelist": "アウトバウンド ドメイン許可リストが無効です: *、TLD/公開サフィックス（*.com 等）、IP リテラル、スキーム・ポート・パス付き指定は使用できません",
+      "invalid_outbound_cidr_whitelist": "アウトバウンド IP / CIDR 許可リストが無効です: 有効な IPv4/IPv6 アドレスまたは CIDR を入力してください"
     },
     "reasons": {
       "invalid_argument": "{scope, select, field {{field}「{value}」が正しくありません} resource {{resource}のパラメーターが正しくありません} other {リクエストのパラメーターが正しくありません}}",

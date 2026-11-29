@@ -1539,7 +1539,22 @@
       "secret_configured_placeholder": "설정됨 (비워두면 유지)",
       "enable_email_verify": "이메일 인증 코드 사용",
       "enable_email_verify_desc": "활성화하면 회원가입, 비밀번호 재설정 및 이메일 변경 시 이메일 인증 코드를 확인합니다",
-      "sidebar_card_drag": "드래그하여 카드 순서 변경"
+      "sidebar_card_drag": "드래그하여 카드 순서 변경",
+      "tab_security": "보안 설정",
+      "section_outbound_ssrf": "아웃바운드 SSRF 허용 목록",
+      "section_outbound_ssrf_desc": "기본적으로 공인 HTTP(S) 주소만 허용하며 사설망, 루프백, 링크 로컬 및 클라우드 메타데이터 대역을 차단합니다. 아래 도메인 허용 목록과 IP/CIDR 허용 목록은 OR 조건으로 동작하여 하나라도 일치하면 허용됩니다.",
+      "outbound_ssrf_notice_title": "내부망 예외 보안 주의사항",
+      "outbound_ssrf_notice_desc": "도메인 허용 목록에 일치하면 해당 도메인의 사설/예약 IP 검사를 건너뛰므로 직접 관리하는 신뢰할 수 있는 도메인(내부 리버스 프록시, 컨테이너 서비스명, *.home.arpa 등)만 추가하세요. HTTP(S) 전용 프로토콜, 자격 증명 금지, 포트 정책 및 30x 리다이렉트 매 홉 독립 검증은 항상 강제 적용됩니다.",
+      "outbound_ssrf_domain_whitelist": "아웃바운드 도메인 허용 목록",
+      "outbound_ssrf_domain_whitelist_desc": "줄당 하나씩 입력(쉼표 구분 및 # 주석 지원). 정확한 호스트명(예: rsshub, git.home.arpa) 및 서브도메인 와일드카드(예: *.internal.example.com, *.home.arpa)를 지원합니다. 단독 *, 최상위/공개 접미사 와일드카드(*.com, *.cn, *.co.uk 등), 프로토콜·포트·경로 포함 항목은 금지되며 IP는 아래 IP/CIDR 목록에 입력하세요.",
+      "outbound_ssrf_domain_whitelist_placeholder": "# 줄당 하나의 신뢰 도메인 또는 와일드카드\nrsshub\n*.home.arpa\n*.internal.example.com",
+      "outbound_ssrf_cidr_whitelist": "아웃바운드 IP / CIDR 허용 목록",
+      "outbound_ssrf_cidr_whitelist_desc": "줄당 하나씩 입력(쉼표 구분 및 # 주석 지원). IPv4 / IPv6 단일 IP(자동으로 /32, /128 처리) 또는 CIDR 대역(예: 10.0.0.0/8, 192.168.50.10, fd00:1234::/32)을 지원하며 리터럴 IP 또는 DNS 해석된 대상 IP가 일치하면 허용합니다.",
+      "outbound_ssrf_cidr_whitelist_placeholder": "# 줄당 하나의 신뢰 IP 또는 CIDR 대역\n192.168.50.10\n10.20.0.0/16\nfd00:abcd::/32",
+      "outbound_ssrf_apply_to_friends": "친구 링크 상태 점검 및 아바타 가져오기에 적용",
+      "outbound_ssrf_apply_to_friends_desc": "기본값 켜짐. 친구 링크 연결 점검, RSS 수집 및 아바타 캐시에 위 허용 목록을 함께 적용합니다. 일반 사용자의 친구 링크 신청이 예외 처리된 내부 서비스에 접근하지 못하게 하려면 이 스위치를 끄세요.",
+      "invalid_outbound_domain_whitelist": "도메인 허용 목록 형식이 올바르지 않습니다: 정확한 도메인 또는 *.sub.example.com 와일드카드만 허용됩니다(*, *.com, IP, 프로토콜, 포트, 경로 불가)",
+      "invalid_outbound_cidr_whitelist": "IP / CIDR 허용 목록 형식이 올바르지 않습니다: 유효한 IPv4/IPv6 주소 또는 CIDR 대역을 입력하세요(% 영역 ID 불가)"
     },
     "labels": {
       "title": "태그",
@@ -3589,7 +3604,6 @@
       "sort_mode_manual_desc": "아래 각 그룹에서 드래그로 배치한 순서대로 고정 표시합니다",
       "sort_mode_activity": "최근 업데이트순",
       "sort_mode_activity_desc": "각 그룹 내에서 RSS 최신 글 발행 시간순으로 자동 정렬합니다 (RSS 미확인 시 수동 순서 유지)",
-      "sort_mode_pending_rss_badge": "RSS 연동 예정",
       "sort_mode_saved": "링크 기본 정렬 방식이 업데이트되었습니다",
       "links_sort_title": "그룹 내 링크 드래그 정렬",
       "links_sort_desc": "그룹을 선택한 뒤 왼쪽 핸들을 드래그하거나 빠른 버튼으로 링크 순서를 조정하세요. 사전 승인 및 대기 중인 항목도 미리 배치할 수 있습니다.",
@@ -3624,7 +3638,8 @@
       "backlink_alias_load_failed": "친구 링크 설정을 불러오지 못했습니다. 다시 시도한 후 편집해 주세요.",
       "backlink_alias_retry": "다시 불러오기",
       "backlink_alias_saved": "친구 링크 설정이 저장되었습니다",
-      "last_post_label": "최근 글: {date}"
+      "last_post_label": "최근 글: {date}",
+      "links_sort_activity_hint": "현재 공개 페이지는 각 그룹 내 최신 RSS 게시글 시간순이 기본값입니다. 아래 수동 순서는 RSS 시간이 없는 링크의 기본 순서 및 방문자가 기본 순서로 전환할 때 사용됩니다."
     }
   },
   "NotificationDelivery": {
@@ -4365,7 +4380,9 @@
       "invalid_oauth_resource": "요청한 대상 리소스가 현재 사이트와 일치하지 않습니다",
       "invalid_oauth_state": "인가 요청의 state 매개변수가 올바르지 않습니다",
       "scope_not_allowed_for_role": "현재 역할로는 요청된 권한 범위를 부여할 수 없습니다",
-      "scopes_required": "부여할 권한 범위를 최소 1개 이상 선택해 주세요"
+      "scopes_required": "부여할 권한 범위를 최소 1개 이상 선택해 주세요",
+      "invalid_outbound_domain_whitelist": "아웃바운드 도메인 허용 목록이 올바르지 않습니다: 단독 *, 최상위/공개 접미사 와일드카드(*.com 등), IP 리터럴 또는 프로토콜·포트·경로가 포함된 값은 허용되지 않습니다",
+      "invalid_outbound_cidr_whitelist": "아웃바운드 IP / CIDR 허용 목록이 올바르지 않습니다: 유효한 IPv4/IPv6 주소 또는 CIDR 대역을 입력하세요"
     },
     "reasons": {
       "invalid_argument": "{scope, select, field {{field} \"{value}\"이(가) 올바르지 않습니다} resource {{resource} 매개변수가 올바르지 않습니다} other {요청 매개변수가 올바르지 않습니다}}",

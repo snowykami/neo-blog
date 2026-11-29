@@ -1539,7 +1539,22 @@
       "secret_configured_placeholder": "已配置，留空保持不变",
       "enable_email_verify": "启用邮箱验证码",
       "enable_email_verify_desc": "开启后注册账号、重置密码与修改邮箱均需校验邮箱验证码；关闭后将跳过邮件验证码步骤",
-      "sidebar_card_drag": "拖拽调整卡片顺序"
+      "sidebar_card_drag": "拖拽调整卡片顺序",
+      "tab_security": "安全配置",
+      "section_outbound_ssrf": "出站防 SSRF 白名单",
+      "section_outbound_ssrf_desc": "默认仅允许访问公网 HTTP(S) 地址，拦截私网、回环、链路本地与云元数据网段。下方域名白名单与 IP/CIDR 白名单互为「或（OR）」豁免关系，命中任一条件即放行。",
+      "outbound_ssrf_notice_title": "内网豁免安全边界提示",
+      "outbound_ssrf_notice_desc": "域名白名单将跳过该域名解析结果的私网与保留 IP 校验，请仅填写你完全受控的可信域名（如内网反代、容器服务名或 *.home.arpa）；HTTP(S) 协议限制、禁带凭据、端口黑名单及 30x 重定向每一跳独立校验始终强制生效，不可绕过。",
+      "outbound_ssrf_domain_whitelist": "出站域名白名单",
+      "outbound_ssrf_domain_whitelist_desc": "每行一条（支持逗号分隔与 # 注释）。支持精确主机名（如 rsshub、git.home.arpa）与子域名通配（如 *.internal.example.com、*.home.arpa）；严禁填写 *、纯顶级域/公共后缀通配（如 *.com、*.cn、*.co.uk）或携带协议、端口、路径；IP 地址请填在下方 IP/CIDR 白名单中。",
+      "outbound_ssrf_domain_whitelist_placeholder": "# 每行一个可信域名或子域通配\nrsshub\n*.home.arpa\n*.internal.example.com",
+      "outbound_ssrf_cidr_whitelist": "出站 IP / CIDR 白名单",
+      "outbound_ssrf_cidr_whitelist_desc": "每行一条（支持逗号分隔与 # 注释）。支持 IPv4 / IPv6 单 IP（自动按 /32、/128 处理）或 CIDR 网段（如 10.0.0.0/8、192.168.50.10、fd00:1234::/32）；字面量 IP 或非白名单域名解析出的目标 IP 命中该网段时放行。",
+      "outbound_ssrf_cidr_whitelist_placeholder": "# 每行一个可信 IP 或 CIDR 网段\n192.168.50.10\n10.20.0.0/16\nfd00:abcd::/32",
+      "outbound_ssrf_apply_to_friends": "对友链拨测与头像拉取生效",
+      "outbound_ssrf_apply_to_friends_desc": "默认开启，使友链连通性拨测、RSS 抓取与头像缓存同步适用上方白名单；若站点开放普通注册用户自助申请友链且不希望其指向已豁免的内网服务，可关闭此开关（外链预览与系统内部抓取仍继续适用白名单）。",
+      "invalid_outbound_domain_whitelist": "域名白名单格式无效：仅支持精确域名或 *.sub.example.com 通配，禁止填写 *、顶级域通配（如 *.com）、IP 地址、协议、端口或路径",
+      "invalid_outbound_cidr_whitelist": "IP / CIDR 白名单格式无效：请填写合法的 IPv4/IPv6 地址或 CIDR 网段（禁止携带 % Zone ID）"
     },
     "labels": {
       "title": "标签管理",
@@ -3589,7 +3604,6 @@
       "sort_mode_manual_desc": "按下方各分组内拖拽编排的先后顺序固定展示",
       "sort_mode_activity": "最近更新排序",
       "sort_mode_activity_desc": "按各分组内友链 RSS 最新文章时间从新到旧自动排序（无 RSS 时间保持手动顺序）",
-      "sort_mode_pending_rss_badge": "待接入 RSS",
       "sort_mode_saved": "友链默认排序方式已更新",
       "links_sort_title": "分组内友链拖拽排序",
       "links_sort_desc": "选择分组后，上下拖拽左侧手柄或使用快捷按钮调整该分组内的友链展示顺序；待复核与待审核条目也可提前编排位置。",
@@ -3624,7 +3638,8 @@
       "backlink_alias_load_failed": "加载友链设置失败，请重试后编辑",
       "backlink_alias_retry": "重新加载",
       "backlink_alias_saved": "友链设置已保存",
-      "last_post_label": "最近文章：{date}"
+      "last_post_label": "最近文章：{date}",
+      "links_sort_activity_hint": "当前前台默认按各分组内 RSS 最新文章时间排序；下方手动拖拽顺序将作为暂无 RSS 友链的兜底顺序，以及访客切换回「默认顺序」时的排列。"
     }
   },
   "NotificationDelivery": {
@@ -4318,7 +4333,9 @@
       "invalid_oauth_resource": "请求的目标资源地址与当前站点不匹配",
       "invalid_oauth_state": "授权请求中的 state 参数不合法",
       "scope_not_allowed_for_role": "你当前的角色无权授予所请求的权限范围",
-      "scopes_required": "请至少选择一项要授予的权限"
+      "scopes_required": "请至少选择一项要授予的权限",
+      "invalid_outbound_domain_whitelist": "出站域名白名单格式无效：禁止填写 *、顶级域/公共后缀通配（如 *.com、*.co.uk）、IP 字面量或带协议/端口/路径的地址",
+      "invalid_outbound_cidr_whitelist": "出站 IP / CIDR 白名单格式无效：请填写合法的 IPv4/IPv6 地址或 CIDR 网段"
     },
     "reasons": {
       "invalid_argument": "{scope, select, field {{field}「{value}」不符合要求} resource {{resource}的参数不符合要求} other {请求参数不符合要求}}",

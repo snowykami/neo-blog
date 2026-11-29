@@ -2,6 +2,8 @@ package sharedstate
 
 import (
 	"context"
+	"errors"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -428,6 +430,13 @@ func TestZSetContract(t *testing.T) {
 			got, exists, err = ZRevRange("rank:g1", 0, -1)
 			if err != nil || !exists || strings.Join(got, ",") != "10,30" {
 				t.Fatalf("after ZRem = %v exists=%v err=%v", got, exists, err)
+			}
+
+			if !errors.Is(ZAdd("rank:g1", time.Minute, ZMember{Member: "bad", Score: math.NaN()}), ErrInvalidZScore) {
+				t.Fatal("expected NaN score rejected by ZAdd")
+			}
+			if !errors.Is(ZReplace("rank:g1", time.Minute, ZMember{Member: "bad", Score: math.Inf(1)}), ErrInvalidZScore) {
+				t.Fatal("expected +Inf score rejected by ZReplace without deleting existing zset")
 			}
 
 			// 原子替换与短 TTL 过期
