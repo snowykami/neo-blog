@@ -5480,6 +5480,7 @@
     "probe_reachable": "網站可正常存取",
     "tech_stack_title": "網站技術棧",
     "tech_stack_aria": "查看 {name} 的網站技術棧",
+    "site_info_aria": "查看 {name} 的網站狀態",
     "tech_cat_cdn": "CDN / 邊緣網絡",
     "tech_cat_server": "Web 伺服器",
     "tech_cat_cms": "網誌 / 內容系統",
@@ -5542,7 +5543,8 @@
     "sort_aria": "友鏈排序方式",
     "sort_manual": "預設順序",
     "sort_activity": "最近更新",
-    "last_post_at": "最近更新 {date}"
+    "last_post_at": "最近更新 {date}",
+    "last_post_short": "更新 {date}"
   },
   "OAuth": {
     "title": "授權「{client}」存取",

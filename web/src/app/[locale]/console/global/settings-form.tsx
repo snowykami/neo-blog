@@ -3,7 +3,7 @@
 import type { ConfigValues } from './config-fields'
 import type { ConfigItem, ConfigSchema } from '@/models/config'
 import type { SiteInfo } from '@/utils/common/siteinfo'
-import { ArrowUpRightIcon, AudioLinesIcon, BotIcon, ShieldAlertIcon, ShieldIcon } from 'lucide-react'
+import { ArrowUpRightIcon, AudioLinesIcon, BotIcon, ShieldAlertIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { parseAsString, useQueryState } from 'nuqs'
 import { createContext, memo, use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -224,7 +224,6 @@ export function SettingsForm({ advanced }: { advanced: React.ReactNode }) {
           <TabsList variant="underline" className="w-full justify-start">
             {tabs.map(({ key, title }) => (
               <TabsTrigger key={key} value={key} className="flex-none px-3">
-                {key === 'security' && <ShieldIcon className="size-4 shrink-0" aria-hidden />}
                 {tr(title)}
                 {key !== 'advanced' && <TabDirtyDot tabKey={key} tabOf={tabOf} label={t('unsaved_changes')} />}
               </TabsTrigger>

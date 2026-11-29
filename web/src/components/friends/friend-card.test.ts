@@ -270,7 +270,8 @@ describe('friend-card 技术栈展示与双端悬浮窗', () => {
     })
   })
 
-  it('存在 lastPostAt 时展示确定性的 YYYY-MM-DD 最近更新日期，且不污染 .cf-friends-name 爬虫节点', async () => {
+  it('存在 lastPostAt 时保持统一 h-[80px] 卡片高度，支持悬停紧凑角标、按最近更新常驻角标及无技术栈时的 ⓘ 浮窗详情', async () => {
+    vi.useFakeTimers()
     const container = document.createElement('div')
     document.body.appendChild(container)
     const root = createRoot(container)
@@ -287,15 +288,56 @@ describe('friend-card 技术栈展示与双端悬浮窗', () => {
               avatar: 'https://alice.example.com/avatar.png',
               description: '技术与随笔',
               colorKey: 'sky',
-              lastPostAt: '2026-11-28T16:30:00Z',
+              lastPostAt: '2025-03-16T16:30:00Z',
             },
           }),
         }),
       )
     })
 
-    expect(container.querySelector('.cf-friends-name')?.textContent).toBe('Alice 博客')
-    expect(container.textContent).toContain('2026-11-28')
+    const cardEl = container.querySelector('.friend-card-adaptive')!
+    expect(cardEl.className).toContain('h-[80px]')
+    const linkEl = container.querySelector('a.cf-friends-link')!
+    expect(linkEl.querySelector('.cf-friends-name')?.textContent).toBe('Alice 博客')
+    // 正文流内不渲染第 3 行日期，避免不同卡片行高不一致或污染外部爬虫节点
+    expect(linkEl.querySelector('time')).toBeNull()
+    // 默认模式下提供悬停渐显的紧凑日期微胶囊
+    expect(container.querySelector('.friend-card-hover-date')?.textContent).toBe('更新 2025-03')
+
+    // 即使 techStack 为空，只要存在 lastPostAt 也会渲染 ⓘ 按钮以供桌面/移动端查看完整日期
+    const infoBtn = container.querySelector('button[aria-label*="Alice 博客"]') as HTMLButtonElement
+    expect(infoBtn).not.toBeNull()
+    await act(async () => {
+      infoBtn.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }))
+      vi.advanceTimersByTime(80)
+    })
+    const popover = document.body.querySelector('[data-slot="popover-content"]') as HTMLElement
+    expect(popover).not.toBeNull()
+    expect(popover.textContent).toContain('2025-03-16')
+
+    // 切换到「按最近更新」模式（showActivityBadge=true）时右上角常驻紧凑日期角标，且卡片高度依然为 h-[80px]
+    await act(async () => {
+      root.render(
+        React.createElement(NextIntlClientProvider, {
+          locale: 'zh',
+          messages: zhMessages,
+          children: React.createElement(FriendCard, {
+            showActivityBadge: true,
+            item: {
+              name: 'Alice 博客',
+              url: 'https://alice.example.com',
+              avatar: 'https://alice.example.com/avatar.png',
+              description: '技术与随笔',
+              colorKey: 'sky',
+              lastPostAt: '2025-03-16T16:30:00Z',
+            },
+          }),
+        }),
+      )
+    })
+    expect(container.querySelector('.friend-card-adaptive')?.className).toContain('h-[80px]')
+    expect(container.querySelector('.friend-card-hover-date')).toBeNull()
+    expect(container.querySelector('.friend-card-meta time')?.textContent).toBe('更新 2025-03')
 
     await act(async () => {
       root.unmount()

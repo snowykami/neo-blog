@@ -626,6 +626,22 @@ export function formatFriendPostDate(raw?: string | null): string | null {
   return new Date(ms).toISOString().slice(0, 10)
 }
 
+/**
+ * 将友链最新文章时间格式化为紧凑角标：当年显示 MM-DD（如 11-27），往年显示 YYYY-MM（如 2025-03）
+ */
+export function formatFriendCompactPostDate(
+  raw?: string | null,
+  referenceUtcYear: number = new Date().getUTCFullYear(),
+): string | null {
+  const full = formatFriendPostDate(raw)
+  if (!full)
+    return null
+  const year = Number(full.slice(0, 4))
+  if (year === referenceUtcYear)
+    return full.slice(5)
+  return full.slice(0, 7)
+}
+
 function parseFriendPostUnixSeconds(raw?: string | null): number {
   if (!raw || typeof raw !== 'string')
     return 0

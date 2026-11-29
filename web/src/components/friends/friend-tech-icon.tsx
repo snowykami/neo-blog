@@ -15,13 +15,9 @@ import { cn } from '@/lib/utils'
  */
 
 export interface FriendTechVisualMeta {
-  /** 是否为本身已包含品牌字样的横幅贴纸/字标（渲染时展示贴纸本身，不重复堆叠同名纯文本） */
+  /** 是否为宽幅横版贴纸/字标（按固定高度自适应宽度，避免被压进 14x14 方框） */
   isWordmarkBadge: boolean
-  /** 横幅贴纸对应子产品时的简短可见后缀（如 GitHub -> Pages，Svelte -> Kit） */
-  badgeSuffix?: string
-  /** 搭配 badgeSuffix 使用的无障碍前缀，确保 DOM textContent 与读屏完整还原原名称 */
-  srPrefix?: string
-  /** 横幅贴纸在胶囊内的推荐高度类名 */
+  /** 宽幅贴纸在胶囊内的推荐高度类名 */
   badgeHeightClass?: string
 }
 
@@ -33,30 +29,20 @@ interface StaticTechLogoEntry {
   meta?: FriendTechVisualMeta
 }
 
-const VTUBER_EXACT_META: FriendTechVisualMeta = {
+const VTUBER_WIDE_META: FriendTechVisualMeta = {
   isWordmarkBadge: true,
-  badgeHeightClass: 'h-5 w-auto',
+  badgeHeightClass: 'h-4 w-auto',
 }
 
 const STATIC_TECH_LOGOS: Record<string, StaticTechLogoEntry> = {
   // ── Tier 1: VTuber 风格贴纸 ──
-  'cloudflare': { src: '/tech-logos/cloudflare.webp', width: 192, height: 88, meta: VTUBER_EXACT_META },
-  'github-pages': {
-    src: '/tech-logos/github-pages.webp',
-    width: 169,
-    height: 88,
-    meta: { isWordmarkBadge: true, srPrefix: 'GitHub ', badgeSuffix: 'Pages', badgeHeightClass: 'h-5 w-auto' },
-  },
-  'liteyuki': { src: '/tech-logos/liteyuki.webp', width: 136, height: 88, meta: VTUBER_EXACT_META },
-  'nextjs': { src: '/tech-logos/nextjs.webp', width: 140, height: 88, meta: VTUBER_EXACT_META },
-  'sveltekit': {
-    src: '/tech-logos/sveltekit.svg',
-    width: 390,
-    height: 174,
-    meta: { isWordmarkBadge: true, srPrefix: 'Svelte', badgeSuffix: 'Kit', badgeHeightClass: 'h-5 w-auto' },
-  },
-  'react': { src: '/tech-logos/react.webp', width: 173, height: 88, meta: VTUBER_EXACT_META },
-  'vue': { src: '/tech-logos/vue.webp', width: 170, height: 88, meta: VTUBER_EXACT_META },
+  'cloudflare': { src: '/tech-logos/cloudflare.webp', width: 192, height: 88, meta: VTUBER_WIDE_META },
+  'github-pages': { src: '/tech-logos/github-pages.webp', width: 169, height: 88, meta: VTUBER_WIDE_META },
+  'liteyuki': { src: '/tech-logos/liteyuki.webp', width: 136, height: 88, meta: VTUBER_WIDE_META },
+  'nextjs': { src: '/tech-logos/nextjs.webp', width: 140, height: 88, meta: VTUBER_WIDE_META },
+  'sveltekit': { src: '/tech-logos/sveltekit.svg', width: 390, height: 174, meta: VTUBER_WIDE_META },
+  'react': { src: '/tech-logos/react.webp', width: 173, height: 88, meta: VTUBER_WIDE_META },
+  'vue': { src: '/tech-logos/vue.webp', width: 170, height: 88, meta: VTUBER_WIDE_META },
 
   // ── Tier 2: 官方多色矢量 SVG ──
   'cloudfront': { src: '/tech-logos/cloudfront.svg', width: 16, height: 16 },
@@ -168,7 +154,7 @@ export function FriendTechIcon({ id, category, className }: FriendTechIconProps)
 
   if (staticEntry) {
     const defaultSizeClass = staticEntry.meta?.isWordmarkBadge
-      ? (staticEntry.meta.badgeHeightClass ?? 'h-5 w-auto')
+      ? (staticEntry.meta.badgeHeightClass ?? 'h-4 w-auto')
       : 'size-3.5 object-contain'
     return (
       <img

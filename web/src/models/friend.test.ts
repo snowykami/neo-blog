@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   EMPTY_FRIEND_AUTO_META,
+  formatFriendCompactPostDate,
   formatFriendPostDate,
   isRelatedFriendUrlHost,
   parseFriendTextSnippet,
@@ -175,6 +176,10 @@ describe('formatFriendPostDate & sortFriendLinksInGroup', () => {
     expect(formatFriendPostDate('')).toBeNull()
     expect(formatFriendPostDate(null)).toBeNull()
     expect(formatFriendPostDate('not-a-date')).toBeNull()
+
+    expect(formatFriendCompactPostDate('2026-11-29T08:15:30Z', 2026)).toBe('11-29')
+    expect(formatFriendCompactPostDate('2025-03-16T10:00:00Z', 2026)).toBe('2025-03')
+    expect(formatFriendCompactPostDate(null, 2026)).toBeNull()
   })
 
   it('sorts links within a group by latest post timestamp desc in activity mode and places timeless links after in manual order', () => {

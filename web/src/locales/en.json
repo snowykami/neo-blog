@@ -5480,6 +5480,7 @@
     "probe_reachable": "Site reachable",
     "tech_stack_title": "Tech Stack",
     "tech_stack_aria": "View tech stack of {name}",
+    "site_info_aria": "View site status of {name}",
     "tech_cat_cdn": "CDN & Edge",
     "tech_cat_server": "Web Server",
     "tech_cat_cms": "Blog & CMS",
@@ -5542,7 +5543,8 @@
     "sort_aria": "Sort friend links",
     "sort_manual": "Default",
     "sort_activity": "Latest Post",
-    "last_post_at": "Updated {date}"
+    "last_post_at": "Updated {date}",
+    "last_post_short": "Upd {date}"
   },
   "OAuth": {
     "title": "Authorize \"{client}\"",

@@ -9,6 +9,8 @@
   --fl-sig: oklch(0.42 calc(var(--fl-c, 0.14) * 0.5) var(--fl-h, 235));
   --fl-sig-muted: oklch(0.8 calc(var(--fl-c, 0.14) * 0.1) var(--fl-h, 235));
   --fl-avatar-bg: oklch(0.56 max(var(--fl-c, 0.14), 0.08) var(--fl-h, 235));
+  --fl-pill-bg: oklch(0.985 calc(var(--fl-c, 0.14) * 0.14) var(--fl-h, 235) / 0.92);
+  --fl-pill-border: oklch(0.78 calc(var(--fl-c, 0.14) * 0.42) var(--fl-h, 235) / 0.65);
 }
 
 @media (hover: hover) {
@@ -27,10 +29,20 @@
   --fl-sig: oklch(0.8 calc(var(--fl-c, 0.14) * 0.45) var(--fl-h, 235));
   --fl-sig-muted: oklch(0.4 calc(var(--fl-c, 0.14) * 0.12) var(--fl-h, 235));
   --fl-avatar-bg: oklch(0.48 max(var(--fl-c, 0.14), 0.08) var(--fl-h, 235));
+  --fl-pill-bg: oklch(0.21 calc(var(--fl-c, 0.14) * 0.28) var(--fl-h, 235) / 0.92);
+  --fl-pill-border: oklch(0.54 calc(var(--fl-c, 0.14) * 0.45) var(--fl-h, 235) / 0.48);
 }
 
 @media (hover: hover) {
   .dark .friend-card-adaptive:hover {
     background-color: oklch(0.285 calc(var(--fl-c, 0.14) * 0.38) var(--fl-h, 235));
   }
+
+  .friend-card-adaptive .cf-friends-link:hover ~ .friend-card-meta .friend-card-hover-date {
+    opacity: 1;
+  }
+}
+
+.friend-card-adaptive .cf-friends-link:focus-visible ~ .friend-card-meta .friend-card-hover-date {
+  opacity: 1;
 }

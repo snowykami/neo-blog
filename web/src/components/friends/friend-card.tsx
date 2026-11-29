@@ -15,7 +15,12 @@ import { ImageAvatar } from '@/components/common/avatar'
 import { FriendTechIcon, getFriendTechVisualMeta } from '@/components/friends/friend-tech-icon'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
-import { formatFriendPostDate, FRIEND_TECH_CATEGORIES, resolveFriendPalette } from '@/models/friend'
+import {
+  formatFriendCompactPostDate,
+  formatFriendPostDate,
+  FRIEND_TECH_CATEGORIES,
+  resolveFriendPalette,
+} from '@/models/friend'
 import './friend-card.css'
 
 const HOVER_OPEN_DELAY_MS = 60
@@ -232,6 +237,10 @@ function FriendTechPopover({
     }
     return groups
   }, [techStack])
+  const hasTechGroups = groupedTech.length > 0
+  const ariaLabel = hasTechGroups
+    ? t('tech_stack_aria', { name: siteName })
+    : t('site_info_aria', { name: siteName })
 
   const categoryLabel = (cat: FriendTechCategory): string => {
     switch (cat) {
@@ -270,7 +279,7 @@ function FriendTechPopover({
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label={t('tech_stack_aria', { name: siteName })}
+          aria-label={ariaLabel}
           className="group/info pointer-events-auto -m-[7px] inline-flex size-7 items-center justify-center rounded-md text-(--fl-sig) opacity-75 transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none"
           onPointerDown={(e) => {
             pointerTypeRef.current = e.pointerType
@@ -302,7 +311,7 @@ function FriendTechPopover({
         align="end"
         sideOffset={6}
         collisionPadding={12}
-        aria-label={t('tech_stack_aria', { name: siteName })}
+        aria-label={ariaLabel}
         className="w-64 max-w-[calc(100vw-1.5rem)] rounded-xl p-3 shadow-lg sm:w-72"
         onOpenAutoFocus={(e) => {
           // 浮层内无交互控件，保持焦点留在已带 aria-expanded 的触发按钮上，确保 Escape / Tab 顺序自然连贯
@@ -325,9 +334,9 @@ function FriendTechPopover({
         }}
       >
         <div className="grid gap-2.5">
-          <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-2">
+          <div className={cn('flex items-center justify-between gap-2', hasTechGroups && 'border-b border-border/60 pb-2')}>
             <span className="truncate text-xs font-semibold text-foreground">
-              {t('tech_stack_title')}
+              {hasTechGroups ? t('tech_stack_title') : siteName}
             </span>
             {probeSummary && (
               <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
@@ -337,56 +346,35 @@ function FriendTechPopover({
             )}
           </div>
 
-          <div className="grid gap-2">
-            {groupedTech.map(group => (
-              <div key={group.category} className="grid gap-1">
-                <span className="text-[11px] font-medium text-muted-foreground">
-                  {categoryLabel(group.category)}
-                </span>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {group.items.map((tech) => {
-                    const visualMeta = getFriendTechVisualMeta(tech.id)
-                    if (visualMeta.isWordmarkBadge) {
+          {hasTechGroups && (
+            <div className="grid gap-2">
+              {groupedTech.map(group => (
+                <div key={group.category} className="grid gap-1">
+                  <span className="text-[11px] font-medium text-muted-foreground">
+                    {categoryLabel(group.category)}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {group.items.map((tech) => {
+                      const visualMeta = getFriendTechVisualMeta(tech.id)
                       return (
                         <span
                           key={tech.id}
-                          title={tech.name}
-                          className="inline-flex min-h-6 items-center gap-1 rounded-md border border-border/70 bg-muted/45 px-1.5 py-0.5 text-xs font-medium text-foreground"
+                          className="inline-flex min-h-6 items-center gap-1.5 rounded-md border border-border/70 bg-muted/45 px-2 py-0.5 text-xs font-medium text-foreground"
                         >
                           <FriendTechIcon
                             id={tech.id}
                             category={tech.category}
-                            className={visualMeta.badgeHeightClass}
+                            className={visualMeta.isWordmarkBadge ? visualMeta.badgeHeightClass : 'size-3.5 text-foreground/90'}
                           />
-                          {visualMeta.badgeSuffix
-                            ? (
-                                <>
-                                  <span className="sr-only">{visualMeta.srPrefix}</span>
-                                  <span className="text-[11px] font-medium text-muted-foreground">{visualMeta.badgeSuffix}</span>
-                                </>
-                              )
-                            : <span className="sr-only">{tech.name}</span>}
+                          <span>{tech.name}</span>
                         </span>
                       )
-                    }
-                    return (
-                      <span
-                        key={tech.id}
-                        className="inline-flex min-h-6 items-center gap-1.5 rounded-md border border-border/70 bg-muted/45 px-2 py-0.5 text-xs font-medium text-foreground"
-                      >
-                        <FriendTechIcon
-                          id={tech.id}
-                          category={tech.category}
-                          className="size-3.5 text-foreground/90"
-                        />
-                        <span>{tech.name}</span>
-                      </span>
-                    )
-                  })}
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
 
           {lastPostDate && (
             <div className="flex items-center gap-1.5 border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
@@ -405,10 +393,12 @@ function FriendTechPopover({
 export function FriendCard({
   item,
   interactive = true,
+  showActivityBadge = false,
   className,
 }: {
   item: FriendCardItem
   interactive?: boolean
+  showActivityBadge?: boolean
   className?: string
 }) {
   const t = useTranslations('Friends')
@@ -423,14 +413,26 @@ export function FriendCard({
   const backupAvatar = item.avatarUrl && item.avatarUrl !== item.avatar ? item.avatar : undefined
   const techStack = useMemo(() => normalizeTechStack(item.techStack), [item.techStack])
   const hasTechStack = techStack.length > 0
-  const hasSignal = Boolean(item.healthStatus && item.healthStatus !== 'unknown')
   const lastPostDate = useMemo(() => formatFriendPostDate(item.lastPostAt), [item.lastPostAt])
+  const compactPostDate = useMemo(() => formatFriendCompactPostDate(item.lastPostAt), [item.lastPostAt])
+  const hasInfoPopover = hasTechStack || Boolean(lastPostDate)
+  const hasSignal = Boolean(item.healthStatus && item.healthStatus !== 'unknown')
+  const showPinnedDateBadge = Boolean(showActivityBadge && compactPostDate)
+  const showSignal = hasSignal && (!showPinnedDateBadge || item.healthStatus === 'unreachable')
 
-  let textRightPadClass = 'pr-1'
-  if (hasTechStack && hasSignal)
-    textRightPadClass = 'pr-10'
-  else if (hasTechStack || hasSignal)
-    textRightPadClass = 'pr-5'
+  let titleRightPadClass = 'pr-1'
+  if (showPinnedDateBadge && compactPostDate) {
+    if (compactPostDate.length > 5)
+      titleRightPadClass = showSignal ? 'pr-[118px]' : 'pr-[100px]'
+    else
+      titleRightPadClass = showSignal ? 'pr-[108px]' : 'pr-[90px]'
+  }
+  else if (hasInfoPopover && showSignal) {
+    titleRightPadClass = 'pr-10'
+  }
+  else if (hasInfoPopover || showSignal) {
+    titleRightPadClass = 'pr-5'
+  }
 
   const siteDisplayName = item.name || t('preview_default_name')
 
@@ -445,27 +447,19 @@ export function FriendCard({
         sizes="48px"
         fallbackDelayMs={150}
         className={cn(
-          'size-11 ring-2 ring-white/55 transition-transform duration-200 dark:ring-white/15',
+          'size-11 shrink-0 ring-2 ring-white/55 transition-transform duration-200 dark:ring-white/15',
           interactive && 'group-hover/fcard:scale-105',
         )}
         fallbackClassName="text-sm font-bold text-white"
         fallbackStyle={{ backgroundColor: 'var(--fl-avatar-bg)' }}
       />
-      <div className={cn('min-w-0 flex-1 whitespace-normal', textRightPadClass)}>
-        <div className={cn('truncate text-sm leading-snug font-semibold', interactive && 'cf-friends-name')}>
+      <div className="min-w-0 flex-1 whitespace-normal">
+        <div className={cn('truncate text-sm leading-snug font-semibold', titleRightPadClass, interactive && 'cf-friends-name')}>
           {siteDisplayName}
         </div>
-        <div className="mt-0.5 line-clamp-2 text-xs leading-snug wrap-anywhere text-(--fl-desc)">
+        <div className="mt-0.5 line-clamp-2 pr-0.5 text-xs leading-snug wrap-anywhere text-(--fl-desc)">
           {item.description || t('no_description')}
         </div>
-        {lastPostDate && (
-          <div className="mt-1 flex items-center gap-1 text-[11px] leading-none text-(--fl-desc) opacity-80">
-            <RssIcon aria-hidden="true" className="size-2.5 shrink-0" />
-            <time dateTime={item.lastPostAt ?? lastPostDate} className="truncate tabular-nums">
-              {t('last_post_at', { date: lastPostDate })}
-            </time>
-          </div>
-        )}
       </div>
     </>
   )
@@ -473,7 +467,7 @@ export function FriendCard({
   return (
     <div
       className={cn(
-        'friend-card-adaptive group/fcard relative min-w-0 overflow-hidden rounded-xl text-left transition-[transform,background-color,box-shadow] duration-150',
+        'friend-card-adaptive group/fcard relative h-[80px] min-w-0 overflow-hidden rounded-xl text-left transition-[transform,background-color,box-shadow] duration-150',
         interactive && 'hover:-translate-y-0.5',
         className,
       )}
@@ -485,20 +479,45 @@ export function FriendCard({
               href={item.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="cf-friends-link flex h-full min-h-[74px] w-full min-w-0 items-center gap-3 rounded-xl px-3.5 py-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+              className="cf-friends-link flex h-full w-full min-w-0 items-center gap-3 rounded-xl px-3.5 py-2.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
             >
               {innerBody}
             </a>
           )
         : (
-            <div className="flex h-full min-h-[74px] w-full min-w-0 items-center gap-3 px-3.5 py-3">
+            <div className="flex h-full w-full min-w-0 items-center gap-3 px-3.5 py-2.5">
               {innerBody}
             </div>
           )}
 
-      {(hasTechStack || hasSignal) && (
-        <div className="pointer-events-none absolute top-2.5 right-2.5 z-10 flex items-center gap-2">
-          {hasTechStack && (
+      {(hasInfoPopover || showSignal || showPinnedDateBadge) && (
+        <div className="friend-card-meta pointer-events-none absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5">
+          {!showPinnedDateBadge && compactPostDate && interactive && (
+            <span className="friend-card-hover-date pointer-events-none absolute top-1/2 right-full mr-1.5 inline-flex h-[18px] -translate-y-1/2 items-center rounded-full bg-(--fl-pill-bg) px-1.5 text-[10px] leading-none font-medium whitespace-nowrap text-(--fl-sig) opacity-0 ring-1 ring-(--fl-pill-border) backdrop-blur-xs transition-opacity duration-150 select-none">
+              <time
+                dateTime={item.lastPostAt ?? lastPostDate ?? undefined}
+                suppressHydrationWarning
+                className="tabular-nums"
+              >
+                {t('last_post_short', { date: compactPostDate })}
+              </time>
+            </span>
+          )}
+          {showPinnedDateBadge && compactPostDate && (
+            <span
+              title={lastPostDate ? t('last_post_at', { date: lastPostDate }) : undefined}
+              className="pointer-events-auto inline-flex h-[18px] shrink-0 items-center rounded-full bg-(--fl-pill-bg) px-1.5 text-[10px] leading-none font-medium whitespace-nowrap text-(--fl-sig) ring-1 ring-(--fl-pill-border) select-none"
+            >
+              <time
+                dateTime={item.lastPostAt ?? lastPostDate ?? undefined}
+                suppressHydrationWarning
+                className="tabular-nums"
+              >
+                {t('last_post_short', { date: compactPostDate })}
+              </time>
+            </span>
+          )}
+          {hasInfoPopover && (
             <FriendTechPopover
               siteName={siteDisplayName}
               techStack={techStack}
@@ -508,7 +527,7 @@ export function FriendCard({
               lastPostAt={item.lastPostAt}
             />
           )}
-          {hasSignal && (
+          {showSignal && (
             <FriendProbeSignal healthStatus={item.healthStatus} latencyMs={item.latencyMs} />
           )}
         </div>
