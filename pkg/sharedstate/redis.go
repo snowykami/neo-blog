@@ -47,14 +47,14 @@ return v`)
 
 // redisStore Redis 实现，所有键与频道都加上前缀，便于与其他应用共用一个 Redis
 type redisStore struct {
-	client *redis.Client
-	prefix string
-
-	subMu       sync.Mutex
+	client      *redis.Client
 	subChannels map[string]bool
-	closed      bool
 	pubsub      *redis.PubSub
 	cancel      context.CancelFunc
+	prefix      string
+
+	subMu  sync.Mutex
+	closed bool
 }
 
 func newRedisStore(redisURL, prefix string) (*redisStore, error) {

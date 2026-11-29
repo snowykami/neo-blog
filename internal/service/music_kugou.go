@@ -56,10 +56,10 @@ const (
 )
 
 type musicKugouCacheEntry struct {
-	Lyric     dto.MusicKugouLyricDto `json:"lyric"`
-	ExpiresAt int64                  `json:"expires_at"`
+	Lyric dto.MusicKugouLyricDto `json:"lyric"`
 	// 有歌词时 Hash 为歌词内容的摘要、CheckedAt 为上次与上游核对一致的时间（复核时比较摘要）
 	Hash      string `json:"hash,omitempty"`
+	ExpiresAt int64  `json:"expires_at"`
 	CheckedAt int64  `json:"checked_at,omitempty"`
 }
 
@@ -316,12 +316,12 @@ func decryptKRC(data []byte) (string, error) {
 // krcToQRC 把 KRC 转换为 QQ 音乐的格式：正文为逐字 QRC（字时间换算为绝对时间），翻译为 LRC，音译为与正文逐字对齐的 QRC
 func krcToQRC(text string) *dto.MusicKugouLyricDto {
 	type krcWord struct {
-		start, duration int
 		text            string
+		start, duration int
 	}
 	type krcLine struct {
-		start, duration int
 		words           []krcWord
+		start, duration int
 	}
 	var lines []krcLine
 	var language string

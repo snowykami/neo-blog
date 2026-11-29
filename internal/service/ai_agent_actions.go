@@ -39,11 +39,11 @@ var reAgentLink = regexp.MustCompile(`(?i)(https?://|www\.)\S+`)
 
 // agentWriteContext 当前请求所属的运行与 AI 用户
 type agentWriteContext struct {
+	now     time.Time
 	run     *ctxutils.AgentRunInfo
 	agent   *model.AIAgent
-	profile dto.AIAgentProfile
 	cfg     tools.AIAgentConfig
-	now     time.Time
+	profile dto.AIAgentProfile
 }
 
 func loadAgentWriteContext(ctx context.Context, scope string) (*agentWriteContext, *errs.ServiceError) {
@@ -431,19 +431,19 @@ func (s *AIAgentService) AgentSetAvatar(ctx context.Context, imageURL, kind stri
 
 // AgentComment 给模型看的评论
 type AgentComment struct {
-	ID         uint      `json:"id"`
-	AuthorID   uint      `json:"author_id"`
+	CreatedAt  time.Time `json:"created_at"`
 	Author     string    `json:"author"`
 	Content    string    `json:"content"`
+	TargetType string    `json:"target_type"`
+	ID         uint      `json:"id"`
+	AuthorID   uint      `json:"author_id"`
 	ReplyID    uint      `json:"reply_id,omitempty"`
 	Depth      int       `json:"depth"`
 	Replies    uint64    `json:"thread_replies,omitempty"`
 	LikeCount  uint64    `json:"like_count"`
+	TargetID   uint      `json:"target_id"`
 	LikedByMe  bool      `json:"liked_by_me"`
 	Mine       bool      `json:"mine"`
-	CreatedAt  time.Time `json:"created_at"`
-	TargetType string    `json:"target_type"`
-	TargetID   uint      `json:"target_id"`
 }
 
 // AgentListComments 读取文章 / 页面的评论；rootID 非零时读取整个回复线程
@@ -513,9 +513,9 @@ type AgentImage struct {
 	Creator string `json:"creator"`
 	License string `json:"license"`
 	Source  string `json:"source"`
+	Landing string `json:"landing_url"`
 	Width   int    `json:"width"`
 	Height  int    `json:"height"`
-	Landing string `json:"landing_url"`
 }
 
 // AgentSearchImages 在开放图库（Openverse，CC0 / CC BY 等可复用授权）中找图，供 AI 用户挑选头像或背景

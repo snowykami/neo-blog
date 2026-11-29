@@ -345,7 +345,7 @@ func TestLyricStreamSharesOneDecision(t *testing.T) {
 	}
 	// 推送的数据与各来源接口的返回相同
 	for _, event := range first[:2] {
-		if payload, _ := json.Marshal(event.data); strings.Contains(string(payload), `"kind":"ncm"`) && !strings.Contains(string(payload), `"kind":"ncm","data":{"lrc":{"lyric":"[00:10.00]`) {
+		if payload, _ := json.Marshal(event.data); strings.Contains(string(payload), `"kind":"ncm"`) && !strings.Contains(string(payload), `"data":{"lrc":{"lyric":"[00:10.00]`) {
 			t.Fatalf("ncm payload = %s", payload)
 		}
 	}

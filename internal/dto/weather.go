@@ -9,15 +9,15 @@ type WeatherReq struct {
 // WeatherDto 当前天气；Condition 为统一的天气状况枚举，与前端天气卡一致
 type WeatherDto struct {
 	Condition   string  `json:"condition"`   // clear / partly_cloudy / cloudy / fog / drizzle / rain / sleet / snow / thunderstorm
+	ObservedAt  string  `json:"observed_at"` // 观测时间，当地时间 YYYY-MM-DDTHH:mm
+	Timezone    string  `json:"timezone"`
 	Temperature float64 `json:"temperature"` // 摄氏度
 	Humidity    int     `json:"humidity"`    // 相对湿度，百分比
 	WindSpeed   float64 `json:"wind_speed"`  // 风速，km/h
 	WindLevel   int     `json:"wind_level"`  // 蒲福风级 0-12
-	IsDay       bool    `json:"is_day"`
-	ObservedAt  string  `json:"observed_at"` // 观测时间，当地时间 YYYY-MM-DDTHH:mm
-	Timezone    string  `json:"timezone"`
 	Latitude    float64 `json:"latitude"`
 	Longitude   float64 `json:"longitude"`
+	IsDay       bool    `json:"is_day"`
 }
 
 // WeatherGeoReq 按名称搜索城市

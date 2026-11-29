@@ -45,11 +45,13 @@ var (
 
 // lyricAnnotationInfo 送给模型的上下文；Translations 与歌词行一一对应（没有翻译的行为空字符串），整首没有翻译时为 nil
 type lyricAnnotationInfo struct {
-	Title        string
+	Title       string
+	Album       string
+	VisualTheme string
+	// 歌词所属的全站歌词版本（具体来源，如 ttml-amll、ncm-yrc），随标注保存
+	Source       string
 	Artists      []string
-	Album        string
 	Aliases      []string
-	VisualTheme  string
 	Translations []string
 	Comments     []lyricAnnotationComment
 	// 网易云标出的副歌片段对应的歌词行（副歌起点的参考），生成时根据 Timed 换算
@@ -58,14 +60,12 @@ type lyricAnnotationInfo struct {
 	Timed []lyricTimedLine
 	// 多声部 TTML 解析出的独唱声部列表（用于提示词标出各声部 id 与原生名称）
 	Agents []lyricTTMLAgent
-	// 歌词有逐字时间（长音直接从中找出）；没有时在生成时向 QQ 音乐 / 酷狗的逐字歌词借（borrowHeldNotes）
-	WordTimed bool
-	// 歌词所属的全站歌词版本（具体来源，如 ttml-amll、ncm-yrc），随标注保存
-	Source string
 	// 歌曲时长（毫秒，用于算尾奏）；未知时为 0
 	Duration int64
 	// 音频节拍分析得到的 BPM（置信度达标时附带进提示词辅助判断滚动弹性）；未知时为 0
 	BPM float64
+	// 歌词有逐字时间（长音直接从中找出）；没有时在生成时向 QQ 音乐 / 酷狗的逐字歌词借（borrowHeldNotes）
+	WordTimed bool
 }
 
 // lyricAnnotationComment 一条网易云热评
@@ -76,19 +76,19 @@ type lyricAnnotationComment struct {
 
 // lyricTimedLine 歌词的一行：开始时间（毫秒，没有时间时为 -1）与文字
 type lyricTimedLine struct {
-	Start int64
-	// 这一行唱完的时间（毫秒）：逐字歌词为行头的「开始 + 时长」，TTML 为行与音节时间的最晚者（与前端一致）；
-	// 逐行歌词没有时为 0（不晚于 Start 即视为未知）
-	End  int64
-	Text string
 	// 这一行唱得最长的音节（逐字歌词中不短于 lyricHeldNoteMs 时），没有时为 nil
 	Held *lyricHeldNote
+	// TTML 中与这一行一起唱的背景人声（x-bg），没有时为 nil
+	Background *lyricBackground
+	Text       string
 	// TTML 的对唱：lyricSingerSecond 为第二位歌手，lyricSingerTogether 为合唱（与前端 parse-ttml.ts 的判断一致）；主唱与其他来源为空
 	Singer string
 	// 多声部 TTML 的原始声部标识（如 v1、v2、v3 或 together）；单歌手或平台歌词为空
 	Agent string
-	// TTML 中与这一行一起唱的背景人声（x-bg），没有时为 nil
-	Background *lyricBackground
+	Start int64
+	// 这一行唱完的时间（毫秒）：逐字歌词为行头的「开始 + 时长」，TTML 为行与音节时间的最晚者（与前端一致）；
+	// 逐行歌词没有时为 0（不晚于 Start 即视为未知）
+	End int64
 }
 
 // lyricBackground 背景人声：文字与演唱的起止时间（毫秒）
@@ -282,9 +282,9 @@ const (
 )
 
 type cachedHotComments struct {
+	fetchedAt time.Time
 	baseURL   string
 	comments  []lyricAnnotationComment
-	fetchedAt time.Time
 }
 
 var (

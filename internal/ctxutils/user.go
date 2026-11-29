@@ -12,8 +12,8 @@ const userCacheKey = "user_cache"
 
 // userCache 当前请求的用户懒加载缓存，权限判断会多次读取当前用户，同一请求内只查一次库
 type userCache struct {
-	once sync.Once
 	user *model.User
+	once sync.Once
 	ok   bool
 }
 

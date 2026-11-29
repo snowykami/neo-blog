@@ -100,18 +100,18 @@ var (
 // FriendAvatarResult 后端处理并缓存后的友链头像输出
 type FriendAvatarResult struct {
 	ContentType   string
-	Data          []byte
 	ETag          string
+	RedirectURL   string
+	Data          []byte
 	IsPublicCache bool // 仅已审核通过且所在分组公开时允许标记为 public 缓存
 	ViaAPIToken   bool // 是否经由 API Token 读取（用于补充跨域头）
 	Unavailable   bool // 上游外链头像不可达或格式不受支持
-	RedirectURL   string
 }
 
 type friendAvatarFetched struct {
 	contentType string
-	data        []byte
 	etag        string
+	data        []byte
 }
 
 // isDangerousNonHTTPPort 拦截高危非 HTTP 文本/二进制基础协议与数据库端口（对齐 WHATWG Fetch 受限端口并补充主流数据库/缓存端口），防止跨协议 SSRF
@@ -708,10 +708,10 @@ func encodeThumbnailImage(src image.Image) ([]byte, string, error) {
 }
 
 type icoFrameCandidate struct {
+	data   []byte
 	width  int
 	height int
 	bpp    uint16
-	data   []byte
 	isPNG  bool
 }
 

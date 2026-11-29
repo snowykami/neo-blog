@@ -87,14 +87,14 @@ func collectRuntimeMetrics() map[string]any {
 
 // coreSampler 每次上报时按与上次上报之间的增量计算核心指标，并保留请求/秒的历史
 type coreSampler struct {
-	mu      sync.Mutex
 	at      time.Time
+	history []float64
+	core    dto.RuntimeCoreDto
 	total   uint64
 	errors  uint64
 	nanos   uint64
 	cpu     time.Duration
-	core    dto.RuntimeCoreDto
-	history []float64
+	mu      sync.Mutex
 }
 
 // 从进程启动开始计算第一次的增量

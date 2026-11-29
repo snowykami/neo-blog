@@ -14,8 +14,8 @@ const (
 )
 
 type memoryItem struct {
-	value    string
 	expireAt time.Time // 零值表示不过期
+	value    string
 }
 
 func (i memoryItem) expired(now time.Time) bool {
@@ -24,8 +24,8 @@ func (i memoryItem) expired(now time.Time) bool {
 
 // memoryStore 进程内存实现，只在本实例可见（单实例部署）；过期项在访问或写满时清理
 type memoryStore struct {
-	mu    sync.Mutex
 	items map[string]memoryItem
+	mu    sync.Mutex
 }
 
 func newMemoryStore() *memoryStore {

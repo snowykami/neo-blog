@@ -402,8 +402,8 @@ var ErrAgentLLMBudget = errors.New("agent llm budget or rate limit reached")
 
 // AgentLLMStatusError 模型接口返回的错误状态（不含密钥等内部信息）
 type AgentLLMStatusError struct {
-	Status  int
 	Message string
+	Status  int
 }
 
 func (e *AgentLLMStatusError) Error() string {

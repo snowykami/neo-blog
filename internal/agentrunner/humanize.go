@@ -24,7 +24,7 @@ var (
 	quotePairs       = [][2]string{{"“", "”"}, {"\"", "\""}, {"「", "」"}, {"『", "』"}, {"‘", "’"}, {"'", "'"}}
 )
 
-type toneTell struct {
+type toneTell struct { // betteralign:ignore 静态词表保留紧凑位置字面量（结构体总大小不变）
 	name string
 	re   *regexp.Regexp
 }

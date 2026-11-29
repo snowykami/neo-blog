@@ -32,8 +32,8 @@ func NewPostHeatService() *PostHeatService {
 }
 
 type weightedEvent struct {
-	weight float64
 	at     time.Time
+	weight float64
 }
 
 // eventDecay 单个互动事件对热度的贡献（未缩放）

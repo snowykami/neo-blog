@@ -10,16 +10,16 @@ import (
 
 // APIToken 个人 API Token：明文只在创建时返回一次，库中只保存哈希
 type APIToken struct {
-	gorm.Model
-	UserID     uint   `gorm:"index;not null"`
-	User       User   `gorm:"foreignKey:UserID;references:ID"`
-	Name       string `gorm:"type:varchar(64);not null"`
-	TokenHash  string `gorm:"type:varchar(64);uniqueIndex;not null"` // 明文的 SHA-256
-	Prefix     string `gorm:"type:varchar(16)"`                      // 明文开头几位，用于在列表中辨认
-	Scopes     string `gorm:"type:text"`                             // 权限范围，逗号分隔
 	ExpiresAt  *time.Time
 	LastUsedAt *time.Time
 	RevokedAt  *time.Time
+	gorm.Model
+	Name      string `gorm:"type:varchar(64);not null"`
+	TokenHash string `gorm:"type:varchar(64);uniqueIndex;not null"` // 明文的 SHA-256
+	Prefix    string `gorm:"type:varchar(16)"`                      // 明文开头几位，用于在列表中辨认
+	Scopes    string `gorm:"type:text"`                             // 权限范围，逗号分隔
+	User      User   `gorm:"foreignKey:UserID;references:ID"`
+	UserID    uint   `gorm:"index;not null"`
 }
 
 func (t *APIToken) ScopeList() []string {

@@ -24,10 +24,10 @@ func TestPostHeatScore(t *testing.T) {
 	}{
 		{"无互动", 0, nil, 0},
 		{"累计浏览取对数", 99, nil, math.Log(100)},
-		{"刚发生的访问", 0, []weightedEvent{{heatWeightVisit, now}}, 1},
-		{"一个半衰期前的点赞", 0, []weightedEvent{{heatWeightLike, now.Add(-14 * day)}}, 2.5},
-		{"超出统计窗口不计", 0, []weightedEvent{{heatWeightComment, now.Add(-91 * day)}}, 0},
-		{"未来时间按当前处理", 0, []weightedEvent{{heatWeightVisit, now.Add(time.Hour)}}, 1},
+		{"刚发生的访问", 0, []weightedEvent{{weight: heatWeightVisit, at: now}}, 1},
+		{"一个半衰期前的点赞", 0, []weightedEvent{{weight: heatWeightLike, at: now.Add(-14 * day)}}, 2.5},
+		{"超出统计窗口不计", 0, []weightedEvent{{weight: heatWeightComment, at: now.Add(-91 * day)}}, 0},
+		{"未来时间按当前处理", 0, []weightedEvent{{weight: heatWeightVisit, at: now.Add(time.Hour)}}, 1},
 	}
 	for _, c := range cases {
 		if got := postHeatScore(c.views, c.events, now); math.Abs(got-c.want) > 1e-9 {

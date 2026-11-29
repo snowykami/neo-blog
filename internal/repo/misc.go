@@ -15,12 +15,12 @@ type miscRepo struct{}
 var Misc = &miscRepo{}
 
 type SitemapRawData struct {
+	FriendsUpdatedAt *time.Time
 	Posts            []model.Post
 	Editors          []model.User
 	Categories       []model.Category
 	Pages            []model.Page
 	Labels           []model.Label
-	FriendsUpdatedAt *time.Time
 }
 
 // GetSitemapRaw 查询站点地图所需的公开实体摘要；任一核心查询失败时返回错误，防止把瞬时故障缓存为空站点地图

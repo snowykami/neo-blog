@@ -46,11 +46,11 @@ func NewPageHTMLService() *PageHTMLService {
 
 // PageHTMLUploadInput 上传的静态文件包；Src 需支持随机读取（zip 的目录位于文件末尾）
 type PageHTMLUploadInput struct {
-	PageID   uint
-	FileName string
-	Size     int64
 	Src      io.ReaderAt
+	FileName string
 	Entry    string // 可选：指定入口文件
+	PageID   uint
+	Size     int64
 }
 
 // Upload 校验并解压上传的文件包，创建新版本并设为页面当前生效的版本，超出保留数量的旧版本随之清理
@@ -382,11 +382,11 @@ func saveBundleFile(ctx context.Context, provider storageprovider.StorageProvide
 
 type bundleLimitReader struct {
 	r         io.Reader
+	totalRead *int64
 	path      string
 	fileRead  int64
 	fileMax   int64
 	totalMax  int64
-	totalRead *int64
 }
 
 func (l *bundleLimitReader) Read(p []byte) (int, error) {

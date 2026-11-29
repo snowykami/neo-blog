@@ -37,16 +37,17 @@ type heldSlot struct {
 }
 
 type Limiter struct {
-	Name string // 名额的键前缀；为空时使用随机前缀（测试中各个限制器互不影响）
+	bgTurn chan struct{} // 同一实例的后台任务依次等待名额，避免同时轮询共享状态
+	wake   chan struct{} // 有名额释放时关闭，唤醒所有等待者重新竞争
+	Name   string        // 名额的键前缀；为空时使用随机前缀（测试中各个限制器互不影响）
 
-	initOnce           sync.Once
+	held               []heldSlot    // 本实例持有的名额（获取失败而放行时 lease 为 nil 占位）
 	nextSlot           atomic.Uint64 // 轮询游标，避免高并发上限（如 100）时每次从头顺序扫描共享状态
-	bgTurn             chan struct{} // 同一实例的后台任务依次等待名额，避免同时轮询共享状态
-	mu                 sync.Mutex
 	priorityWaiting    int           // 本实例正在等待的交互式请求数
 	firstScreenWaiting int           // 本实例正在等待的首屏优先请求数
-	wake               chan struct{} // 有名额释放时关闭，唤醒所有等待者重新竞争
-	held               []heldSlot    // 本实例持有的名额（获取失败而放行时 lease 为 nil 占位）
+
+	initOnce sync.Once
+	mu       sync.Mutex
 }
 
 // DefaultLimiter 全局共用的模型调用限制器

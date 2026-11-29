@@ -41,10 +41,10 @@ var vmVendorMarkers = []string{
 
 // envProbe 检测时读取系统信息的入口，测试中替换为假的文件与环境变量
 type envProbe struct {
-	goos     string
-	goarch   string
 	getenv   func(key string) string
 	readFile func(path string) ([]byte, error) // 文件不存在或读不了时返回错误
+	goos     string
+	goarch   string
 }
 
 func systemEnvProbe() envProbe {

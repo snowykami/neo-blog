@@ -25,30 +25,30 @@ var allowedActionTypes = []string{"like", "comment", "reply", "update_profile", 
 
 // readPost 预读的文章
 type readPost struct {
-	ref    dto.AgentPostRef
 	body   string
 	images []service.VisionImage // 识图时附带的正文图片
+	ref    dto.AgentPostRef
 }
 
 // decision 模型给出的期望操作列表
 type decision struct {
-	Actions    []dto.AgentActionDto `json:"actions"`
 	Reason     string               `json:"reason"`
 	MemoryNote string               `json:"memory_note"`
+	Actions    []dto.AgentActionDto `json:"actions"`
 }
 
 // execution 一次运行的上下文
 type execution struct {
-	run        *dto.AgentLeaseRun
-	site       dto.AgentLeaseSite
-	trace      []dto.AgentTraceStep
-	imageURLs  map[string]bool // 本次 search_images 返回过的图片，set_avatar 只接受这些
-	fetchCount int
+	run           *dto.AgentLeaseRun
+	imageURLs     map[string]bool // 本次 search_images 返回过的图片，set_avatar 只接受这些
+	visionSeen    map[string]bool
+	site          dto.AgentLeaseSite
+	trace         []dto.AgentTraceStep
+	pendingImages []pendingImages
+	fetchCount    int
 
 	// 识图：本次运行还能附带几张图片、已附带过的图片地址、阅读工具读到的待附带图片、是否已记下「退回纯文本」
 	visionLeft     int
-	visionSeen     map[string]bool
-	pendingImages  []pendingImages
 	visionFellBack bool
 }
 

@@ -12,17 +12,17 @@ import (
 )
 
 type kvRepo struct {
-	mu    sync.RWMutex
-	gen   uint64
-	cache map[string]kvCacheEntry
 	group singleflight.Group
+	cache map[string]kvCacheEntry
+	gen   uint64
+	mu    sync.RWMutex
 }
 
 // kvCacheEntry 配置读取缓存；配置读多写少，每个页面会读取数十个键
 type kvCacheEntry struct {
-	kv        model.KV
-	err       error
 	expiresAt time.Time
+	err       error
+	kv        model.KV
 }
 
 // kvCacheTTL 本进程写入会立即失效缓存，并通知其他实例（配置 Redis 时）同步清除；通知丢失时其他实例最多延迟该时长生效

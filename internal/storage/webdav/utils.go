@@ -11,10 +11,10 @@ import (
 
 // WebDAVFileInfo WebDAV文件信息
 type WebDAVFileInfo struct {
+	modTime time.Time
 	path    string
 	name    string
 	size    int64
-	modTime time.Time
 	isDir   bool
 }
 
@@ -26,10 +26,10 @@ func (f *WebDAVFileInfo) IsDir() bool        { return f.isDir }
 
 // WebDAVReadableFile WebDAV流式可读文件
 type WebDAVReadableFile struct {
+	body io.ReadCloser
 	*WebDAVFileInfo
-	body   io.ReadCloser
-	offset int64
 	reopen func(offset int64) (io.ReadCloser, error)
+	offset int64
 }
 
 func (f *WebDAVReadableFile) Read(p []byte) (int, error) {
@@ -90,9 +90,9 @@ func (f *WebDAVReadableFile) Close() error {
 
 // WebDAVWritableFile WebDAV可写文件
 type WebDAVWritableFile struct {
-	path     string
 	buffer   *bytes.Buffer
 	provider *WebDAVStorageProvider
+	path     string
 }
 
 func (f *WebDAVWritableFile) Write(p []byte) (int, error) {

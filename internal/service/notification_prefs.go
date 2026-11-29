@@ -33,8 +33,8 @@ var notificationAllTypes = []string{
 
 // notificationSiteConfig 站点级通知配置：邮件总开关与「重要」类型白名单（同时是用户可选的上限，见 N2）
 type notificationSiteConfig struct {
-	EmailEnable bool
 	EmailTypes  []string
+	EmailEnable bool
 }
 
 // currentNotificationSiteConfig 读取站点级通知配置

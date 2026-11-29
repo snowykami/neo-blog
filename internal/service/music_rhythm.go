@@ -59,11 +59,11 @@ var (
 )
 
 type rhythmJobService struct {
+	fetchAudioURL func(ctx context.Context, id int64) (string, error)
+	done          func(songID int64, err error)
 	prefix        string
 	initOnce      sync.Once
 	mu            sync.Mutex
-	fetchAudioURL func(ctx context.Context, id int64) (string, error)
-	done          func(songID int64, err error)
 }
 
 var musicRhythmJobs = &rhythmJobService{

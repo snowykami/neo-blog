@@ -61,14 +61,14 @@ func ReasonOf(status int) Reason {
 // ServiceError 业务错误。返回给客户端的只有 Reason、Message（错误码）、Resource、Field、Value、Detail；
 // 原始错误 Err 只写日志，不能把数据库、文件路径等内部信息放进其他字段
 type ServiceError struct {
-	Code     int    // HTTP 状态码
+	Value    any    // 出错字段的取值：只放用户自己提交的内容
+	Err      error  // 原始错误，只写日志
 	Message  string // 错误码（具体原因，如 slug_already_exists），前端据此翻译
 	Reason   Reason // 错误原因（枚举）
 	Resource string // 出错的资源类型，如 label、post
 	Field    string // 出错的字段，如 slug
-	Value    any    // 出错字段的取值：只放用户自己提交的内容
 	Detail   string // 补充说明：只放确定可以公开的文字
-	Err      error  // 原始错误，只写日志
+	Code     int    // HTTP 状态码
 }
 
 func (e *ServiceError) Error() string {

@@ -22,16 +22,16 @@ const (
 var webVitalOrder = []string{"LCP", "INP", "CLS", "FCP", "TTFB"}
 
 type postInsightStats struct {
-	views, engagedVisits, engagedTotal, depthTotal, completed int64
 	sources                                                   map[[2]string]int64
+	views, engagedVisits, engagedTotal, depthTotal, completed int64
 }
 
 type contentInsightAgg struct {
 	posts      map[uint]*postInsightStats
 	paths      map[[2]string]int64
 	durations  []int64
-	depthTotal int64
 	buckets    []int64
+	depthTotal int64
 	completed  int64
 }
 

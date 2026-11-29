@@ -271,14 +271,14 @@ type notificationEmailData struct {
 	Summary       string
 	CTALabel      string
 	InboxURL      string
-	Items         []notificationEmailItem
 	MoreItems     string
 	AttachedLabel string
-	AttachedLines []string
 	FooterNote    string
 	SettingsURL   string
 	SettingsLabel string
 	SentBy        string
+	Items         []notificationEmailItem
+	AttachedLines []string
 }
 
 // NotificationEmailContent 一封汇总邮件的主题与正文
@@ -289,13 +289,13 @@ type NotificationEmailContent struct {
 
 // NotificationEmailInput 渲染一封汇总邮件需要的数据：一个收件人一批到期的通知
 type NotificationEmailInput struct {
+	Now          time.Time
 	Recipient    *model.User
+	SettingsURL  string               // 带 token 的通知设置链接
 	Important    []model.Notification // 主列表，最多 notification_email_max_items 条
+	Attached     []string             // 「另外」分区的成品文案
 	ImportantAll int                  // 到期的重要通知总数，用于「还有 N 条」与主题计数
 	Interval     time.Duration        // 这一批攒了多久
-	Attached     []string             // 「另外」分区的成品文案
-	SettingsURL  string               // 带 token 的通知设置链接
-	Now          time.Time
 }
 
 // RenderNotificationEmail 渲染汇总邮件：主题里的条数只数重要项，附带项不上主题（见 15.2）

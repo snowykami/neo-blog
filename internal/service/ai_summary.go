@@ -80,12 +80,12 @@ func aiSummaryPendingKey(postID uint) string {
 
 // aiSummaryTracker 执行任务的实例用它更新状态并定期续期，结束时写入结果
 type aiSummaryTracker struct {
+	stop           chan struct{}
+	status         string
 	postID         uint
 	mu             sync.Mutex
-	status         string
 	visionFallback bool
 	done           bool
-	stop           chan struct{}
 }
 
 func startAISummaryTracker(postID uint) *aiSummaryTracker {

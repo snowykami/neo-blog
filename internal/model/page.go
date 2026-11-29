@@ -69,9 +69,9 @@ func NormalizePageHTMLSizeMode(mode string) string {
 
 type Page struct {
 	gorm.Model
-	UserID uint `gorm:"index"`
-	User   User `gorm:"foreignKey:UserID;references:ID"`
+	User User `gorm:"foreignKey:UserID;references:ID"`
 	PageBase
+	UserID uint `gorm:"index"`
 	// DraftVersion 草稿版本号：每次写入正文（保存草稿或发布）加一，保存时据此校验是否基于最新草稿，避免覆盖他人的修改
 	DraftVersion uint64 `gorm:"not null;default:0"`
 	// HasDraft 是否存在尚未发布的草稿改动，保存时自动计算
@@ -84,30 +84,30 @@ func (p *Page) BeforeSave(tx *gorm.DB) error {
 }
 
 type PageBase struct {
+	DraftContent *string `gorm:"type:text"`
 	Title        string  `gorm:"type:text;not null"`
 	Slug         string  `gorm:"type:text;not null;uniqueIndex"`
 	Description  string  `gorm:"type:text"`
 	Cover        string  `gorm:"type:text"`
 	Content      string  `gorm:"type:text"`
-	DraftContent *string `gorm:"type:text"`
 	Type         string  `gorm:"type:varchar(20);default:'html'"`
-	IsPrivate    bool    `gorm:"default:false"`
-	ShowInNav    bool    `gorm:"default:false;index"`
-	OpenInNewTab bool    `gorm:"default:false"`
-	NavOrder     int     `gorm:"default:0;index"`
 	Icon         string  `gorm:"type:varchar(64);default:''"`
 	// 前台版式：reading 正文 + 目录侧边栏（默认），wide 正文占满整行
 	Layout string `gorm:"type:varchar(20);default:'reading'"`
 	// 页面类型与链接地址（仅链接页面）
-	Kind    string `gorm:"type:varchar(16);default:'content'"`
-	LinkURL string `gorm:"type:text"`
-	// 全屏页面：正文占满视口，顶栏收起为顶部的手势条
-	Fullscreen bool `gorm:"default:false"`
-	// HTML 页面：当前生效的版本（PageHTMLVersion.ID，只能通过 HTML 版本接口修改）与显示尺寸
-	HTMLVersionID   uint   `gorm:"default:0"`
+	Kind            string `gorm:"type:varchar(16);default:'content'"`
+	LinkURL         string `gorm:"type:text"`
 	HTMLSizeMode    string `gorm:"type:varchar(16);default:'fill'"`
 	HTMLAspectRatio string `gorm:"type:varchar(16)"` // 固定宽高比，如 16:9
-	HTMLHeight      int    `gorm:"default:0"`        // 固定高度（px）
+	NavOrder        int    `gorm:"default:0;index"`
+	// HTML 页面：当前生效的版本（PageHTMLVersion.ID，只能通过 HTML 版本接口修改）与显示尺寸
+	HTMLVersionID uint `gorm:"default:0"`
+	HTMLHeight    int  `gorm:"default:0"` // 固定高度（px）
+	IsPrivate     bool `gorm:"default:false"`
+	ShowInNav     bool `gorm:"default:false;index"`
+	OpenInNewTab  bool `gorm:"default:false"`
+	// 全屏页面：正文占满视口，顶栏收起为顶部的手势条
+	Fullscreen bool `gorm:"default:false"`
 }
 
 func (p *Page) ToDto() *dto.PageDto {

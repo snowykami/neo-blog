@@ -30,8 +30,8 @@ type UAResult struct {
 }
 
 type uaCacheShard struct {
-	mu    sync.RWMutex
 	items map[string]UAResult
+	mu    sync.RWMutex
 }
 
 var uaCache = func() [uaCacheShards]uaCacheShard {

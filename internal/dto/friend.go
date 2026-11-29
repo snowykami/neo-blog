@@ -4,28 +4,28 @@ import "time"
 
 // FriendGroupPublicDto 前台与公开接口返回的友链分组（不含内部巡检配置）
 type FriendGroupPublicDto struct {
-	ID          uint                  `json:"id"`
 	PresetKey   string                `json:"preset_key"`
 	Name        string                `json:"name"`
 	Slug        string                `json:"slug"`
 	Description string                `json:"description"`
-	SortOrder   int                   `json:"sort_order"`
 	Links       []FriendLinkPublicDto `json:"links"`
+	ID          uint                  `json:"id"`
+	SortOrder   int                   `json:"sort_order"`
 }
 
 // FriendGroupAdminDto 后台管理分组 DTO
 type FriendGroupAdminDto struct {
-	ID                uint      `json:"id"`
+	CreatedAt         time.Time `json:"created_at"`
+	UpdatedAt         time.Time `json:"updated_at"`
 	PresetKey         string    `json:"preset_key"`
 	Name              string    `json:"name"`
 	Slug              string    `json:"slug"`
 	Description       string    `json:"description"`
+	ID                uint      `json:"id"`
 	SortOrder         int       `json:"sort_order"`
+	LinkCount         int64     `json:"link_count"`
 	IsPublic          bool      `json:"is_public"`
 	SkipBacklinkCheck bool      `json:"skip_backlink_check"`
-	LinkCount         int64     `json:"link_count"`
-	CreatedAt         time.Time `json:"created_at"`
-	UpdatedAt         time.Time `json:"updated_at"`
 }
 
 // FriendTechItem 友链站点探测识别出的单项技术栈标签
@@ -37,8 +37,6 @@ type FriendTechItem struct {
 
 // FriendLinkPublicDto 前台公开展示的友链（物理隔离审核备注、反链状态、提交人等内部字段）
 type FriendLinkPublicDto struct {
-	ID           uint             `json:"id"`
-	GroupID      uint             `json:"group_id"`
 	Name         string           `json:"name"`
 	URL          string           `json:"url"`
 	Avatar       string           `json:"avatar"`
@@ -46,16 +44,18 @@ type FriendLinkPublicDto struct {
 	Description  string           `json:"description"`
 	ColorKey     string           `json:"color_key"`
 	RSSURL       string           `json:"rss_url"`
-	SortOrder    int              `json:"sort_order"`
 	HealthStatus string           `json:"health_status"`
-	LatencyMs    int              `json:"latency_ms"`
 	TechStack    []FriendTechItem `json:"tech_stack"`
+	ID           uint             `json:"id"`
+	GroupID      uint             `json:"group_id"`
+	SortOrder    int              `json:"sort_order"`
+	LatencyMs    int              `json:"latency_ms"`
 }
 
 // FriendLinkMineDto 登录用户查看名下友链 DTO（可见本人审核状态与反馈原因，不含后台反链内部标记）
 type FriendLinkMineDto struct {
-	ID           uint             `json:"id"`
-	GroupID      uint             `json:"group_id"`
+	CreatedAt    time.Time        `json:"created_at"`
+	UpdatedAt    time.Time        `json:"updated_at"`
 	Name         string           `json:"name"`
 	URL          string           `json:"url"`
 	Avatar       string           `json:"avatar"`
@@ -67,18 +67,18 @@ type FriendLinkMineDto struct {
 	Status       string           `json:"status"`
 	ReviewNote   string           `json:"review_note"`
 	HealthStatus string           `json:"health_status"`
-	LatencyMs    int              `json:"latency_ms"`
 	TechStack    []FriendTechItem `json:"tech_stack"`
-	CreatedAt    time.Time        `json:"created_at"`
-	UpdatedAt    time.Time        `json:"updated_at"`
+	ID           uint             `json:"id"`
+	GroupID      uint             `json:"group_id"`
+	LatencyMs    int              `json:"latency_ms"`
 }
 
 // FriendLinkAdminDto 管理员后台查看的全量友链 DTO
 type FriendLinkAdminDto struct {
-	ID             uint             `json:"id"`
-	UserID         uint             `json:"user_id"`
+	CreatedAt      time.Time        `json:"created_at"`
+	UpdatedAt      time.Time        `json:"updated_at"`
 	User           *PublicUserDto   `json:"user,omitempty"`
-	GroupID        uint             `json:"group_id"`
+	LastCheckedAt  *time.Time       `json:"last_checked_at"`
 	Name           string           `json:"name"`
 	URL            string           `json:"url"`
 	Avatar         string           `json:"avatar"`
@@ -87,17 +87,17 @@ type FriendLinkAdminDto struct {
 	ColorKey       string           `json:"color_key"`
 	RSSURL         string           `json:"rss_url"`
 	BacklinkURL    string           `json:"backlink_url"`
-	SortOrder      int              `json:"sort_order"`
 	Status         string           `json:"status"`
 	ReviewNote     string           `json:"review_note"`
 	HealthStatus   string           `json:"health_status"`
-	LatencyMs      int              `json:"latency_ms"`
-	FailCount      int              `json:"fail_count"`
 	BacklinkStatus string           `json:"backlink_status"`
 	TechStack      []FriendTechItem `json:"tech_stack"`
-	LastCheckedAt  *time.Time       `json:"last_checked_at"`
-	CreatedAt      time.Time        `json:"created_at"`
-	UpdatedAt      time.Time        `json:"updated_at"`
+	ID             uint             `json:"id"`
+	UserID         uint             `json:"user_id"`
+	GroupID        uint             `json:"group_id"`
+	SortOrder      int              `json:"sort_order"`
+	LatencyMs      int              `json:"latency_ms"`
+	FailCount      int              `json:"fail_count"`
 }
 
 // FriendSiteCardDto 本站友链名片信息（供博友一键复制）
@@ -110,9 +110,9 @@ type FriendSiteCardDto struct {
 
 // PublicFriendsResp 前台 / 跨站开放接口返回结构
 type PublicFriendsResp struct {
+	SiteInfo FriendSiteCardDto      `json:"site_info"`
 	SortMode string                 `json:"sort_mode"`
 	Groups   []FriendGroupPublicDto `json:"groups"`
-	SiteInfo FriendSiteCardDto      `json:"site_info"`
 }
 
 // MyFriendLinksResp 当前登录用户的友链列表与当日剩余配额
@@ -144,7 +144,6 @@ type FriendAutofillResp struct {
 
 // UpsertMyFriendLinkReq 普通用户新增或修改名下友链请求
 type UpsertMyFriendLinkReq struct {
-	GroupID     uint   `json:"group_id"`
 	Name        string `json:"name"`
 	URL         string `json:"url"`
 	Avatar      string `json:"avatar"`
@@ -152,6 +151,7 @@ type UpsertMyFriendLinkReq struct {
 	ColorKey    string `json:"color_key"`
 	RSSURL      string `json:"rss_url"`
 	BacklinkURL string `json:"backlink_url"`
+	GroupID     uint   `json:"group_id"`
 }
 
 // AdminUpsertFriendGroupReq 管理员新增或更新友链分组请求
@@ -172,11 +172,11 @@ type AdminReorderFriendGroupsReq struct {
 
 // AdminListFriendLinksReq 后台筛选友链请求
 type AdminListFriendLinksReq struct {
+	Status   string `query:"status"`
+	Keyword  string `query:"keyword"`
 	Page     int    `query:"page"`
 	PageSize int    `query:"page_size"`
-	Status   string `query:"status"`
 	GroupID  uint   `query:"group_id"`
-	Keyword  string `query:"keyword"`
 }
 
 // AdminListFriendLinksResp 后台友链分页结果
@@ -188,7 +188,7 @@ type AdminListFriendLinksResp struct {
 
 // AdminUpsertFriendLinkReq 管理员直接新增或完整编辑友链请求
 type AdminUpsertFriendLinkReq struct {
-	GroupID     uint   `json:"group_id"`
+	SortOrder   *int   `json:"sort_order,omitempty"`
 	Name        string `json:"name"`
 	URL         string `json:"url"`
 	Avatar      string `json:"avatar"`
@@ -196,15 +196,15 @@ type AdminUpsertFriendLinkReq struct {
 	ColorKey    string `json:"color_key"`
 	RSSURL      string `json:"rss_url"`
 	BacklinkURL string `json:"backlink_url"`
-	SortOrder   *int   `json:"sort_order,omitempty"`
 	Status      string `json:"status"`
 	ReviewNote  string `json:"review_note"`
+	GroupID     uint   `json:"group_id"`
 }
 
 // FriendGroupSortDto 后台友链可视化拖拽排序视图中的分组及组内有序友链
 type FriendGroupSortDto struct {
-	Group FriendGroupAdminDto  `json:"group"`
 	Links []FriendLinkAdminDto `json:"links"`
+	Group FriendGroupAdminDto  `json:"group"`
 }
 
 // AdminFriendSortOverviewResp 后台友链排序工作台返回数据
@@ -215,8 +215,8 @@ type AdminFriendSortOverviewResp struct {
 
 // AdminReorderFriendLinksReq 管理员拖拽调整指定分组内友链顺序请求
 type AdminReorderFriendLinksReq struct {
-	GroupID uint   `json:"group_id"`
 	IDs     []uint `json:"ids"`
+	GroupID uint   `json:"group_id"`
 }
 
 // AdminUpdateFriendSortModeReq 管理员切换友链默认展示排序模式请求
@@ -239,15 +239,15 @@ type AdminTransferFriendLinkReq struct {
 // FriendAdminSettingsDto 后台友链全局设置响应
 type FriendAdminSettingsDto struct {
 	BacklinkAliasHosts    []string `json:"backlink_alias_hosts"`
-	AllowRedirects        bool     `json:"allow_redirects"`
 	MaxRedirects          int      `json:"max_redirects"`
+	AllowRedirects        bool     `json:"allow_redirects"`
 	AllowNonStandardPorts bool     `json:"allow_non_standard_ports"`
 }
 
 // AdminUpdateFriendSettingsReq 管理员更新友链全局设置请求
 type AdminUpdateFriendSettingsReq struct {
-	BacklinkAliasHosts    []string `json:"backlink_alias_hosts"`
 	AllowRedirects        *bool    `json:"allow_redirects"`
 	MaxRedirects          *int     `json:"max_redirects"`
 	AllowNonStandardPorts *bool    `json:"allow_non_standard_ports"`
+	BacklinkAliasHosts    []string `json:"backlink_alias_hosts"`
 }

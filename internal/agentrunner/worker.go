@@ -40,8 +40,8 @@ func Start(ctx context.Context, workers int) {
 }
 
 type inflightRun struct {
-	leaseToken string
 	cancel     context.CancelFunc
+	leaseToken string
 }
 
 var (

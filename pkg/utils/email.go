@@ -15,12 +15,12 @@ type emailUtils struct{}
 var Email = emailUtils{}
 
 type EmailConfig struct {
-	Enable   bool   // 邮箱启用状态
 	Username string // 邮箱用户名
 	Address  string // 邮箱地址
 	Host     string // 邮箱服务器地址
-	Port     int    // 邮箱服务器端口
 	Password string // 邮箱密码
+	Port     int    // 邮箱服务器端口
+	Enable   bool   // 邮箱启用状态
 	SSL      bool   // 是否使用SSL
 }
 

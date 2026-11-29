@@ -33,11 +33,11 @@ const (
 
 // lyricSpriteIconData 精选图标库：类别（提示词中的清单）与每个图标的路径
 type lyricSpriteIconData struct {
+	Icons      map[string][]string `json:"icons"`
 	Categories []struct {
 		Key   string   `json:"key"`
 		Icons []string `json:"icons"`
 	} `json:"categories"`
-	Icons map[string][]string `json:"icons"`
 }
 
 var (
@@ -76,13 +76,13 @@ type lyricSpriteRequest struct {
 	Icon     string `json:"icon"`
 	Motion   string `json:"motion"`
 	Size     string `json:"size"`
-	Spin     bool   `json:"spin"`
 	Color    string `json:"color"`
 	Fallback string `json:"fallback"`
 	Paths    []struct {
 		D     string `json:"d"`
 		Paint string `json:"paint"`
 	} `json:"paths"`
+	Spin bool `json:"spin"`
 }
 
 // needsDrawing 规划没有选图标库里的图标（或选了不存在的）时需要画

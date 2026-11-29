@@ -21,9 +21,9 @@ const (
 
 // dashboardRanges 统计区间：最近 days 个自然日（含今天，按服务器时区），上期为紧邻的同长度区间
 type dashboardRanges struct {
-	days     []repo.TimeRange // 每个自然日，最后一天截止到明天零点
 	current  repo.TimeRange   // 本期：首日零点 ~ 现在
 	previous repo.TimeRange   // 上期：同样往前推 days 天，截止时刻与现在对齐，保证两期时长一致
+	days     []repo.TimeRange // 每个自然日，最后一天截止到明天零点
 }
 
 func newDashboardRanges(now time.Time, days int) dashboardRanges {

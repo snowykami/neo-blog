@@ -50,23 +50,23 @@ const (
 var lyricSingerDefaultColors = []string{"ocean", "cherry-blossom", "gold", "mint", "lavender", "coral", "starry-blue", "sunset"}
 
 type lyricSingerService struct {
-	name              string
-	initOnce          sync.Once
-	mu                sync.Mutex
 	limiter           *llmclient.Limiter
 	complete          func(ctx context.Context, cfg tools.AIConfig, system, user string) (string, error)
 	agentChat         func(ctx context.Context, cfg tools.AIConfig, messages []singerAgentMessage, tools []singerAgentToolDef) (*singerAgentChatResult, error)
 	alignComplete     func(ctx context.Context, cfg tools.AIConfig, system, user string) (string, error)
 	translateComplete func(ctx context.Context, cfg tools.AIConfig, system, user string) (string, error)
-	providers         []VocalEvidenceProvider
 	siblingFetcher    func(ctx context.Context, songID int64, currentSource string) []siblingLyricText
 	searchMoegirl     func(ctx context.Context, query, pageTitle string) (string, string, error)
 	searchWeb         func(ctx context.Context, query string) (string, error)
 	fetchPage         func(ctx context.Context, rawURL string) (string, []string, error)
-	moegirlAPIBase    string
 	hotComments       func(ctx context.Context, id int64) []lyricAnnotationComment
 	concurrency       func() int
 	done              func()
+	name              string
+	moegirlAPIBase    string
+	providers         []VocalEvidenceProvider
+	initOnce          sync.Once
+	mu                sync.Mutex
 }
 
 var lyricSingers = &lyricSingerService{
@@ -82,38 +82,37 @@ var lyricSingers = &lyricSingerService{
 
 type lyricSingerExtractedLine struct {
 	Text       string
+	RawAgent   string
 	Occurrence int
 	Bg         bool
-	RawAgent   string
 }
 
 type lyricSingerLineTask struct {
-	Index      int // 1-based，对应模型输入/输出的 i
 	Text       string
+	RawAgent   string
+	Index      int // 1-based，对应模型输入/输出的 i
 	Occurrence int
 	Bg         bool
-	RawAgent   string
 }
 
 type lyricSingerInput struct {
 	Track              *dto.MusicTrackDto
 	Source             string
 	LyricHash          string
-	IsTTML             bool
-	HasSeparatedPos    bool
 	Agents             []lyricSingerDeclaredAgent
 	Lines              []lyricSingerExtractedLine
 	Tasks              []lyricSingerLineTask
-	HasInlineMarkers   bool // 歌词自身是否包含结构化行首/独立段声部标点（冒号或方括号）
-	MultiAgentSys      bool // TTML 是否存在 >=2 独唱或群组声部
-	HasExplicitSingers bool // TTML 是否已具备明确歌手/多声部对唱标识（具名 <ttm:name>/starry:extensions 或多声部 v1/v2 等）
 	Credits            []string
 	Songwriters        []string
 	ArtistHints        [][]string
+	IsTTML             bool
+	HasSeparatedPos    bool
+	HasInlineMarkers   bool // 歌词自身是否包含结构化行首/独立段声部标点（冒号或方括号）
+	MultiAgentSys      bool // TTML 是否存在 >=2 独唱或群组声部
+	HasExplicitSingers bool // TTML 是否已具备明确歌手/多声部对唱标识（具名 <ttm:name>/starry:extensions 或多声部 v1/v2 等）
 }
 
 type lyricSingerAIResp struct {
-	Empty          bool   `json:"empty"`
 	EvidenceSource string `json:"evidence_source,omitempty"`
 	EvidenceURL    string `json:"evidence_url,omitempty"`
 	Singers        []struct {
@@ -129,6 +128,7 @@ type lyricSingerAIResp struct {
 		Index int    `json:"i"`
 		Agent string `json:"agent"`
 	} `json:"lines"`
+	Empty bool `json:"empty"`
 }
 
 // GetLyricSingers 获取指定词源下的独立歌手分配及目标语言下的译名；尚未生成时开启后台任务并返回 pending
@@ -339,8 +339,8 @@ func (s *MusicService) extractLyricSingerInput(ctx context.Context, track *dto.M
 	}
 
 	type occKey struct {
-		bg   bool
 		norm string
+		bg   bool
 	}
 	occCounts := make(map[occKey]int, len(lines))
 	tasks := make([]lyricSingerLineTask, 0, len(lines))
@@ -1074,7 +1074,7 @@ func hasMultipleRawAgents(tasks []lyricSingerLineTask) bool {
 }
 
 func buildLyricSingerAttributionUserPrompt(input *lyricSingerInput, comments []lyricAnnotationComment) string {
-	type promptLine struct {
+	type promptLine struct { // betteralign:ignore 保持行号 i 在前以稳定大模型输入顺序
 		I     int    `json:"i"`
 		Text  string `json:"text"`
 		Bg    bool   `json:"bg,omitempty"`

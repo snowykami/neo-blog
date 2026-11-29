@@ -12,9 +12,9 @@ import (
 
 // HeatEvent 计算文章热度用的一次互动
 type HeatEvent struct {
+	CreatedAt time.Time
 	PostID    uint
 	UserID    uint // 评论去重用；匿名访问为 0
-	CreatedAt time.Time
 }
 
 // PostHeatBase 文章当前的累计浏览量与热度

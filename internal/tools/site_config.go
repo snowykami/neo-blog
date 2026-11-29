@@ -54,8 +54,8 @@ func GetSEOSitemapEnabled() bool {
 
 // IndexNowConfig IndexNow 主动推送配置（Bing / Yandex / Naver 等搜索引擎共享协议）
 type IndexNowConfig struct {
-	Enable bool
 	Key    string
+	Enable bool
 }
 
 // Enabled 全站允许索引、IndexNow 开启且密钥格式合法
@@ -270,8 +270,8 @@ func GetAISummaryThinking() string { return config.String("ai_thinking_summary")
 type NCMConfig struct {
 	BaseURL    string
 	Cookie     string
-	PlaylistID int64  // 作为博客歌单的网易云歌单 ID
 	Level      string // 播放音质，见 NCMSongLevels
+	PlaylistID int64  // 作为博客歌单的网易云歌单 ID
 }
 
 // NCMSongLevels 可选的播放音质，从低到高
@@ -411,9 +411,9 @@ func GetAuthDurations() utils.JwtDurations {
 
 // AIAgentConfig AI 用户的全站配置
 type AIAgentConfig struct {
-	Enabled            bool
 	ModelAmbient       string // 留空时使用 ai_model
 	ModelExpert        string
+	QuietHours         string
 	LLMCallsPerHour    int
 	MonthlyTokenBudget int // 0 为不限
 	CommentsPerDay     int
@@ -422,15 +422,15 @@ type AIAgentConfig struct {
 	AIRatio            float64
 	RepliesPerHuman    int // 每条真人评论最多被 AI 直接回复几次（单独计数，不占单篇的 AI 评论名额）
 	PublishFanout      int
-	QuietHours         string
 	MaxChainDepth      int
 	PairExchanges      int
 	MentionsPerPair    int // 同一用户每天 @ 同一个 AI 最多唤醒几次（管理员不受限）
 	MentionsPerUser    int // 同一用户每小时 @ 全部 AI 最多唤醒几次（管理员不受限）
-	ProfileSelfEdit    bool
 	MemoryDaysAmbient  int
 	MemoryDaysExpert   int
 	RunRetentionDays   int
+	Enabled            bool
+	ProfileSelfEdit    bool
 }
 
 // GetAIAgentConfig 读取 AI 用户的全站配置
@@ -461,10 +461,10 @@ func GetAIAgentConfig() AIAgentConfig {
 
 // MeilisearchConfig Meilisearch 搜索服务配置（仅后端使用，APIKey 不对外公开）
 type MeilisearchConfig struct {
-	Enable      bool
 	URL         string
 	APIKey      string
 	IndexPrefix string
+	Enable      bool
 }
 
 // Enabled 已开启且服务地址合法

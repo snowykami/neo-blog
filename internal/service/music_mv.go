@@ -81,18 +81,18 @@ type musicSongMVCacheEntry struct {
 }
 
 type musicMVURLCacheEntry struct {
-	URL       string    `json:"url"`
 	ExpiresAt time.Time `json:"expires_at"`
+	URL       string    `json:"url"`
 }
 
 // MVStream 后端代理的视频流响应元数据与数据流
 type MVStream struct {
-	StatusCode    int
+	Body          io.ReadCloser
 	ContentType   string
-	ContentLength int64
 	ContentRange  string
 	AcceptRanges  string
-	Body          io.ReadCloser
+	StatusCode    int
+	ContentLength int64
 }
 
 func musicSongMVCacheKey(baseURL string, songID int64) string {

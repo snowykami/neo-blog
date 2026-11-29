@@ -25,8 +25,8 @@ type collector interface {
 
 // Registry 指标注册表，按注册顺序输出
 type Registry struct {
-	mu         sync.Mutex
 	collectors []collector
+	mu         sync.Mutex
 }
 
 // Default 全局注册表
@@ -54,10 +54,10 @@ func (r *Registry) Write(w io.Writer) error {
 
 // CounterVec 带标签的计数器
 type CounterVec struct {
+	values     map[string]*counterSeries
 	name, help string
 	labels     []string
 	mu         sync.Mutex
-	values     map[string]*counterSeries
 }
 
 type counterSeries struct {
@@ -111,11 +111,11 @@ var DefaultBuckets = []float64{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5,
 
 // HistogramVec 带标签的直方图
 type HistogramVec struct {
+	values     map[string]*histogramSeries
 	name, help string
 	labels     []string
 	buckets    []float64
 	mu         sync.Mutex
-	values     map[string]*histogramSeries
 }
 
 type histogramSeries struct {
@@ -182,9 +182,9 @@ type Sample struct {
 
 // funcCollector 抓取时才读取的指标（goroutine 数、内存、进行中的请求等）
 type funcCollector struct {
+	fn              func() []Sample
 	name, help, typ string
 	labels          []string
-	fn              func() []Sample
 }
 
 // NewGaugeFunc 注册一个抓取时读取的仪表（无标签）

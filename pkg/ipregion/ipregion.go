@@ -72,8 +72,8 @@ const (
 )
 
 type v6CacheEntry struct {
-	region    Region
 	expiresAt time.Time
+	region    Region
 }
 
 var (

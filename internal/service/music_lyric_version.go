@@ -72,8 +72,8 @@ var (
 
 // lyricSourceResult 一个来源这次获取的结果：data 为与该来源接口相同的返回（没有时为 nil）
 type lyricSourceResult struct {
-	kind    string
 	data    any
+	kind    string
 	outcome lyricOutcome
 	// QQ 音乐：AMLL TTML DB 按匹配到的 QQ 歌曲 mid 收录的 TTML 的获取结果
 	qqTTML lyricOutcome
@@ -81,17 +81,17 @@ type lyricSourceResult struct {
 
 // lyricVersionCandidate 一个有歌词的来源：歌词、等级（越小越好）与只含这一来源（与网易云）的快照
 type lyricVersionCandidate struct {
-	kind     string
 	lines    *lyricVersionLines
-	tier     int
 	snapshot *dto.MusicLyricCacheDto
+	kind     string
+	tier     int
 }
 
 // lyricSiteVersion 选出的全站版本：来源、歌词与各行文字的哈希（即歌词标注的 lyric_hash）
 type lyricSiteVersion struct {
+	Lines *lyricVersionLines
 	Kind  string
 	Hash  string
-	Lines *lyricVersionLines
 }
 
 // dto 推送给前端的全站版本；没有歌词时都为空
@@ -416,17 +416,17 @@ func (s *MusicService) StreamLyrics(ctx context.Context, id int64, refresh bool,
 
 // lyricStreamEvent 歌词流中的一条事件
 type lyricStreamEvent struct {
-	name string
 	data any
+	name string
 }
 
 // lyricVersionJob 一次获取与选择：事件按顺序追加，订阅者先补发已有的再等新的；done 在选择完成后关闭，version 为结果
 type lyricVersionJob struct {
-	mu      sync.Mutex
-	events  []lyricStreamEvent
 	wake    chan struct{}
 	done    chan struct{}
 	version *lyricSiteVersion
+	events  []lyricStreamEvent
+	mu      sync.Mutex
 }
 
 func newLyricVersionJob() *lyricVersionJob {
@@ -483,8 +483,8 @@ func (j *lyricVersionJob) follow(ctx context.Context, send func(lyricStreamEvent
 
 // lyricVersionJobs 进行中的选择，按歌曲 id 与是否刷新、是否强制复核区分（刷新要跳过各来源缓存里已有的记录，不能与普通请求合并）
 type lyricVersionJobs struct {
-	mu   sync.Mutex
 	jobs map[string]*lyricVersionJob
+	mu   sync.Mutex
 }
 
 // startLyricVersionJob 开始一次选择；这首歌已有进行中的同类选择时加入它

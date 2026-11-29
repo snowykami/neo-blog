@@ -58,16 +58,16 @@ type musicLyricPronunciationStreamDone struct {
 }
 
 type lyricPronunciationService struct {
-	name        string
-	initOnce    sync.Once
-	mu          sync.Mutex
 	limiter     *llmclient.Limiter
 	stream      func(ctx context.Context, cfg tools.AIConfig, system, user string, onChunk func(content string) error) error
 	complete    func(ctx context.Context, cfg tools.AIConfig, system, user string) (string, error)
 	concurrency func() int
 	done        func()
-	hubOnce     sync.Once
 	hubVal      *lyricStreamHub[dto.MusicLyricPronunciationLine, musicLyricPronunciationStreamDone]
+	name        string
+	initOnce    sync.Once
+	hubOnce     sync.Once
+	mu          sync.Mutex
 }
 
 var lyricPronunciations = &lyricPronunciationService{
@@ -86,29 +86,29 @@ var lyricPronunciations = &lyricPronunciationService{
 }
 
 type lyricPronLineKey struct {
-	bg   bool
-	occ  int
 	norm string
+	occ  int
+	bg   bool
 }
 
 type lyricPronunciationExtracted struct {
-	Start         int64
 	Text          string
-	Bg            bool
-	RawWords      []string // 保留词间/词内空格边界的原始逐字词元（仅逐字词源非空）
-	Tokens        []string // 含字母/数字的可发音词元（仅逐字词源非空）
 	OwnRoman      string
 	BorrowedRoman string
+	RawWords      []string // 保留词间/词内空格边界的原始逐字词元（仅逐字词源非空）
+	Tokens        []string // 含字母/数字的可发音词元（仅逐字词源非空）
+	Start         int64
+	Bg            bool
 }
 
 type lyricPronunciationTask struct {
-	Index      int // 1-based
 	OrigText   string
 	VocalText  string
-	Occurrence int
-	Bg         bool
 	RawWords   []string
 	Tokens     []string
+	Index      int // 1-based
+	Occurrence int
+	Bg         bool
 }
 
 type lyricPronunciationUpstreamSample struct {
@@ -118,29 +118,29 @@ type lyricPronunciationUpstreamSample struct {
 
 type lyricPronunciationInput struct {
 	Track            *dto.MusicTrackDto
+	RawWordsByKey    map[lyricPronLineKey][]string
 	Source           string
 	LyricHash        string
-	WordTimed        bool
 	SongLang         string
 	ArtistHints      [][]string
 	Credits          []string
-	CompleteUpstream bool
 	BorrowedLines    []dto.MusicLyricPronunciationLine
 	UpstreamSamples  []lyricPronunciationUpstreamSample
 	Tasks            []lyricPronunciationTask
-	RawWordsByKey    map[lyricPronLineKey][]string
+	WordTimed        bool
+	CompleteUpstream bool
 }
 
 type lyricPronunciationNDJSONItem struct {
-	I             int      `json:"i"`
 	Lang          string   `json:"lang"`
 	Pronunciation string   `json:"pronunciation"`
 	Tokens        []string `json:"tokens"`
+	I             int      `json:"i"`
 }
 
 type lyricPronunciationAIResp struct {
-	lyricPronunciationNDJSONItem
 	Items []lyricPronunciationNDJSONItem `json:"items"`
+	lyricPronunciationNDJSONItem
 }
 
 // GetLyricPronunciations 获取指定词源的 AI 歌词读音；缺失且尚未生成时触发后台任务并返回 pending
@@ -317,8 +317,8 @@ func (s *MusicService) extractLyricPronunciationInput(ctx context.Context, track
 	s.fillBorrowedRomanizations(ctx, track.ID, resolvedSource, extracted, snapshot)
 
 	type occKey struct {
-		bg   bool
 		norm string
+		bg   bool
 	}
 	occCounts := make(map[occKey]int, len(extracted))
 	vocalTexts := make([]string, 0, len(extracted))
@@ -332,9 +332,9 @@ func (s *MusicService) extractLyricPronunciationInput(ctx context.Context, track
 	}
 
 	type indexedCandidate struct {
+		vocal     string
 		extracted lyricPronunciationExtracted
 		occ       int
-		vocal     string
 		skip      bool
 	}
 	candidates := make([]indexedCandidate, len(extracted))
@@ -1283,7 +1283,7 @@ func buildPronunciationSystemPrompt(wordTimed bool, songLang string) string {
 }
 
 func buildPronunciationUserPrompt(input *lyricPronunciationInput, tasks []lyricPronunciationTask) string {
-	type promptLine struct {
+	type promptLine struct { // betteralign:ignore 保持行号 i 在前以稳定大模型输入顺序
 		I           int      `json:"i"`
 		Text        string   `json:"text"`
 		Tokens      []string `json:"tokens,omitempty"`
@@ -1531,10 +1531,10 @@ func parsePlatformPronunciationLines(
 	track *dto.MusicTrackDto,
 ) ([]lyricPronunciationExtracted, []string) {
 	type parsedRow struct {
-		start    int64
 		text     string
 		rawWords []string
 		tokens   []string
+		start    int64
 	}
 	var rows []parsedRow
 	for _, rawLine := range strings.Split(raw, "\n") {
@@ -1742,9 +1742,9 @@ func formatSyllableMapHint(rawWords []string) string {
 }
 
 type pronSurfaceFragment struct {
-	tokenPos int
 	text     string
 	letters  []rune
+	tokenPos int
 	weight   int
 	hasVowel bool
 }

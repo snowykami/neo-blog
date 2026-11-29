@@ -63,9 +63,9 @@ func (j *jwtUtils) CookieMaxAge(token string, fallback time.Duration) int {
 
 type Claims struct {
 	jwt.RegisteredClaims
+	SessionID string `json:"session_id"` // 会话ID，仅在有状态Token中使用
+	TokenType string `json:"token_type"` // token用途：access 或 refresh
 	UserID    uint   `json:"user_id"`
-	SessionID string `json:"session_id"`         // 会话ID，仅在有状态Token中使用
-	TokenType string `json:"token_type"`         // token用途：access 或 refresh
 	Remember  bool   `json:"remember,omitempty"` // 刷新令牌：登录时勾选了「记住我」，续期时沿用
 }
 

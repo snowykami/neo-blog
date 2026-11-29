@@ -133,9 +133,9 @@ func (p *postRepo) GetPostNeighbors(id uint, relatedLimit int) (*dto.PostNeighbo
 			candidateIDs = append(candidateIDs, pid)
 		}
 		type rankMeta struct {
+			CreatedAt time.Time
 			ID        uint
 			Heat      uint64
-			CreatedAt time.Time
 		}
 		var metas []rankMeta
 		if err := visiblePosts(db.Model(&model.Post{}), false).

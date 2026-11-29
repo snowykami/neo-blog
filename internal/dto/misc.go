@@ -4,18 +4,18 @@ import "time"
 
 // RuntimeInstanceDto 一个后端实例的运行时指标快照
 type RuntimeInstanceDto struct {
-	InstanceID string         `json:"instance_id"`
-	Hostname   string         `json:"hostname"` // 容器部署时为容器 / Pod 名
-	PID        int            `json:"pid"`
-	StartedAt  time.Time      `json:"started_at"`
-	UpdatedAt  time.Time      `json:"updated_at"` // 快照时间；处理本次请求的实例为实时数据
-	Current    bool           `json:"current"`    // 是否为处理本次请求的实例
-	Core       RuntimeCoreDto `json:"core"`
+	StartedAt time.Time `json:"started_at"`
+	UpdatedAt time.Time `json:"updated_at"` // 快照时间；处理本次请求的实例为实时数据
 	// Environment 运行环境，只用于展示；旧版本实例的快照中没有
 	Environment *RuntimeEnvironmentDto `json:"environment"`
+	Metrics     map[string]any         `json:"metrics"` // 全部 Go 运行时指标
+	InstanceID  string                 `json:"instance_id"`
+	Hostname    string                 `json:"hostname"` // 容器部署时为容器 / Pod 名
 	// RequestsHistory 最近若干次上报时的请求/秒（旧的在前），用于画趋势线
 	RequestsHistory []float64      `json:"requests_history"`
-	Metrics         map[string]any `json:"metrics"` // 全部 Go 运行时指标
+	Core            RuntimeCoreDto `json:"core"`
+	PID             int            `json:"pid"`
+	Current         bool           `json:"current"` // 是否为处理本次请求的实例
 }
 
 // RuntimeEnvironmentDto 实例自己检测的运行环境，前后端规则相同；读不到的字段为空
@@ -48,16 +48,16 @@ type RuntimeCoreDto struct {
 
 // FrontendInstanceDto 一个前端（Next.js）实例的运行时指标快照，由前端写进共享状态
 type FrontendInstanceDto struct {
-	InstanceID      string          `json:"instance_id"`
-	Hostname        string          `json:"hostname"`
-	PID             int             `json:"pid"`
-	StartedAt       time.Time       `json:"started_at"`
-	UpdatedAt       time.Time       `json:"updated_at"`
-	Core            FrontendCoreDto `json:"core"`
-	RequestsHistory []float64       `json:"requests_history"`
-	Metrics         map[string]any  `json:"metrics"` // 全部 Node 运行时指标
+	StartedAt time.Time      `json:"started_at"`
+	UpdatedAt time.Time      `json:"updated_at"`
+	Metrics   map[string]any `json:"metrics"` // 全部 Node 运行时指标
 	// Environment 运行环境，由前端按与后端相同的规则检测；旧版本前端的快照中没有
-	Environment *RuntimeEnvironmentDto `json:"environment"`
+	Environment     *RuntimeEnvironmentDto `json:"environment"`
+	InstanceID      string                 `json:"instance_id"`
+	Hostname        string                 `json:"hostname"`
+	RequestsHistory []float64              `json:"requests_history"`
+	Core            FrontendCoreDto        `json:"core"`
+	PID             int                    `json:"pid"`
 }
 
 // FrontendCoreDto 前端实例的核心指标
@@ -75,11 +75,11 @@ type FrontendCoreDto struct {
 
 // RuntimeMetricsResp 全部存活前后端实例的运行时指标
 type RuntimeMetricsResp struct {
-	Shared             bool                  `json:"shared"` // 是否通过 Redis 共享（多副本可见）；否则只有本实例
-	AIConcurrencyLimit int                   `json:"ai_concurrency_limit"`
-	Instances          []RuntimeInstanceDto  `json:"instances"`
-	Frontends          []FrontendInstanceDto `json:"frontends"`    // 前端实例写进共享状态的快照；前端没有配置 Redis 时为空
 	Dependencies       *DependencyMetricsDto `json:"dependencies"` // 数据库与 Redis；启动后第一次采集前为空
+	Instances          []RuntimeInstanceDto  `json:"instances"`
+	Frontends          []FrontendInstanceDto `json:"frontends"` // 前端实例写进共享状态的快照；前端没有配置 Redis 时为空
+	AIConcurrencyLimit int                   `json:"ai_concurrency_limit"`
+	Shared             bool                  `json:"shared"` // 是否通过 Redis 共享（多副本可见）；否则只有本实例
 }
 
 // DependencyMetricsDto 依赖服务（数据库、Redis 与 Meilisearch）的运行统计，每 15 秒由一个实例采集
@@ -96,6 +96,7 @@ type DatabaseMetricsDto struct {
 	Version               string    `json:"version"`
 	Location              string    `json:"location"` // host:port/dbname 或 SQLite 文件路径
 	Error                 string    `json:"error,omitempty"`
+	TransactionsHistory   []float64 `json:"transactions_history"`
 	MaxConnections        int       `json:"max_connections"`
 	TotalConnections      int       `json:"total_connections"` // 服务器上全部客户端连接
 	Active                int       `json:"active"`            // 以下为本站数据库中各状态的连接
@@ -104,7 +105,6 @@ type DatabaseMetricsDto struct {
 	Waiting               int       `json:"waiting"` // 在等锁的连接
 	LongestQuerySeconds   float64   `json:"longest_query_seconds"`
 	TransactionsPerSecond float64   `json:"transactions_per_second"`
-	TransactionsHistory   []float64 `json:"transactions_history"`
 	CacheHitRatio         float64   `json:"cache_hit_ratio"` // 0～1
 	RowsPerSecond         float64   `json:"rows_per_second"`
 	SizeBytes             int64     `json:"size_bytes"`
@@ -120,12 +120,13 @@ type RedisMetricsDto struct {
 	Version           string             `json:"version"`
 	Location          string             `json:"location"` // host:port / db
 	Error             string             `json:"error,omitempty"`
+	OpsHistory        []float64          `json:"ops_history"`
+	KeyGroups         []RedisKeyGroupDto `json:"key_groups"` // 本站的键按用途分组，数量多的在前
 	UsedMemory        int64              `json:"used_memory"`
 	MaxMemory         int64              `json:"max_memory"` // 0 表示没有设置上限
 	RSS               int64              `json:"rss"`
 	Fragmentation     float64            `json:"fragmentation"`
 	OpsPerSecond      float64            `json:"ops_per_second"`
-	OpsHistory        []float64          `json:"ops_history"`
 	Clients           int                `json:"clients"`
 	BlockedClients    int                `json:"blocked_clients"`
 	HitRatio          float64            `json:"hit_ratio"`   // 0～1
@@ -133,7 +134,6 @@ type RedisMetricsDto struct {
 	Keys              int64              `json:"keys"`        // 所在 db 的键总数
 	ExpiredPerSecond  float64            `json:"expired_per_second"`
 	EvictedPerMinute  int64              `json:"evicted_per_minute"`
-	KeyGroups         []RedisKeyGroupDto `json:"key_groups"` // 本站的键按用途分组，数量多的在前
 	KeyGroupsComplete bool               `json:"key_groups_complete"`
 }
 
@@ -145,21 +145,21 @@ type RedisKeyGroupDto struct {
 
 // MeilisearchMetricsDto 搜索服务（Meilisearch）的运行统计
 type MeilisearchMetricsDto struct {
+	LastUpdate        *time.Time                `json:"last_update,omitempty"`
 	Version           string                    `json:"version"`
 	Location          string                    `json:"location"`
 	Error             string                    `json:"error,omitempty"`
-	UsedSize          int64                     `json:"used_size"`     // 实际数据字节数
-	DatabaseSize      int64                     `json:"database_size"` // LMDB 分配文件字节数
-	LastUpdate        *time.Time                `json:"last_update,omitempty"`
+	SearchesHistory   []float64                 `json:"searches_history"`    // 搜索速率趋势
+	Indexes           []MeilisearchIndexStatDto `json:"indexes"`             // 各公开对象索引分布
+	UsedSize          int64                     `json:"used_size"`           // 实际数据字节数
+	DatabaseSize      int64                     `json:"database_size"`       // LMDB 分配文件字节数
 	Documents         int64                     `json:"documents"`           // 本站四个公开索引的文档总数
 	IndexingCount     int                       `json:"indexing_count"`      // 当前正在构建索引的索引数
 	PendingTasks      int64                     `json:"pending_tasks"`       // 队列中排队或处理中的任务数
 	FailedTasksRecent int64                     `json:"failed_tasks_recent"` // 近 10 分钟新增失败任务数
 	SearchesPerSecond float64                   `json:"searches_per_second"` // 搜索速率（次/秒）
-	SearchesHistory   []float64                 `json:"searches_history"`    // 搜索速率趋势
 	AvgLatencyMs      float64                   `json:"avg_latency_ms"`      // 搜索平均耗时（毫秒）
 	Reindexing        bool                      `json:"reindexing"`          // 是否正在执行全站重建任务
-	Indexes           []MeilisearchIndexStatDto `json:"indexes"`             // 各公开对象索引分布
 }
 
 // MeilisearchIndexStatDto 单个公开对象索引的文档计数；group 为 posts / pages / comments / users
@@ -180,33 +180,32 @@ type SEOSettingsDto struct {
 	GoogleVerification string `json:"google_verification"`
 	BingVerification   string `json:"bing_verification"`
 	BaiduVerification  string `json:"baidu_verification"`
-	AllowIndexing      bool   `json:"allow_indexing"`
 	RobotsExtraRules   string `json:"robots_extra_rules"`
-	SitemapEnabled     bool   `json:"sitemap_enabled"`
 	SitemapLocaleMode  string `json:"sitemap_locale_mode"` // default_only | all_locales
 	LocaleIndexMode    string `json:"locale_index_mode"`   // canonical_default | noindex_follow | independent
+	AllowIndexing      bool   `json:"allow_indexing"`
+	SitemapEnabled     bool   `json:"sitemap_enabled"`
 	RssEnabled         bool   `json:"rss_enabled"`
 }
 
 // RssPostItemDto RSS 订阅源单篇文章条目
 type RssPostItemDto struct {
-	ID          uint          `json:"id"`
-	Title       string        `json:"title"`
+	CreatedAt   time.Time     `json:"created_at"`
+	UpdatedAt   time.Time     `json:"updated_at"`
 	Slug        *string       `json:"slug"`
+	Category    *CategoryDto  `json:"category"`
+	Title       string        `json:"title"`
 	Description string        `json:"description"`
 	Excerpt     string        `json:"excerpt"`
 	Content     string        `json:"content"`
-	CreatedAt   time.Time     `json:"created_at"`
-	UpdatedAt   time.Time     `json:"updated_at"`
-	User        PublicUserDto `json:"user"`
-	Category    *CategoryDto  `json:"category"`
 	Cover       string        `json:"cover"`
+	User        PublicUserDto `json:"user"`
+	ID          uint          `json:"id"`
 }
 
 // RssDataDto RSS 订阅源数据响应
 type RssDataDto struct {
-	Enabled          bool             `json:"enabled"`
-	FullContent      bool             `json:"full_content"`
+	PubDate          time.Time        `json:"pub_date"`
 	Title            string           `json:"title"`
 	Description      string           `json:"description"`
 	SiteURL          string           `json:"site_url"`
@@ -216,6 +215,7 @@ type RssDataDto struct {
 	ImageURL         string           `json:"image_url"`
 	Language         string           `json:"language"`
 	PostDefaultCover string           `json:"post_default_cover"`
-	PubDate          time.Time        `json:"pub_date"`
 	Posts            []RssPostItemDto `json:"posts"`
+	Enabled          bool             `json:"enabled"`
+	FullContent      bool             `json:"full_content"`
 }

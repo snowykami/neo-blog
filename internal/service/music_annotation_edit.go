@@ -151,8 +151,8 @@ func (s *MusicService) ListLyricAnnotations(ctx context.Context, req *dto.MusicL
 	}
 
 	type row struct {
-		id    int64
 		track *dto.MusicTrackDto
+		id    int64
 	}
 	keyword := strings.ToLower(strings.TrimSpace(req.Query))
 	matches := func(id int64, track *dto.MusicTrackDto) bool {

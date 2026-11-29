@@ -131,20 +131,20 @@ const (
 
 // VocalSearchQuery 标准化后的歌曲声部检索上下文
 type VocalSearchQuery struct {
-	SongID               int64
 	RawTitle             string
 	CleanTitle           string
-	TitleVariants        []string
 	NormTitle            string
+	Album                string
+	Source               string
+	TitleVariants        []string
+	Artists              []string
+	Aliases              []string
+	LyricsLines          []string
+	SongID               int64
 	HasCJK               bool // CleanTitle 本身是否含假名/汉字（控制是否跳过英文 token 标题过滤）
 	HasCJKContext        bool // 标题/艺人/歌词整体是否含假名或汉字
 	HasMultiArtistHint   bool // 是否具备双人/多声部/组合倾向
 	PrefersVirtualSinger bool // 是否显式指向虚拟歌手原曲而非翻唱企划版
-	Artists              []string
-	Aliases              []string
-	Album                string
-	Source               string
-	LyricsLines          []string
 }
 
 // VocalEvidenceCandidate 单个搜索源返回的声部候选证据（及清洗核验后的结果）
@@ -176,11 +176,11 @@ type siblingLyricText struct {
 }
 
 type mediaWikiSite struct {
+	RouteRe  *regexp.Regexp
 	ID       string
 	Name     string
 	APIBase  string
 	PageBase string
-	RouteRe  *regexp.Regexp
 	Priority int
 }
 
@@ -1812,10 +1812,10 @@ func isAcceptableGeniusHit(h geniusSongHit, q *VocalSearchQuery) bool {
 // =========================================================================
 
 type partBlogSite struct {
+	RouteRe   *regexp.Regexp
 	ID        string
 	Name      string
 	SearchURL string
-	RouteRe   *regexp.Regexp
 	Priority  int
 }
 
@@ -2016,11 +2016,11 @@ func extractWikiAPIBaseAndTitle(rawURL string) (apiBase, pageTitle string, ok bo
 const vocalWebSearchMaxHitsPerQuery = 16
 
 type searchEngineThrottle struct {
-	mu            sync.Mutex
-	minInterval   time.Duration
-	cooldownDur   time.Duration
 	lastAt        time.Time
 	cooldownUntil time.Time
+	minInterval   time.Duration
+	cooldownDur   time.Duration
+	mu            sync.Mutex
 }
 
 func (t *searchEngineThrottle) acquire(ctx context.Context) error {

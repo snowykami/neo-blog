@@ -503,15 +503,15 @@ func (cr *CommentRepo) ListCommentsAdmin(page, size uint64, orderBy string, desc
 
 // ModerationVerdictUpdate 审查结论写库参数
 type ModerationVerdictUpdate struct {
-	CommentID           uint
+	ModeratedAt         time.Time
 	ExpectedContent     *string
 	ExpectedAttachments *model.FileIDs
-	RequirePending      bool
 	Status              string
 	Category            string
 	Reason              string
 	Source              string
-	ModeratedAt         time.Time
+	CommentID           uint
+	RequirePending      bool
 }
 
 // ApplyModerationVerdict 原子写入单条评论的审查结论（不改动 updated_at），同步文章与父评论的可见计数，并在标为违规时撤回站内通知与待执行 AI 任务
@@ -674,9 +674,9 @@ func (cr *CommentRepo) ListCommentsByUser(userID uint, viewAll, isSelf bool, pag
 
 // CommentTargetBrief 评论目标的标题与链接信息
 type CommentTargetBrief struct {
-	ID    uint
-	Title string
 	Slug  *string
+	Title string
+	ID    uint
 }
 
 // ListTargetBriefs 批量读取文章或页面的标题与 slug，返回以 id 为键的映射

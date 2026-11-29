@@ -87,8 +87,8 @@ type VisitClient struct {
 	CHUA           string   // Sec-CH-UA
 	CHUAMobile     string   // Sec-CH-UA-Mobile
 	CHUAPlatform   string   // Sec-CH-UA-Platform
-	DoNotTrack     bool     // 浏览器开启 DNT / GPC
 	Hosts          []string // 本次请求的站点域名，用于区分站内跳转与外部来源
+	DoNotTrack     bool     // 浏览器开启 DNT / GPC
 }
 
 // Report 记录一次访问，返回应写入 Cookie 的访客ID（为空表示不写入）

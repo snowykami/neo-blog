@@ -195,15 +195,15 @@ func parseScreen(screen string) (int, int) {
 // trustContext 一次访问的检测上下文：从访问记录派生出各规则共用的中间结果
 type trustContext struct {
 	log         *model.VisitLog
-	languages   []string
 	ipCountry   string
-	tzPrivacy   bool
 	tzCountry   string
-	tzKnown     bool // 时区可以识别并算出偏移
-	tzOffset    int  // 该时区在访问时刻应有的偏移
-	offsetBad   bool // 浏览器时钟偏移与时区不符
-	langList    []string
 	langPrimary string
+	languages   []string
+	langList    []string
+	tzOffset    int // 该时区在访问时刻应有的偏移
+	tzPrivacy   bool
+	tzKnown     bool // 时区可以识别并算出偏移
+	offsetBad   bool // 浏览器时钟偏移与时区不符
 	langKnown   bool
 }
 
@@ -232,10 +232,10 @@ func abs(n int) int {
 }
 
 type ruleOutcome struct {
+	params   map[string]string
 	status   string
 	severity string
 	reason   string
-	params   map[string]string
 }
 
 func outcome(status, severity, reason string, kv []string) ruleOutcome {
@@ -251,7 +251,7 @@ func hitRule(severity, reason string, kv ...string) ruleOutcome {
 	return outcome(ruleHit, severity, reason, kv)
 }
 
-type trustRule struct {
+type trustRule struct { // betteralign:ignore 静态规则表保留紧凑位置字面量（结构体总大小不变）
 	id       string
 	category string
 	check    func(c *trustContext) ruleOutcome

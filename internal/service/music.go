@@ -68,14 +68,14 @@ func NewMusicService() *MusicService {
 }
 
 type musicSongURL struct {
-	url       string
 	expiresAt time.Time
+	url       string
 }
 
 // musicSongURLKey 播放地址按歌曲与音质分别缓存（修改音质或试听用较低音质时不复用其他音质的地址）
 type musicSongURLKey struct {
-	id    int64
 	level string
+	id    int64
 }
 
 // musicState 歌单与播放地址缓存（本实例的 L1）；配置（API、Cookie、歌单）变化后按新配置重新获取
@@ -96,16 +96,16 @@ var musicShared = cache.NewTiered("music:ncm", 200, 32<<20)
 
 // musicSharedPlaylist 共享缓存中的歌单
 type musicSharedPlaylist struct {
-	FetchedAt time.Time           `json:"fetched_at"`
-	Tracks    []dto.MusicTrackDto `json:"tracks"`
+	FetchedAt time.Time `json:"fetched_at"`
 	// Version 歌单内容的指纹；旧条目没有这个字段，读出后按内容补算
-	Version string `json:"version"`
+	Version string              `json:"version"`
+	Tracks  []dto.MusicTrackDto `json:"tracks"`
 }
 
 // musicSharedSongURL 共享缓存中的播放地址
 type musicSharedSongURL struct {
-	URL       string    `json:"url"`
 	ExpiresAt time.Time `json:"expires_at"`
+	URL       string    `json:"url"`
 }
 
 // musicConfigHash 配置（或其中一部分）的哈希，用作共享缓存的键：配置变化后自然换成新的键，键里不出现 Cookie
@@ -143,13 +143,13 @@ const (
 )
 
 type musicLyricCacheEntry struct {
-	Lyric     dto.MusicLyricDto `json:"lyric"`
-	ExpiresAt int64             `json:"expires_at"`
-	// 没有歌词（占位歌词）：刷新歌词时不使用
-	Miss bool `json:"miss,omitempty"`
+	Lyric dto.MusicLyricDto `json:"lyric"`
 	// 命中缓存的歌词摘要与上次与上游核对一致的时间（复核时比较摘要）
 	Hash      string `json:"hash,omitempty"`
+	ExpiresAt int64  `json:"expires_at"`
 	CheckedAt int64  `json:"checked_at,omitempty"`
+	// 没有歌词（占位歌词）：刷新歌词时不使用
+	Miss bool `json:"miss,omitempty"`
 }
 
 // miss 是否为「没有歌词」的缓存（旧条目没有 Miss 字段，按占位歌词判断）
@@ -785,14 +785,14 @@ func (s *MusicService) SearchSongs(ctx context.Context, keywords string) ([]dto.
 
 // ncmSong 网易云歌曲：API 与新版接口为 ar / al / dt / mv，网易云旧接口为 artists / album / duration / mvid
 type ncmSong struct {
-	ID       int64          `json:"id"`
+	Al       *ncmAlbum      `json:"al"`
+	Album    *ncmAlbum      `json:"album"`
 	Name     string         `json:"name"`
 	Ar       []ncmNamedItem `json:"ar"`
 	Artists  []ncmNamedItem `json:"artists"`
-	Al       *ncmAlbum      `json:"al"`
-	Album    *ncmAlbum      `json:"album"`
 	Alia     []string       `json:"alia"`
 	Tns      []string       `json:"tns"`
+	ID       int64          `json:"id"`
 	Dt       int64          `json:"dt"`       // 时长（毫秒）
 	Duration int64          `json:"duration"` // 旧接口的时长（毫秒）
 	MV       int64          `json:"mv"`       // MV ID（0 表示无 MV）

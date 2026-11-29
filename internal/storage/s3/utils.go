@@ -10,10 +10,10 @@ import (
 
 // S3FileInfo S3文件信息
 type S3FileInfo struct {
+	modTime time.Time
 	path    string
 	name    string
 	size    int64
-	modTime time.Time
 	isDir   bool
 }
 
@@ -25,10 +25,10 @@ func (f *S3FileInfo) IsDir() bool        { return f.isDir }
 
 // S3ReadableFile S3流式可读文件（不把整个对象读入内存；Seek 时按偏移重新发起范围读取）
 type S3ReadableFile struct {
+	body io.ReadCloser
 	*S3FileInfo
-	body   io.ReadCloser
-	offset int64
 	reopen func(offset int64) (io.ReadCloser, error)
+	offset int64
 }
 
 func (f *S3ReadableFile) Read(p []byte) (int, error) {
@@ -89,9 +89,9 @@ func (f *S3ReadableFile) Close() error {
 
 // S3WritableFile S3可写文件
 type S3WritableFile struct {
-	path     string
 	buffer   *bytes.Buffer
 	provider *S3StorageProvider
+	path     string
 }
 
 func (f *S3WritableFile) Write(p []byte) (int, error) {

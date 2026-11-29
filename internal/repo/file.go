@@ -278,10 +278,10 @@ func (f *FileRepo) FirstIDsByHash(providerID uint, hashes []string) (map[string]
 
 // StorageObject 存储中的一个对象：同一存储内相同内容的文件共用一个对象
 type StorageObject struct {
-	ProviderID uint
 	Hash       string
-	Size       int64
 	MimeType   string
+	ProviderID uint
+	Size       int64
 }
 
 // ListStorageObjects 待迁移的对象：fileIDs 为空时为 providerID 中的全部对象，否则为这些文件对应的对象

@@ -1,11 +1,9 @@
 package dto
 
 type AdminOidcConfigDto struct {
-	ID                    uint   `json:"id"`
 	Name                  string `json:"name"`
 	ClientID              string `json:"client_id"`
 	ClientSecret          string `json:"client_secret"`
-	HasClientSecret       bool   `json:"has_client_secret,omitempty"`
 	TokenAuthMethod       string `json:"token_auth_method"`
 	DisplayName           string `json:"display_name"`
 	Icon                  string `json:"icon"`
@@ -16,6 +14,8 @@ type AdminOidcConfigDto struct {
 	UserinfoEndpoint      string `json:"userinfo_endpoint"`
 	JwksUri               string `json:"jwks_uri"`
 	Type                  string `json:"type"` // oauth2 or misskey
+	ID                    uint   `json:"id"`
+	HasClientSecret       bool   `json:"has_client_secret,omitempty"`
 	Enabled               bool   `json:"enabled"`
 }
 
@@ -24,6 +24,6 @@ type CreateOidcConfigDto struct {
 }
 
 type UpdateOidcConfigDto struct {
-	ID uint `json:"id" path:"id" vd:"$>0"`
 	AdminOidcConfigDto
+	ID uint `json:"id" path:"id" vd:"$>0"`
 }

@@ -29,9 +29,9 @@ type IPData struct {
 }
 
 type IPInfoResponse struct {
-	Code int     `json:"code"`
-	Msg  string  `json:"msg"`
 	Data *IPData `json:"data"`
+	Msg  string  `json:"msg"`
+	Code int     `json:"code"`
 }
 
 func GetIPInfo(ip string) (*IPData, error) {

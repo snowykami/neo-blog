@@ -240,10 +240,7 @@ func normalizeLyricColor(color string) string {
 // 生成任务的状态在共享状态中，多副本时各实例都能看到：生成中为执行实例持有的租约（实例退出后最多 lyricAnnotationJobTTL 释放，
 // 下次有人来看时重新生成），失败后的冷却期为带过期时间的标记
 type lyricAnnotationService struct {
-	name     string // 任务状态的键前缀；为空时使用随机前缀（测试中各个实例互不影响）
-	initOnce sync.Once
-	mu       sync.Mutex // 本实例内「检查是否在生成 → 开始生成」串行；跨实例由租约保证只有一个在生成
-	limiter  *llmclient.Limiter
+	limiter *llmclient.Limiter
 	// complete 调用大模型，测试时可替换
 	complete func(ctx context.Context, cfg tools.AIConfig, system, user string) (string, error)
 	// hotComments / chorus 生成时拉取热评与网易云副歌片段，可为 nil（测试时不拉取）
@@ -253,7 +250,10 @@ type lyricAnnotationService struct {
 	wordTimed   func(ctx context.Context, id int64) string
 	concurrency func() int
 	// done 任务结束时调用（测试用），可为 nil
-	done func()
+	done     func()
+	name     string // 任务状态的键前缀；为空时使用随机前缀（测试中各个实例互不影响）
+	initOnce sync.Once
+	mu       sync.Mutex // 本实例内「检查是否在生成 → 开始生成」串行；跨实例由租约保证只有一个在生成
 }
 
 var lyricAnnotations = &lyricAnnotationService{
@@ -792,20 +792,20 @@ func (a *lyricAnnotationService) regenerate(ctx context.Context, id int64, lines
 // 情绪、特效、颜色与场景只能取允许的值（旧版颜色名映射到新色板，未知颜色与场景丢弃，场景全曲最多 4 处），每行最多 2 个短语，全曲短语总数有上限；同一文本的行合并为一条（前端按文本匹配）
 // lyricAnnotationData 保存到数据库的标注结果（旧版记录只有 lines 数组，读取时兼容）
 type lyricAnnotationData struct {
-	SongLang   string                              `json:"song_lang,omitempty"`
-	Font       string                              `json:"font,omitempty"`
-	Motion     string                              `json:"motion,omitempty"`
-	Intro      string                              `json:"intro,omitempty"`
-	Outro      *dto.MusicLyricAnnotationComment    `json:"outro,omitempty"`
-	Moments    []dto.MusicLyricAnnotationMoment    `json:"moments,omitempty"`
-	Spotlights []dto.MusicLyricAnnotationSpotlight `json:"spotlight_lines,omitempty"`
-	Accent     string                              `json:"accent,omitempty"`
-	Lines      []dto.MusicLyricAnnotationLine      `json:"lines"`
-	Sprites    []dto.MusicLyricSprite              `json:"sprites,omitempty"`
-	Singers    []dto.MusicLyricAnnotationSinger    `json:"singers,omitempty"`
+	Outro           *dto.MusicLyricAnnotationComment    `json:"outro,omitempty"`
+	LegacySpotlight *dto.MusicLyricAnnotationSpotlight  `json:"spotlight,omitempty"`
+	SongLang        string                              `json:"song_lang,omitempty"`
+	Font            string                              `json:"font,omitempty"`
+	Motion          string                              `json:"motion,omitempty"`
+	Intro           string                              `json:"intro,omitempty"`
+	Accent          string                              `json:"accent,omitempty"`
+	Moments         []dto.MusicLyricAnnotationMoment    `json:"moments,omitempty"`
+	Spotlights      []dto.MusicLyricAnnotationSpotlight `json:"spotlight_lines,omitempty"`
+	Lines           []dto.MusicLyricAnnotationLine      `json:"lines"`
+	Sprites         []dto.MusicLyricSprite              `json:"sprites,omitempty"`
+	Singers         []dto.MusicLyricAnnotationSinger    `json:"singers,omitempty"`
 	// 旧版聚光灯：只记句子（每次出现都放大），或更早的只有一句的一次出现；读取后由 spotlightsFor 按歌词换算
-	LegacySpotlightTexts []string                           `json:"spotlights,omitempty"`
-	LegacySpotlight      *dto.MusicLyricAnnotationSpotlight `json:"spotlight,omitempty"`
+	LegacySpotlightTexts []string `json:"spotlights,omitempty"`
 }
 
 // spotlightsFor 聚光灯的各处出现：新版直接使用；旧版只记句子的展开为这句在歌词中的每一次出现（旧版的效果，合计不超过
@@ -1195,8 +1195,8 @@ func sanitizeLyricMoments(lines []string, comments []lyricAnnotationComment, ite
 }, usedComments map[int]bool,
 ) []dto.MusicLyricAnnotationMoment {
 	type moment struct {
-		index int
 		value dto.MusicLyricAnnotationMoment
+		index int
 	}
 	var picked []moment
 	usedLines := map[int]bool{}
@@ -1223,7 +1223,7 @@ func sanitizeLyricMoments(lines []string, comments []lyricAnnotationComment, ite
 			}
 		}
 		usedLines[item.I] = true
-		picked = append(picked, moment{item.I, value})
+		picked = append(picked, moment{index: item.I, value: value})
 	}
 	if len(picked) == 0 {
 		return nil

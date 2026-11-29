@@ -13,10 +13,10 @@ import (
 // notificationHub 本实例内的通知订阅者：新通知写入后立刻唤醒该用户的 SSE 连接。
 // 跨实例靠 sharedstate 的通知通道：任一实例写入都会广播 userID，再各自唤醒本地连接
 type notificationHub struct {
-	mu          sync.Mutex
 	subscribers map[uint]map[chan struct{}]struct{}
 	shutdown    chan struct{}
 	closeOnce   sync.Once
+	mu          sync.Mutex
 }
 
 // NotificationHub 站内通知的实时推送入口

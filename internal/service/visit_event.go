@@ -54,9 +54,9 @@ type engagementAggregate struct {
 }
 
 type webVitalDedupKey struct {
-	visitID uint
 	path    string
 	metric  string
+	visitID uint
 }
 
 // HandleEvent 处理单条兼容 Plausible 的事件，内部委托给批量处理逻辑以保持语义完全一致

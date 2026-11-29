@@ -8,9 +8,9 @@ import (
 
 // RedisServerInfo Redis 的 INFO 输出（各段的键值合并在一起）与连接位置（不含密码）
 type RedisServerInfo struct {
+	Fields map[string]string
 	Addr   string
 	DB     int
-	Fields map[string]string
 }
 
 // ServerInfo 读取 Redis 的 INFO；未使用 Redis 时 ok 为 false

@@ -79,6 +79,8 @@ type ErrorReportClient struct {
 
 // errorReport 归一化后的一次错误，浏览器、Next.js 服务端与 Go 后端共用
 type errorReport struct {
+	At         time.Time
+	Detail     map[string]any
 	Source     string
 	Kind       string
 	Level      string
@@ -89,10 +91,8 @@ type errorReport struct {
 	Method     string
 	Release    string
 	UserAgent  string
-	At         time.Time
-	Count      int64 // 本次累计到问题的次数（含限频期间只计数未写库的），0 表示一次
 	Exceptions []sentryException
-	Detail     map[string]any
+	Count      int64 // 本次累计到问题的次数（含限频期间只计数未写库的），0 表示一次
 }
 
 // IngestEnvelope 接收一次 Sentry envelope 上报，只处理其中的错误事件
@@ -130,13 +130,13 @@ func (s *ErrorReportService) IngestEnvelope(ctx context.Context, body []byte, cl
 
 // BackendError Go 后端的一次 panic 或 5xx 响应
 type BackendError struct {
-	Panic  bool
-	Status int
 	Code   string // 返回给客户端的错误码（resps 的 message）
 	Cause  string // 原始错误，只写日志与错误报告，不返回给客户端
-	Stack  []byte // panic 时的调用栈
 	Method string
 	Path   string
+	Stack  []byte // panic 时的调用栈
+	Status int
+	Panic  bool
 }
 
 // ReportBackendErrorAsync 在后台记录后端错误（请求处理路径用，不阻塞响应）：同时在写的协程数有上限，

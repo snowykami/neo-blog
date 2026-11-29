@@ -24,13 +24,13 @@ var componentManifestJSON []byte
 const componentFencePrefix = "component:"
 
 type componentDef struct {
-	Name         string          `json:"name"`
-	Version      int             `json:"version"`
-	Usage        string          `json:"usage"`
-	DefaultWidth int             `json:"default_width"`
-	PropsSchema  json.RawMessage `json:"props_schema"`
 	schema       *jsonschema.Schema
 	resolved     *jsonschema.Resolved
+	Name         string          `json:"name"`
+	Usage        string          `json:"usage"`
+	PropsSchema  json.RawMessage `json:"props_schema"`
+	Version      int             `json:"version"`
+	DefaultWidth int             `json:"default_width"`
 }
 
 type componentRegistry struct {

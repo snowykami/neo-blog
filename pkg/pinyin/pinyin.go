@@ -32,8 +32,8 @@ var (
 )
 
 type token struct {
-	isHan     bool
 	syllables []string // isHan=true 时为该字可能的无调拼音（去重后，首个为默认读音）；isHan=false 时仅一项为连续字母数字词
+	isHan     bool
 }
 
 // Derive 为包含汉字的短文本生成拼音检索字段：

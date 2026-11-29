@@ -64,17 +64,17 @@ type musicLyricTranslationStreamDone struct {
 
 // lyricTranslationService 管理多语言歌词 AI 翻译任务的生命周期（共享状态互斥 + 单产多消广播 + 失败冷却）
 type lyricTranslationService struct {
-	name        string
-	initOnce    sync.Once
-	mu          sync.Mutex
 	limiter     *llmclient.Limiter
 	director    *lyricDirectorService
 	stream      func(ctx context.Context, cfg tools.AIConfig, system, user string, onChunk func(content string) error) error
 	complete    func(ctx context.Context, cfg tools.AIConfig, system, user string) (string, error)
 	concurrency func() int
 	done        func()
-	hubOnce     sync.Once
 	hubVal      *lyricStreamHub[dto.MusicLyricTranslationLine, musicLyricTranslationStreamDone]
+	name        string
+	initOnce    sync.Once
+	hubOnce     sync.Once
+	mu          sync.Mutex
 }
 
 var lyricTranslations = &lyricTranslationService{
@@ -102,21 +102,21 @@ type lyricTranslationData struct {
 
 // lyricTranslationExtracted 解析来源后与前端行粒度对齐的候选歌词行
 type lyricTranslationExtracted struct {
-	Start         int64
-	Text          string
-	Bg            bool
 	BuiltInByLang map[string]string
+	Text          string
+	Start         int64
+	Bg            bool
 }
 
 // lyricTranslationLineTask 送往模型翻译的单行任务及最终匹配所需的原行定位键
 type lyricTranslationLineTask struct {
-	Index      int // 1-based，对应模型输入/输出的 i
 	OrigText   string
 	VocalText  string
+	RefText    string
+	Index      int // 1-based，对应模型输入/输出的 i
 	Occurrence int
 	Bg         bool
 	Hint       bool
-	RefText    string
 }
 
 // lyricTranslationInput 完成解析、语言检测与过滤后可供缓存查询或 AI 生成的任务描述
@@ -127,11 +127,11 @@ type lyricTranslationInput struct {
 	LyricHash        string
 	OrigLang         string
 	RefLang          string
+	Tasks            []lyricTranslationLineTask
 	NativeTarget     bool
 	SameLanguage     bool
 	ClassicalMode    bool
 	ClassicalChinese bool
-	Tasks            []lyricTranslationLineTask
 }
 
 // GetLyricTranslations 获取指定歌曲、歌词来源、目标语言的 AI 翻译；尚未生成时开启后台任务并返回 pending
@@ -820,7 +820,6 @@ func (a *lyricTranslationService) callStream(
 }
 
 type lyricTranslationNDJSONLine struct {
-	I           int    `json:"i"`
 	T           string `json:"t"`
 	Translation string `json:"translation"`
 	Lines       []struct {
@@ -828,6 +827,7 @@ type lyricTranslationNDJSONLine struct {
 		T           string `json:"t"`
 		Translation string `json:"translation"`
 	} `json:"lines"`
+	I int `json:"i"`
 }
 
 func buildTranslatedLinesResult(tasks []lyricTranslationLineTask, translated []string) []dto.MusicLyricTranslationLine {
@@ -1211,7 +1211,7 @@ func buildLyricTranslationUserPrompt(input *lyricTranslationInput, tasks []lyric
 }
 
 func buildLyricTranslationUserPromptWithOptions(input *lyricTranslationInput, tasks []lyricTranslationLineTask, keepTargetRef bool) string {
-	type promptItem struct {
+	type promptItem struct { // betteralign:ignore 保持行号 i 在前以稳定大模型输入顺序
 		I    int    `json:"i"`
 		Orig string `json:"orig"`
 		Ref  string `json:"ref,omitempty"`
@@ -1322,8 +1322,8 @@ func (s *MusicService) buildTranslationInputFromExtracted(
 
 	// 为全部行计算按 (Bg, normalizeLyricMatch(Text)) 的 0-based 出现序号，并过滤非唱词行
 	type occKey struct {
-		bg   bool
 		norm string
+		bg   bool
 	}
 	occCounts := make(map[occKey]int, len(extracted))
 	tasks := make([]lyricTranslationLineTask, 0, len(extracted))

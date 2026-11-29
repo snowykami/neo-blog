@@ -81,14 +81,14 @@ func IsPublicOrFakeIPAddr(addr netip.Addr) bool {
 
 // SafeDialOptions 防 SSRF 安全拨号配置
 type SafeDialOptions struct {
-	DialTimeout  time.Duration
-	AllowAnyPort bool                                                                        // 为 false 时仅允许 80 / 443 端口
 	AllowPort    func(port string) bool                                                      // 可选自定义端口准入判断（设置后优先于 AllowAnyPort）
 	AllowPrivate func() bool                                                                 // 可选动态私网放行开关（仅测试用）
 	AllowAddr    func(netip.Addr) bool                                                       // 自定义地址准入判断，默认 IsPublicAddr
 	LookupNetIP  func(ctx context.Context, host string) ([]netip.Addr, error)                // 可选自定义 DNS 解析钩子
 	Dial         func(ctx context.Context, network, address string) (net.Conn, error)        // 静态自定义拨号钩子（仅测试用）
 	ResolveDial  func() func(ctx context.Context, network, address string) (net.Conn, error) // 动态拨号钩子（返回 nil 时走带 Control 二次校验的 defaultDialer）
+	DialTimeout  time.Duration
+	AllowAnyPort bool // 为 false 时仅允许 80 / 443 端口
 }
 
 // NewSafeDialContext 构造防 SSRF 的 DialContext：
@@ -262,10 +262,10 @@ func NewSafeTransport(opts SafeTransportOptions) *http.Transport {
 
 // SafeClientOptions 防 SSRF HTTP 客户端配置
 type SafeClientOptions struct {
-	SafeTransportOptions
-	Timeout       time.Duration
-	MaxRedirects  int
 	CheckRedirect func(req *http.Request, via []*http.Request) error
+	SafeTransportOptions
+	Timeout      time.Duration
+	MaxRedirects int
 }
 
 // NewSafeHTTPClient 构造带重定向校验与防 SSRF 拨号器的 *http.Client
@@ -372,9 +372,9 @@ var SafeHTTPClient = NewSafeHTTPClient(SafeClientOptions{
 
 // SafeFetchResult 获取到的内容
 type SafeFetchResult struct {
-	Body        []byte
 	ContentType string
 	FinalURL    string
+	Body        []byte
 	Truncated   bool
 }
 

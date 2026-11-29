@@ -33,10 +33,10 @@ func NewUserService() *UserService {
 type oidcLoginState struct {
 	Name         string
 	RedirectBack string
-	IsBind       bool
 	Nonce        string // 与浏览器 Cookie 中的 nonce 对应，防止登录/绑定 CSRF
-	UserID       uint   // 绑定操作的发起用户，回调时必须是同一用户
 	CodeVerifier string // PKCE code_verifier，换取令牌时发送
+	UserID       uint   // 绑定操作的发起用户，回调时必须是同一用户
+	IsBind       bool
 }
 
 const (

@@ -22,11 +22,11 @@ import (
 
 // AgentTool AI 用户可调用的一个工具
 type AgentTool struct {
+	InputSchema *jsonschema.Schema // 给模型的函数参数定义
+	call        func(ctx context.Context, args json.RawMessage) (any, error)
 	Name        string
 	Description string
-	InputSchema *jsonschema.Schema // 给模型的函数参数定义
 	ReadOnly    bool
-	call        func(ctx context.Context, args json.RawMessage) (any, error)
 }
 
 // Call 调用工具，返回结构化结果的 JSON 文本；参数不合法或工具报错时返回 error
@@ -117,8 +117,8 @@ func listComments(ctx context.Context, _ *mcp.CallToolRequest, in listCommentsIn
 // ---- recall_memories ----
 
 type recallInput struct {
-	AboutUserID uint   `json:"about_user_id,omitempty" jsonschema:"only memories about this user"`
 	Query       string `json:"query,omitempty" jsonschema:"keyword to search in your memories"`
+	AboutUserID uint   `json:"about_user_id,omitempty" jsonschema:"only memories about this user"`
 	Limit       int    `json:"limit,omitempty"`
 }
 
@@ -184,8 +184,8 @@ func createComment(ctx context.Context, _ *mcp.CallToolRequest, in createComment
 // ---- set_like ----
 
 type setLikeInput struct {
-	Target string `json:"target" jsonschema:"post:<id> or comment:<id>"`
 	Liked  *bool  `json:"liked,omitempty" jsonschema:"true (default) to like, false to remove the like"`
+	Target string `json:"target" jsonschema:"post:<id> or comment:<id>"`
 }
 
 type setLikeOutput struct {

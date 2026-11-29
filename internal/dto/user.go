@@ -8,7 +8,9 @@ import (
 
 // PublicUserDto 对外公开的用户信息结构（物理不含邮箱、注册时间、禁用状态等私密字段）
 type PublicUserDto struct {
-	ID             uint          `json:"id"`
+	ShowIPLocation *bool         `json:"show_ip_location"`
+	ShowLikes      *bool         `json:"show_likes"`
+	ShowLocalTime  *bool         `json:"show_local_time"`
 	Username       string        `json:"username"`
 	Nickname       string        `json:"nickname"`
 	AvatarUrl      string        `json:"avatar_url"`
@@ -18,14 +20,17 @@ type PublicUserDto struct {
 	Gender         string        `json:"gender"`
 	Role           constant.Role `json:"role"`
 	Language       string        `json:"language"`
-	ShowIPLocation *bool         `json:"show_ip_location"`
-	ShowLikes      *bool         `json:"show_likes"`
-	ShowLocalTime  *bool         `json:"show_local_time"`
+	ID             uint          `json:"id"`
 }
 
 type UserDto struct {
-	ID             uint            `json:"id"`       // 用户ID
-	Username       string          `json:"username"` // 用户名
+	ShowIPLocation *bool           `json:"show_ip_location"`     // 是否显示IP归属地
+	ShowLikes      *bool           `json:"show_likes"`           // 是否公开点赞记录
+	ShowLocalTime  *bool           `json:"show_local_time"`      // 是否公开当地时间
+	CreatedAt      *time.Time      `json:"created_at,omitempty"` // 注册时间，仅本人和管理员可见
+	Disabled       *bool           `json:"disabled,omitempty"`   // 是否被禁用，仅本人和管理员可见
+	IsAI           *bool           `json:"is_ai,omitempty"`      // 是否为 AI 用户，仅本人和管理员可见；前台不做区分
+	Username       string          `json:"username"`             // 用户名
 	Nickname       string          `json:"nickname"`
 	AvatarUrl      string          `json:"avatar_url"` // 头像URL
 	BackgroundUrl  string          `json:"background_url"`
@@ -34,15 +39,10 @@ type UserDto struct {
 	GravatarHash   string          `json:"gravatar_hash,omitempty"` // 邮箱的 SHA-256 哈希，用于生成 Gravatar 头像，不暴露邮箱本身
 	Gender         string          `json:"gender"`
 	Role           constant.Role   `json:"role"`
-	Language       string          `json:"language"`             // 语言
-	ShowIPLocation *bool           `json:"show_ip_location"`     // 是否显示IP归属地
-	ShowLikes      *bool           `json:"show_likes"`           // 是否公开点赞记录
-	ShowLocalTime  *bool           `json:"show_local_time"`      // 是否公开当地时间
-	TimeZone       string          `json:"time_zone,omitempty"`  // IANA 时区，只在个人主页且用户公开当地时间时返回
-	CreatedAt      *time.Time      `json:"created_at,omitempty"` // 注册时间，仅本人和管理员可见
-	Disabled       *bool           `json:"disabled,omitempty"`   // 是否被禁用，仅本人和管理员可见
-	IsAI           *bool           `json:"is_ai,omitempty"`      // 是否为 AI 用户，仅本人和管理员可见；前台不做区分
-	OpenIDs        []UserOpenIDDto `json:"open_ids,omitempty"`   // 绑定的外部账号，仅管理员接口返回
+	Language       string          `json:"language"`            // 语言
+	TimeZone       string          `json:"time_zone,omitempty"` // IANA 时区，只在个人主页且用户公开当地时间时返回
+	OpenIDs        []UserOpenIDDto `json:"open_ids,omitempty"`  // 绑定的外部账号，仅管理员接口返回
+	ID             uint            `json:"id"`                  // 用户ID
 }
 
 type UserOidcConfigDto struct {
@@ -53,8 +53,8 @@ type UserOidcConfigDto struct {
 type UserLoginReq struct {
 	Username   string `json:"username"` // username or email
 	Password   string `json:"password"`
-	RememberMe bool   `json:"remember_me" default:"false"`
 	UserIP     string
+	RememberMe bool `json:"remember_me" default:"false"`
 }
 
 type UserLoginResp struct {
@@ -95,12 +95,12 @@ type OidcLoginReq struct {
 	Error        string `query:"error"`
 	ErrorDesc    string `query:"error_description"`
 	RedirectBack string // 从state恢复的前端回跳地址
-	IsBind       bool   // 从state恢复的绑定操作标记
 	Session      string `query:"session"` // Misskey，绑定操作时的session
 	UserIP       string
 	BrowserNonce string // 浏览器 Cookie 中的 OIDC nonce，用于确认回调来自发起登录的同一浏览器
-	BindUserID   uint   // 从state恢复的发起绑定的用户ID
 	CodeVerifier string // 从state恢复的 PKCE code_verifier
+	BindUserID   uint   // 从state恢复的发起绑定的用户ID
+	IsBind       bool   // 从state恢复的绑定操作标记
 }
 
 type OidcLoginResp struct {
@@ -113,10 +113,10 @@ type OidcLoginResp struct {
 type OidcAuthorizeReq struct {
 	Name         string `path:"name"`
 	RedirectBack string `query:"redirect_back"` // OIDC完成后回跳到前端的地址
-	IsBind       bool   `query:"bind"`          // 是否是绑定操作，需已登录
 	BrowserNonce string // 写入浏览器 Cookie 的 nonce
-	UserID       uint   // 绑定操作的发起用户
 	UserIP       string // 发起请求的客户端 IP，用于防刷限流
+	UserID       uint   // 绑定操作的发起用户
+	IsBind       bool   `query:"bind"` // 是否是绑定操作，需已登录
 }
 
 type ListOidcConfigResp struct {
@@ -133,21 +133,21 @@ type GetUserByUsernameReq struct {
 
 // UserBriefDto 提及候选用的最小用户信息：不含邮箱哈希等可用于反推邮箱的字段
 type UserBriefDto struct {
-	ID        uint   `json:"id"`
 	Username  string `json:"username"`
 	Nickname  string `json:"nickname"`
 	AvatarUrl string `json:"avatar_url"`
+	ID        uint   `json:"id"`
 	IsAI      bool   `json:"is_ai"`
 }
 
 // UserAvatarDto 头像墙（如文章的点赞者）用的最小用户信息：只有头像、名字与主页链接需要的字段；
 // Gravatar 哈希与评论作者等公开场景一致，用于没有上传头像的用户
 type UserAvatarDto struct {
-	ID           uint   `json:"id"`
 	Username     string `json:"username"`
 	Nickname     string `json:"nickname"`
 	AvatarUrl    string `json:"avatar_url"`
 	GravatarHash string `json:"gravatar_hash,omitempty"`
+	ID           uint   `json:"id"`
 }
 
 // SearchUsersReq 提及功能里的用户搜索：按用户名 / 昵称模糊匹配
@@ -161,18 +161,18 @@ type GetUserResp struct {
 }
 
 type UpdateUserReq struct {
-	ID             uint    `path:"id" vd:"$>0"`
+	Gender         *string `json:"gender"` // 为空表示不修改；空字符串表示清空
+	ShowIPLocation *bool   `json:"show_ip_location"`
+	ShowLikes      *bool   `json:"show_likes"`
+	ShowLocalTime  *bool   `json:"show_local_time"` // 为空表示不修改；关闭时一并清空时区
 	Username       string  `json:"username"`
 	Nickname       string  `json:"nickname"`
 	AvatarUrl      string  `json:"avatar_url"`
 	BackgroundUrl  string  `json:"background_url"`
 	PreferredColor string  `json:"preferred_color"`
-	Gender         *string `json:"gender"` // 为空表示不修改；空字符串表示清空
 	Language       string  `json:"language"`
-	ShowIPLocation *bool   `json:"show_ip_location"`
-	ShowLikes      *bool   `json:"show_likes"`
-	ShowLocalTime  *bool   `json:"show_local_time"` // 为空表示不修改；关闭时一并清空时区
-	TimeZone       string  `json:"time_zone"`       // 公开当地时间时必填的 IANA 时区
+	TimeZone       string  `json:"time_zone"` // 公开当地时间时必填的 IANA 时区
+	ID             uint    `path:"id" vd:"$>0"`
 }
 
 type UpdateUserResp struct {
@@ -191,19 +191,19 @@ type ResetPasswordReq struct {
 
 // AdminListUsersReq 管理员用户列表筛选参数
 type AdminListUsersReq struct {
-	PaginationParams
 	Keyword string `query:"keyword"` // 按用户名、昵称、邮箱模糊搜索
 	Role    string `query:"role"`    // 按角色筛选，为空表示全部
 	Status  string `query:"status"`  // active / disabled，为空表示全部
+	PaginationParams
 }
 
 // AdminUserDetailResp 管理员查看的用户详情，附带内容统计与外部绑定账号，用于详情面板及删除前提示影响范围
 type AdminUserDetailResp struct {
+	OpenIDs      []UserOpenIDDto `json:"open_ids"`
 	User         UserDto         `json:"user"`
 	PostCount    int64           `json:"post_count"`
 	PageCount    int64           `json:"page_count"`
 	CommentCount int64           `json:"comment_count"`
-	OpenIDs      []UserOpenIDDto `json:"open_ids"`
 }
 
 type AdminCreateUserReq struct {
@@ -216,18 +216,18 @@ type AdminCreateUserReq struct {
 
 // AdminUpdateUserReq 管理员编辑用户资料，所有字段整体覆盖，允许清空可选字段
 type AdminUpdateUserReq struct {
-	ID            uint   `path:"id" vd:"$>0"`
 	Username      string `json:"username"`
 	Nickname      string `json:"nickname"`
 	Email         string `json:"email"`
 	AvatarUrl     string `json:"avatar_url"`
 	BackgroundUrl string `json:"background_url"`
 	Gender        string `json:"gender"`
+	ID            uint   `path:"id" vd:"$>0"`
 }
 
 type AdminUpdateUserRoleReq struct {
-	ID   uint          `path:"id" vd:"$>0"`
 	Role constant.Role `json:"role"`
+	ID   uint          `path:"id" vd:"$>0"`
 }
 
 type AdminUpdateUserStatusReq struct {
@@ -236,6 +236,6 @@ type AdminUpdateUserStatusReq struct {
 }
 
 type AdminResetUserPasswordReq struct {
-	ID          uint   `path:"id" vd:"$>0"`
 	NewPassword string `json:"new_password"`
+	ID          uint   `path:"id" vd:"$>0"`
 }

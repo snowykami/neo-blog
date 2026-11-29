@@ -9,96 +9,97 @@ import (
 
 // Visitor 访客：一个浏览器对应一条，通过 Cookie（VisitorKey）识别，Cookie 丢失时用指纹辅助找回
 type Visitor struct {
-	ID           uint   `gorm:"primaryKey"`
-	VisitorKey   string `gorm:"type:varchar(64);uniqueIndex;not null"` // 种在浏览器 Cookie 中的随机ID
-	Fingerprint  string `gorm:"type:varchar(64);index"`                // 浏览器指纹哈希
-	UserID       *uint  `gorm:"index"`                                 // 最近一次登录的用户
-	User         *User  `gorm:"constraint:OnDelete:SET NULL"`
-	LastIP       string `gorm:"type:varchar(64)"`
-	LastLocation string `gorm:"type:varchar(128)"`
-	LastCountry  string `gorm:"type:varchar(8)"` // 最近一次访问的 IP 国家，用于发现 IP 国家突变
-	OS           string `gorm:"type:varchar(32)"`
-	Browser      string `gorm:"type:varchar(32)"`
-	DeviceType   string `gorm:"type:varchar(16)"`
-	VisitCount   int64
 	CreatedAt    time.Time `gorm:"index"` // 首次访问
 	LastSeenAt   time.Time `gorm:"index"`
+	UserID       *uint     `gorm:"index"` // 最近一次登录的用户
+	User         *User     `gorm:"constraint:OnDelete:SET NULL"`
+	VisitorKey   string    `gorm:"type:varchar(64);uniqueIndex;not null"` // 种在浏览器 Cookie 中的随机ID
+	Fingerprint  string    `gorm:"type:varchar(64);index"`                // 浏览器指纹哈希
+	LastIP       string    `gorm:"type:varchar(64)"`
+	LastLocation string    `gorm:"type:varchar(128)"`
+	LastCountry  string    `gorm:"type:varchar(8)"` // 最近一次访问的 IP 国家，用于发现 IP 国家突变
+	OS           string    `gorm:"type:varchar(32)"`
+	Browser      string    `gorm:"type:varchar(32)"`
+	DeviceType   string    `gorm:"type:varchar(16)"`
+	ID           uint      `gorm:"primaryKey"`
+	VisitCount   int64
 }
 
 // VisitLog 访问记录：一次访问一条，保存当次的设备与位置快照
 // 点赞、评论等站内互动也记在这里（Action 区分），与访问共用一条时间线
 type VisitLog struct {
-	ID        uint     `gorm:"primaryKey;index:idx_visit_logs_created_id,priority:2"`
+	CreatedAt time.Time `gorm:"index;index:idx_visit_logs_created_id,priority:1"`
+
 	VisitorID *uint    `gorm:"index"` // 开启“请勿追踪”时为空；互动记录不关联访客
 	Visitor   *Visitor `gorm:"constraint:OnDelete:SET NULL"`
 	UserID    *uint    `gorm:"index"` // 访问者；互动记录中为执行互动的用户
 	User      *User    `gorm:"constraint:OnDelete:SET NULL"`
+	// 被互动内容（文章、页面、评论）的作者，便于展示与按作者筛选
+	TargetUserID *uint `gorm:"index"`
+	TargetUser   *User `gorm:"constraint:OnDelete:SET NULL"`
+	UTCOffset    *int  // 分钟，东正西负
+	TouchPoints  *int
+	CHMobile     *bool
+	TrustScore   *int
+	// 阅读参与度：由页面离开或切到后台时的 engagement 事件累计，未收到时为空
+	EngagedMs   *int64 // 页面在前台且获得焦点的累计时长（毫秒）
+	ScrollDepth *int   // 最大滚动深度（0-100）
 	// 用户归属来源：空为访问时已登录；登录前的匿名访问在登录后补记时为 browser / fingerprint，见 constant.VisitUserSource*
 	UserSource string `gorm:"type:varchar(16);default:''"`
 	// 行为类型：visit / like / comment，见 constant.VisitAction*；升级前的旧记录由默认值补为 visit
 	Action string `gorm:"type:varchar(16);default:visit;index"`
 	// 访问：post / page / other；互动：post / page / comment（点赞或回复的评论）
 	TargetType string `gorm:"type:varchar(16);index:idx_visit_logs_target"`
-	TargetID   uint   `gorm:"index:idx_visit_logs_target"`
-	CommentID  uint   `gorm:"index"` // 评论/回复时新发表的评论ID
-	// 被互动内容（文章、页面、评论）的作者，便于展示与按作者筛选
-	TargetUserID *uint  `gorm:"index"`
-	TargetUser   *User  `gorm:"constraint:OnDelete:SET NULL"`
-	Path         string `gorm:"type:varchar(512)"`
-	Referrer     string `gorm:"type:varchar(512)"`
+	Path       string `gorm:"type:varchar(512)"`
+	Referrer   string `gorm:"type:varchar(512)"`
 	// 来源分类：direct / internal / external / google、github 等常见来源，见 utils.ClassifyReferrer
-	Source       string    `gorm:"type:varchar(32);index"`
-	ReferrerHost string    `gorm:"type:varchar(255)"`
-	IP           string    `gorm:"type:varchar(64)"`
-	Location     string    `gorm:"type:varchar(128)"`
-	UserAgent    string    `gorm:"type:text"`
-	OS           string    `gorm:"type:varchar(32)"`
-	Browser      string    `gorm:"type:varchar(32)"`
-	DeviceType   string    `gorm:"type:varchar(16);index"`
-	CreatedAt    time.Time `gorm:"index;index:idx_visit_logs_created_id,priority:1"`
+	Source       string `gorm:"type:varchar(32);index"`
+	ReferrerHost string `gorm:"type:varchar(255)"`
+	IP           string `gorm:"type:varchar(64)"`
+	Location     string `gorm:"type:varchar(128)"`
+	UserAgent    string `gorm:"type:text"`
+	OS           string `gorm:"type:varchar(32)"`
+	Browser      string `gorm:"type:varchar(32)"`
+	DeviceType   string `gorm:"type:varchar(16);index"`
 
 	// IP 归属地补充信息
-	IPCountry   string `gorm:"type:varchar(8)"`  // 国家代码，港澳台单独区分
-	ISP         string `gorm:"type:varchar(64)"` // 运营商
-	Datacenter  bool   // 运营商属于机房 / 云服务商
-	PrevCountry string `gorm:"type:varchar(8)"` // 该访客上一次访问的 IP 国家
-	// 浏览器信号与请求头，开启请勿追踪时不保存
-	HasSignals     bool
+	IPCountry      string `gorm:"type:varchar(8)"`  // 国家代码，港澳台单独区分
+	ISP            string `gorm:"type:varchar(64)"` // 运营商
+	PrevCountry    string `gorm:"type:varchar(8)"`  // 该访客上一次访问的 IP 国家
 	TimeZone       string `gorm:"type:varchar(64)"`
-	UTCOffset      *int   // 分钟，东正西负
 	Languages      string `gorm:"type:varchar(128)"` // 逗号分隔
 	Screen         string `gorm:"type:varchar(32)"`
-	DPR            float64
-	TouchPoints    *int
 	Pointer        string `gorm:"type:varchar(8)"`
 	ColorScheme    string `gorm:"type:varchar(8)"`
-	Webdriver      bool
 	AcceptLanguage string `gorm:"type:varchar(128)"`
 	CHPlatform     string `gorm:"type:varchar(32)"`
-	CHMobile       *bool
 	CHBrands       string `gorm:"type:varchar(255)"`
 	// 一致性检测结果，见 service.analyzeVisitTrust
 	Trust           string `gorm:"type:varchar(16);default:'';index"`
-	TrustScore      *int
 	TrustFlags      string `gorm:"type:varchar(512)"` // 命中的规则：id:severity，逗号分隔，按严重度排序
 	InferredCountry string `gorm:"type:varchar(8);index"`
-	// 阅读参与度：由页面离开或切到后台时的 engagement 事件累计，未收到时为空
-	EngagedMs   *int64 // 页面在前台且获得焦点的累计时长（毫秒）
-	ScrollDepth *int   // 最大滚动深度（0-100）
+	ID              uint   `gorm:"primaryKey;index:idx_visit_logs_created_id,priority:2"`
+	TargetID        uint   `gorm:"index:idx_visit_logs_target"`
+	CommentID       uint   `gorm:"index"` // 评论/回复时新发表的评论ID
+	DPR             float64
+	Datacenter      bool // 运营商属于机房 / 云服务商
+	// 浏览器信号与请求头，开启请勿追踪时不保存
+	HasSignals bool
+	Webdriver  bool
 }
 
 // VisitEvent 页面内的行为与性能事件：外链点击、文件下载、Web Vitals
 type VisitEvent struct {
-	ID         uint   `gorm:"primaryKey"`
-	VisitLogID *uint  `gorm:"index"` // 所在的那次访问，无法关联时为空
-	VisitorID  *uint  `gorm:"index"`
-	Name       string `gorm:"type:varchar(32);index:idx_visit_events_name_time"` // 见 constant.VisitEvent*
-	Path       string `gorm:"type:varchar(512)"`
-	Label      string `gorm:"type:varchar(512)"` // 外链 / 文件地址，或 Web Vitals 指标名
-	Value      float64
-	Rating     string    `gorm:"type:varchar(24)"` // Web Vitals 评级：good / needs-improvement / poor
-	DeviceType string    `gorm:"type:varchar(16)"`
 	CreatedAt  time.Time `gorm:"index:idx_visit_events_name_time"`
+	VisitLogID *uint     `gorm:"index"` // 所在的那次访问，无法关联时为空
+	VisitorID  *uint     `gorm:"index"`
+	Name       string    `gorm:"type:varchar(32);index:idx_visit_events_name_time"` // 见 constant.VisitEvent*
+	Path       string    `gorm:"type:varchar(512)"`
+	Label      string    `gorm:"type:varchar(512)"` // 外链 / 文件地址，或 Web Vitals 指标名
+	Rating     string    `gorm:"type:varchar(24)"`  // Web Vitals 评级：good / needs-improvement / poor
+	DeviceType string    `gorm:"type:varchar(16)"`
+	ID         uint      `gorm:"primaryKey"`
+	Value      float64
 }
 
 func (v *Visitor) ToDto() *dto.VisitorDto {

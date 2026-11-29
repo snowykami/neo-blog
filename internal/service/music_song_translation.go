@@ -39,13 +39,13 @@ const (
 )
 
 type songTranslationService struct {
-	name        string
-	initOnce    sync.Once
-	mu          sync.Mutex
 	limiter     *llmclient.Limiter
 	complete    func(ctx context.Context, cfg tools.AIConfig, system, user string) (string, error)
 	concurrency func() int
 	done        func()
+	name        string
+	initOnce    sync.Once
+	mu          sync.Mutex
 }
 
 var songTranslations = &songTranslationService{

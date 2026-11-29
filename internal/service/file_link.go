@@ -47,10 +47,10 @@ func fileStoragePath(hash string) string {
 
 // fileLoc 文件所在的存储与内容哈希；providerID 为 0 表示文件不存在，checkedAt 为当时查询的时间
 type fileLoc struct {
-	providerID uint
-	hash       string
-	directSafe bool
 	checkedAt  time.Time
+	hash       string
+	providerID uint
+	directSafe bool
 }
 
 // fileLocCacheLimit 缓存条目上限，超出时整体清空（文件 ID 与哈希不变，只有迁移会改变所在存储）
@@ -212,9 +212,9 @@ func RewriteFileLinks(data []byte) ([]byte, bool) {
 
 // directLinkMatcher 识别某个直连存储的对象直链
 type directLinkMatcher struct {
-	providerID uint
-	prefix     string // 直链中对象路径之前的固定部分，用于快速判断与 LIKE 粗筛
 	pattern    *regexp.Regexp
+	prefix     string // 直链中对象路径之前的固定部分，用于快速判断与 LIKE 粗筛
+	providerID uint
 }
 
 // newDirectLinkMatcher 由存储生成对象直链的方式推导匹配规则；需要代理的存储没有直链

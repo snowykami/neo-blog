@@ -16,11 +16,11 @@ import (
 
 // WebDAVStorageProvider WebDAV存储提供者
 type WebDAVStorageProvider struct {
-	config        model.StorageProviderModelAndDto
 	client        *gowebdav.Client
 	endpoint      string // 保存基础URL
 	baseDir       string
 	baseAccessURL string // 用于生成访问URL
+	config        model.StorageProviderModelAndDto
 }
 
 // NewWebDAVStorageProvider 创建WebDAV存储提供者

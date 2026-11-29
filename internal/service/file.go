@@ -72,19 +72,19 @@ func (f *FileService) ListFiles(ctx context.Context, req *dto.FileListReq) ([]mo
 
 // SaveFileInput 待保存的上传文件；权限、类型与大小由调用方校验
 type SaveFileInput struct {
+	Src        io.ReadSeeker
 	Name       string
 	Group      string
+	MimeType   string
 	ProviderID uint // 0 表示默认存储
 	Size       int64
-	MimeType   string
-	Src        io.ReadSeeker
 }
 
 // SavedFile 保存结果；URL 为稳定链接（站内相对路径，换域名不失效）
 type SavedFile struct {
-	ID   uint
 	Hash string
 	URL  string
+	ID   uint
 }
 
 // LockFileBlob 对同一存储对象的引用计数与物理读写加跨实例锁，防止秒传复用与并发删除之间产生孤儿记录
@@ -202,8 +202,8 @@ func (f *FileService) BatchDeleteFiles(ctx context.Context, ids []uint) *errs.Se
 
 	providers := make(map[uint]storageprovider.StorageProvider)
 	type blobKey struct {
-		providerID uint
 		hash       string
+		providerID uint
 	}
 	blobSeen := make(map[blobKey]struct{})
 	blobs := make([]blobKey, 0, len(files))

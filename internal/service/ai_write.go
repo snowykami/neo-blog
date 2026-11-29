@@ -44,10 +44,10 @@ const (
 
 // AIWriteJob 校验通过的生成任务
 type AIWriteJob struct {
-	userID uint
-	cfg    tools.AIConfig
 	system string
 	user   string
+	cfg    tools.AIConfig
+	userID uint
 }
 
 // aiStreamFunc 流式调用模型，content 为正文片段，reasoning 为思考过程片段
@@ -59,10 +59,8 @@ type aiCompleteFunc func(ctx context.Context, cfg tools.AIConfig, system, user s
 // AIWriteService 编辑器 AI 写作：流式生成，结果由前端写入编辑器，不落库
 // 与 AI 摘要共用模型调用的并发限制，并优先获取名额；同一用户同时只保留最新的一次生成
 type AIWriteService struct {
-	mu         sync.Mutex
-	running    map[uint]*aiWriteRun
-	listenOnce sync.Once
-	limiter    *llmclient.Limiter
+	running map[uint]*aiWriteRun
+	limiter *llmclient.Limiter
 	// stream 流式调用模型，测试时可替换
 	stream aiStreamFunc
 	// complete 非流式调用模型，测试时可替换
@@ -70,6 +68,8 @@ type AIWriteService struct {
 	// concurrency 读取并发上限，测试时可替换
 	concurrency func() int
 	heartbeat   time.Duration
+	listenOnce  sync.Once
+	mu          sync.Mutex
 }
 
 type aiWriteRun struct {
@@ -327,8 +327,8 @@ const (
 
 // thinkTagFilter 去掉部分推理模型放在正文开头的 <think>…</think> 思考过程，并去掉正文开头的空白
 type thinkTagFilter struct {
-	state int // 0 未确定 / 1 思考中 / 2 正文
 	buf   string
+	state int // 0 未确定 / 1 思考中 / 2 正文
 }
 
 // push 输入一个片段，返回可以输出的正文以及当前是否处于思考过程中

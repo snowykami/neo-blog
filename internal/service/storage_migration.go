@@ -199,14 +199,15 @@ func storageMigrationBusy(providerID uint) bool {
 }
 
 type storageMigration struct {
-	lease   *sharedstate.Lease
-	fileIDs []uint
-	target  storageprovider.StorageProvider
-	sources map[uint]storageprovider.StorageProvider
-
-	mu       sync.Mutex
-	status   dto.StorageMigrationStatus
 	lastSave time.Time
+	target   storageprovider.StorageProvider
+	lease    *sharedstate.Lease
+	sources  map[uint]storageprovider.StorageProvider
+
+	fileIDs []uint
+	status  dto.StorageMigrationStatus
+
+	mu sync.Mutex
 }
 
 func (m *storageMigration) held() bool {

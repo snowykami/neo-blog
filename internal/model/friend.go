@@ -172,13 +172,13 @@ func NormalizeFriendColorKey(raw string) string {
 
 // FriendGroup 友链分组（见 docs/friend-links-spec.md 3.1）
 type FriendGroup struct {
-	ID                uint `gorm:"primarykey"`
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 	PresetKey         string `gorm:"type:varchar(32);not null;default:'custom'"`
 	Name              string `gorm:"type:varchar(64);not null;default:''"`
 	Slug              string `gorm:"type:varchar(64);uniqueIndex;not null"`
 	Description       string `gorm:"type:varchar(255);not null;default:''"`
+	ID                uint   `gorm:"primarykey"`
 	SortOrder         int    `gorm:"not null;default:0;index"`
 	IsPublic          bool   `gorm:"not null"`
 	SkipBacklinkCheck bool   `gorm:"not null;default:false"`
@@ -226,12 +226,11 @@ var DefaultFriendGroups = []FriendGroup{
 
 // FriendLink 友链主表（见 docs/friend-links-spec.md 3.2）
 type FriendLink struct {
-	ID             uint      `gorm:"primarykey"`
 	CreatedAt      time.Time `gorm:"index"`
 	UpdatedAt      time.Time
-	UserID         *uint  `gorm:"index"`
-	User           *User  `gorm:"constraint:OnDelete:SET NULL"`
-	GroupID        uint   `gorm:"not null;index"`
+	UserID         *uint `gorm:"index"`
+	User           *User `gorm:"constraint:OnDelete:SET NULL"`
+	LastCheckedAt  *time.Time
 	Name           string `gorm:"type:varchar(64);not null"`
 	URL            string `gorm:"type:varchar(512);not null"`
 	NormalizedHost string `gorm:"type:varchar(255);uniqueIndex;not null"`
@@ -240,15 +239,16 @@ type FriendLink struct {
 	ColorKey       string `gorm:"type:varchar(32);not null;default:'sky'"`
 	RSSURL         string `gorm:"column:rss_url;type:varchar(512);not null;default:''"`
 	BacklinkURL    string `gorm:"type:varchar(512);not null;default:''"`
-	SortOrder      int    `gorm:"not null;default:0"`
 	Status         string `gorm:"type:varchar(16);not null;default:'pending';index"`
 	ReviewNote     string `gorm:"type:varchar(500);not null;default:''"`
 	HealthStatus   string `gorm:"type:varchar(16);not null;default:'unknown'"`
-	LatencyMs      int    `gorm:"not null;default:0"`
-	FailCount      int    `gorm:"not null;default:0"`
 	BacklinkStatus string `gorm:"type:varchar(16);not null;default:'unchecked'"`
 	TechStack      string `gorm:"type:text;not null;default:'[]'"`
-	LastCheckedAt  *time.Time
+	ID             uint   `gorm:"primarykey"`
+	GroupID        uint   `gorm:"not null;index"`
+	SortOrder      int    `gorm:"not null;default:0"`
+	LatencyMs      int    `gorm:"not null;default:0"`
+	FailCount      int    `gorm:"not null;default:0"`
 }
 
 // IsSafeInternalAvatarPath 校验是否为安全的站内头像相对路径（严格防 // 与 /\ 开放重定向、路径穿越及控制字符）

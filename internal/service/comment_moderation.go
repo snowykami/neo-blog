@@ -86,18 +86,18 @@ Rules:
 - Set "is_content_violation": false when the failure is an infrastructure, authentication, billing, quota, rate-limit, timeout, or schema/parameter configuration error unrelated to content safety (e.g., invalid_api_key, insufficient_quota, rate_limit_exceeded, model_not_found, 502/503 gateway error, context_length_exceeded).`
 
 type commentModerationVerdict struct {
-	Pass     bool
 	Category string
 	Reason   string
 	Source   string
+	Pass     bool
 }
 
 type commentModerationStage1Failure struct {
-	HTTPStatus   int
 	FinishReason string
 	Refusal      string
 	ErrorBody    string
 	RawContent   string
+	HTTPStatus   int
 }
 
 func (f commentModerationStage1Failure) redacted(commentContent string) commentModerationStage1Failure {

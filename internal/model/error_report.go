@@ -8,7 +8,9 @@ import (
 
 // ErrorIssue 错误问题：指纹相同的错误事件聚合为一条（浏览器、Next.js 服务端与 Go 后端共用），见 service.ErrorReportService
 type ErrorIssue struct {
-	ID          uint   `gorm:"primaryKey;index:idx_error_issues_status_last_seen,priority:3"`
+	FirstSeenAt time.Time
+	LastSeenAt  time.Time `gorm:"index;index:idx_error_issues_status_last_seen,priority:2"`
+	ResolvedAt  *time.Time
 	Fingerprint string `gorm:"type:varchar(64);uniqueIndex;not null"`
 	Source      string `gorm:"type:varchar(16);index"` // 见 constant.ErrorSource*
 	Kind        string `gorm:"type:varchar(16);index"` // 见 constant.ErrorKind*
@@ -16,17 +18,19 @@ type ErrorIssue struct {
 	Title       string `gorm:"type:varchar(512)"`
 	Culprit     string `gorm:"type:varchar(512)"` // 出错位置：最内层的站内源码位置，或请求的方法与路径
 	Status      string `gorm:"type:varchar(16);default:unresolved;index;index:idx_error_issues_status_last_seen,priority:1"`
-	Count       int64  // 出现次数（含未保存完整事件的）
 	LastRelease string `gorm:"type:varchar(64)"`
-	FirstSeenAt time.Time
-	LastSeenAt  time.Time `gorm:"index;index:idx_error_issues_status_last_seen,priority:2"`
-	ResolvedAt  *time.Time
+	ID          uint   `gorm:"primaryKey;index:idx_error_issues_status_last_seen,priority:3"`
+	Count       int64  // 出现次数（含未保存完整事件的）
 }
 
 // ErrorEvent 一次错误事件的现场：同一问题每小时只保存有限条，其余只累计问题的次数
 type ErrorEvent struct {
-	ID        uint   `gorm:"primaryKey"`
-	IssueID   uint   `gorm:"index:idx_error_events_issue_time"`
+	CreatedAt time.Time `gorm:"index:idx_error_events_issue_time;index"`
+	VisitorID *uint     `gorm:"index"` // 开启请勿追踪时为空
+	UserID    *uint     `gorm:"index"` // 已登录的用户，开启请勿追踪时为空
+	User      *User     `gorm:"constraint:OnDelete:SET NULL"`
+	// 现场详情：异常与调用栈、面包屑、浏览器与设备信息、标签、崩溃前的上下文等，见 service.errorEventDetail
+	Detail    JSONMap
 	EventID   string `gorm:"type:varchar(32);index"` // 上报方生成的事件 ID（错误页上显示，读者反馈时据此查找）
 	Source    string `gorm:"type:varchar(16)"`
 	Level     string `gorm:"type:varchar(16)"`
@@ -42,13 +46,9 @@ type ErrorEvent struct {
 	BrowserVersion string `gorm:"type:varchar(32)"`
 	DeviceType     string `gorm:"type:varchar(16)"`
 	Location       string `gorm:"type:varchar(128)"` // IP 归属地（不保存 IP 本身）
-	VisitorID      *uint  `gorm:"index"`             // 开启请勿追踪时为空
-	UserID         *uint  `gorm:"index"`             // 已登录的用户，开启请勿追踪时为空
-	User           *User  `gorm:"constraint:OnDelete:SET NULL"`
+	ID             uint   `gorm:"primaryKey"`
+	IssueID        uint   `gorm:"index:idx_error_events_issue_time"`
 	Anonymous      bool   // 开启了请勿追踪：不关联访客与用户，不保存设备信号
-	// 现场详情：异常与调用栈、面包屑、浏览器与设备信息、标签、崩溃前的上下文等，见 service.errorEventDetail
-	Detail    JSONMap
-	CreatedAt time.Time `gorm:"index:idx_error_events_issue_time;index"`
 }
 
 func (i *ErrorIssue) ToDto() *dto.ErrorIssueDto {

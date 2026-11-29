@@ -89,11 +89,11 @@ type lyricDirectorAnalysis struct {
 	SongLang                  string              `json:"song_lang,omitempty"`
 	Genre                     string              `json:"genre"`
 	Mood                      string              `json:"mood"`
-	NeedsReferenceTranslation bool                `json:"needs_reference_translation,omitempty"`
-	CulturalNotes             []lyricCulturalNote `json:"cultural_notes,omitempty"`
-	CustomStyleSkills         []string            `json:"custom_style_skills,omitempty"`
 	TranslationDirective      string              `json:"translation_directive"`
 	VisualTheme               string              `json:"visual_theme"`
+	CulturalNotes             []lyricCulturalNote `json:"cultural_notes,omitempty"`
+	CustomStyleSkills         []string            `json:"custom_style_skills,omitempty"`
+	NeedsReferenceTranslation bool                `json:"needs_reference_translation,omitempty"`
 }
 
 func (d *lyricDirectorAnalysis) isEmpty() bool {
@@ -132,11 +132,11 @@ func (d *lyricDirectorAnalysis) formatCustomSkills() string {
 }
 
 type lyricDirectorService struct {
-	name        string
-	initOnce    sync.Once
 	limiter     *llmclient.Limiter
 	complete    func(ctx context.Context, cfg tools.AIConfig, system, user string) (string, error)
 	concurrency func() int
+	name        string
+	initOnce    sync.Once
 }
 
 var lyricDirectors = &lyricDirectorService{

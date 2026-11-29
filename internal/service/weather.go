@@ -390,11 +390,11 @@ const weatherSharedKeep = 8
 // ttlCache 带过期时间与条数上限的内存缓存；过期条目保留，用于上游失败时兜底。
 // 另有一份共享缓存（配置 Redis 时各实例共用、重启后仍在）：本实例没有新鲜数据时先读它，再请求上游
 type ttlCache[T any] struct {
-	mu      sync.Mutex
 	entries map[string]ttlEntry[T]
+	shared  *cache.Tiered
 	ttl     time.Duration
 	maxLen  int
-	shared  *cache.Tiered
+	mu      sync.Mutex
 }
 
 func newTTLCache[T any](ttl time.Duration, maxLen int, name string) *ttlCache[T] {

@@ -22,10 +22,10 @@ const (
 
 // APIError Meilisearch 返回的非 2xx 错误响应
 type APIError struct {
-	StatusCode int
 	Code       string `json:"code"`
 	Type       string `json:"type"`
 	Message    string `json:"message"`
+	StatusCode int
 }
 
 func (e *APIError) Error() string {
@@ -45,9 +45,9 @@ func IsIndexNotFound(err error) bool {
 
 // Client 轻量级 Meilisearch HTTP 客户端
 type Client struct {
+	httpClient *http.Client
 	baseURL    string
 	apiKey     string
-	httpClient *http.Client
 }
 
 // NewClient 创建客户端；baseURL 会去掉末尾斜杠
@@ -165,10 +165,10 @@ type IndexStat struct {
 
 // StatsResp 全局统计信息（GET /stats）
 type StatsResp struct {
-	DatabaseSize     int64                `json:"databaseSize"`
-	UsedDatabaseSize int64                `json:"usedDatabaseSize"` // Meilisearch 1.10+ 返回实际已用字节数
 	LastUpdate       *time.Time           `json:"lastUpdate"`
 	Indexes          map[string]IndexStat `json:"indexes"`
+	DatabaseSize     int64                `json:"databaseSize"`
+	UsedDatabaseSize int64                `json:"usedDatabaseSize"` // Meilisearch 1.10+ 返回实际已用字节数
 }
 
 // Stats 读取实例存储与索引统计
@@ -217,8 +217,8 @@ func (c *Client) TaskCounts(ctx context.Context) (*TaskSummary, error) {
 
 // TaskInfo 异步写入任务的摘要
 type TaskInfo struct {
-	TaskUID int64  `json:"taskUid"`
 	Status  string `json:"status"`
+	TaskUID int64  `json:"taskUid"`
 }
 
 // WaitTask 等待指定任务执行完成（主要用于测试或初始化）
@@ -254,17 +254,17 @@ func (c *Client) WaitTask(ctx context.Context, taskUID int64, interval time.Dura
 
 // TypoTolerance 拼写容错设置
 type TypoTolerance struct {
-	Enabled             bool     `json:"enabled"`
 	DisableOnAttributes []string `json:"disableOnAttributes,omitempty"`
+	Enabled             bool     `json:"enabled"`
 }
 
 // IndexSettings 索引配置
 type IndexSettings struct {
+	TypoTolerance        *TypoTolerance `json:"typoTolerance,omitempty"`
 	SearchableAttributes []string       `json:"searchableAttributes,omitempty"`
 	FilterableAttributes []string       `json:"filterableAttributes,omitempty"`
 	SortableAttributes   []string       `json:"sortableAttributes,omitempty"`
 	RankingRules         []string       `json:"rankingRules,omitempty"`
-	TypoTolerance        *TypoTolerance `json:"typoTolerance,omitempty"`
 }
 
 // EnsureIndex 确保索引存在并设置主键
@@ -376,14 +376,14 @@ type SearchQuery struct {
 	IndexUID              string   `json:"indexUid,omitempty"`
 	Query                 string   `json:"q"`
 	Filter                string   `json:"filter,omitempty"`
+	HighlightPreTag       string   `json:"highlightPreTag,omitempty"`
+	HighlightPostTag      string   `json:"highlightPostTag,omitempty"`
+	CropMarker            string   `json:"cropMarker,omitempty"`
 	Sort                  []string `json:"sort,omitempty"`
 	AttributesToRetrieve  []string `json:"attributesToRetrieve,omitempty"`
 	AttributesToHighlight []string `json:"attributesToHighlight,omitempty"`
-	HighlightPreTag       string   `json:"highlightPreTag,omitempty"`
-	HighlightPostTag      string   `json:"highlightPostTag,omitempty"`
 	AttributesToCrop      []string `json:"attributesToCrop,omitempty"`
 	CropLength            int      `json:"cropLength,omitempty"`
-	CropMarker            string   `json:"cropMarker,omitempty"`
 	Offset                int      `json:"offset,omitempty"`
 	Limit                 int      `json:"limit,omitempty"`
 	Page                  int      `json:"page,omitempty"`

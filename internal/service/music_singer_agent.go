@@ -55,10 +55,10 @@ type singerAgentToolCall struct {
 }
 
 type singerAgentMessage struct {
-	Role       string                `json:"role"`
 	Content    *string               `json:"content"`
-	ToolCalls  []singerAgentToolCall `json:"tool_calls,omitempty"`
+	Role       string                `json:"role"`
 	ToolCallID string                `json:"tool_call_id,omitempty"`
+	ToolCalls  []singerAgentToolCall `json:"tool_calls,omitempty"`
 }
 
 func singerTextMsg(role, content string) singerAgentMessage {
@@ -66,12 +66,12 @@ func singerTextMsg(role, content string) singerAgentMessage {
 }
 
 type singerAgentToolDef struct {
-	Type     string `json:"type"`
 	Function struct {
 		Name        string `json:"name"`
 		Description string `json:"description"`
 		Parameters  any    `json:"parameters"`
 	} `json:"function"`
+	Type string `json:"type"`
 }
 
 type singerAgentChatResult struct {
@@ -80,9 +80,9 @@ type singerAgentChatResult struct {
 }
 
 type singerAgentState struct {
-	toolCalls  int
 	calledKeys map[string]bool
 	readURLs   map[string]bool
+	toolCalls  int
 }
 
 func newSingerAgentState() *singerAgentState {

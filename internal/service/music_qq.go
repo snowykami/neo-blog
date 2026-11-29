@@ -62,8 +62,8 @@ var (
 // 有歌词时 Hash 为歌词内容的摘要、CheckedAt 为上次与上游核对一致的时间（复核时比较摘要）
 type musicQQCacheEntry struct {
 	Lyric     dto.MusicQQLyricDto `json:"lyric"`
-	ExpiresAt int64               `json:"expires_at"`
 	Hash      string              `json:"hash,omitempty"`
+	ExpiresAt int64               `json:"expires_at"`
 	CheckedAt int64               `json:"checked_at,omitempty"`
 }
 
@@ -269,15 +269,15 @@ func searchQQSong(ctx context.Context, query lyricQuery) (best *lyricCandidate, 
 	}
 
 	type search struct {
-		name string
 		run  func() ([]lyricCandidate, error)
+		name string
 	}
 	title := strings.TrimSpace(query.Title)
 	searches := []search{
-		{"desktop-title", func() ([]lyricCandidate, error) { return searchQQSongsDesktop(ctx, title) }},
+		{name: "desktop-title", run: func() ([]lyricCandidate, error) { return searchQQSongsDesktop(ctx, title) }},
 	}
 	for _, key := range qqSmartboxKeywords(query) {
-		searches = append(searches, search{"smartbox:" + key, func() ([]lyricCandidate, error) { return searchQQSongsSmartbox(ctx, key) }})
+		searches = append(searches, search{name: "smartbox:" + key, run: func() ([]lyricCandidate, error) { return searchQQSongsSmartbox(ctx, key) }})
 	}
 	results := make([][]lyricCandidate, len(searches))
 	errs := make([]error, len(searches))
@@ -518,8 +518,8 @@ func unwrapQRC(text string) string {
 // lyricQuery 要在其他平台匹配的歌曲；Duration 单位为秒，0 表示未知
 type lyricQuery struct {
 	Title    string
-	Artists  []string
 	Album    string
+	Artists  []string
 	Duration float64
 }
 
@@ -542,8 +542,8 @@ func (q lyricQuery) keyword() string {
 type lyricCandidate struct {
 	MID      string
 	Title    string
-	Artists  []string
 	Album    string
+	Artists  []string
 	Duration float64
 }
 

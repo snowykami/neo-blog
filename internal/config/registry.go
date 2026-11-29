@@ -54,32 +54,33 @@ type Condition struct {
 
 // Item 一项配置。文案均为前端 Console.global 命名空间下的 i18n 键
 type Item struct {
-	Key            string     `json:"key"`
-	Type           Type       `json:"type"`
-	Label          string     `json:"label"`                     // 名称
-	Description    string     `json:"description,omitempty"`     // 说明（提示气泡）
-	Placeholder    string     `json:"placeholder,omitempty"`     // 占位文本（原样显示，如示例地址）
-	PlaceholderKey string     `json:"placeholder_key,omitempty"` // 需要翻译的占位文本
-	Options        []Option   `json:"options,omitempty"`
-	Min            *float64   `json:"min,omitempty"`
-	Max            *float64   `json:"max,omitempty"`
-	Step           float64    `json:"step,omitempty"`   // 数字输入的步长，为 0 时整数为 1、小数不限
-	Rows           int        `json:"rows,omitempty"`   // 多行文本的行数
-	Wide           bool       `json:"wide,omitempty"`   // 占满整行
-	Widget         string     `json:"widget,omitempty"` // 使用前端的专用组件编辑（如侧边栏卡片、网易云歌单）
-	ShowWhen       *Condition `json:"show_when,omitempty"`
-	Env            string     `json:"env,omitempty"`      // 可覆盖它的环境变量（设置后优先于后台配置，后台只读显示）
-	EnvUnit        string     `json:"env_unit,omitempty"` // 环境变量的单位与配置不同时注明，如 seconds
-	Default        any        `json:"default"`
+	Default any `json:"default"`
+
+	Min      *float64   `json:"min,omitempty"`
+	Max      *float64   `json:"max,omitempty"`
+	ShowWhen *Condition `json:"show_when,omitempty"`
+	// mirror 同时写入同名独立配置键（后端直接读取这些键），返回要写入的值
+	mirror func(value any) any
+	// decode 结构化配置（json 类型）的校验与规整，后台保存的值与环境变量（字符串）都经过它；为空时不校验，也不能用环境变量设置
+	decode         func(raw any) (any, bool)
+	Key            string   `json:"key"`
+	Type           Type     `json:"type"`
+	Label          string   `json:"label"`                     // 名称
+	Description    string   `json:"description,omitempty"`     // 说明（提示气泡）
+	Placeholder    string   `json:"placeholder,omitempty"`     // 占位文本（原样显示，如示例地址）
+	PlaceholderKey string   `json:"placeholder_key,omitempty"` // 需要翻译的占位文本
+	Widget         string   `json:"widget,omitempty"`          // 使用前端的专用组件编辑（如侧边栏卡片、网易云歌单）
+	Env            string   `json:"env,omitempty"`             // 可覆盖它的环境变量（设置后优先于后台配置，后台只读显示）
+	EnvUnit        string   `json:"env_unit,omitempty"`        // 环境变量的单位与配置不同时注明，如 seconds
+	Options        []Option `json:"options,omitempty"`
 
 	// siteInfoPath 存在 site_info（前台读取的站点信息整体配置）的该路径下；为空时为同名独立配置键
 	siteInfoPath []string
-	// mirror 同时写入同名独立配置键（后端直接读取这些键），返回要写入的值
-	mirror func(value any) any
+	Step         float64 `json:"step,omitempty"` // 数字输入的步长，为 0 时整数为 1、小数不限
+	Rows         int     `json:"rows,omitempty"` // 多行文本的行数
+	Wide         bool    `json:"wide,omitempty"` // 占满整行
 	// envCustom 环境变量的单位与配置不同（如令牌有效期按秒），由专门的读取函数处理，通用读取不使用环境变量
 	envCustom bool
-	// decode 结构化配置（json 类型）的校验与规整，后台保存的值与环境变量（字符串）都经过它；为空时不校验，也不能用环境变量设置
-	decode func(raw any) (any, bool)
 }
 
 // Section 后台表单中的一组配置
@@ -345,8 +346,8 @@ func GetSchema() Schema {
 
 // Change 后台修改的一项配置
 type Change struct {
-	Key   string `json:"key"`
 	Value any    `json:"value"`
+	Key   string `json:"key"`
 }
 
 // Save 校验并保存后台修改的配置：只写入数据库，环境变量设置的配置照常保存但不生效，直到去掉环境变量。

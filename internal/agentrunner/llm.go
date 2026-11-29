@@ -51,12 +51,12 @@ func textMessage(role, content string) chatMessage {
 }
 
 type toolDef struct {
-	Type     string `json:"type"`
 	Function struct {
 		Name        string `json:"name"`
 		Description string `json:"description"`
 		Parameters  any    `json:"parameters"`
 	} `json:"function"`
+	Type string `json:"type"`
 }
 
 type chatResult struct {

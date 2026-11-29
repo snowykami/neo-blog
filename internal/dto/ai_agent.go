@@ -14,26 +14,26 @@ type AIAgentProfile struct {
 	Archetype     string               `json:"archetype"`      // 原型，如「夜猫子音乐党」
 	Language      string               `json:"language"`       // 主要输出语言（如 zh / zh-tw / en / ja），留空时跟随人设与示例
 	Persona       string               `json:"persona"`        // 第一人称人设简介
+	Tone          string               `json:"tone"`           // 语气
+	ModelOverride string               `json:"model_override"` // 留空时按类型使用全站配置的模型
 	Interests     []string             `json:"interests"`      // 兴趣，用于推荐流匹配
 	Expertise     []string             `json:"expertise"`      // 专长：真正懂行、能聊具体细节的细分领域（不限专业型）
-	Tone          string               `json:"tone"`           // 语气
 	StyleSamples  []string             `json:"style_samples"`  // 示例评论，用于稳定风格
-	Activity      AIAgentActivity      `json:"activity"`       // 活跃度与作息
-	Behavior      AIAgentBehavior      `json:"behavior"`       // 行为倾向（写进提示词，实际动作由模型决定）
-	Limits        AIAgentLimits        `json:"limits"`         // 个体上限
 	Triggers      []string             `json:"triggers"`       // browse / post.published / comment.replied
 	BlockedTopics []string             `json:"blocked_topics"` // 不讨论的话题
-	AIInteraction AIAgentAIInteraction `json:"ai_interaction"` // 与其他 AI 用户互动
+	Activity      AIAgentActivity      `json:"activity"`       // 活跃度与作息
 	SelfEdit      AIAgentSelfEdit      `json:"self_edit"`      // 自行修改资料
-	Memory        AIAgentMemoryConfig  `json:"memory"`         // 记忆
 	WebFetch      AIAgentWebFetch      `json:"web_fetch"`      // 网页获取（专业型）
-	ModelOverride string               `json:"model_override"` // 留空时按类型使用全站配置的模型
+	Behavior      AIAgentBehavior      `json:"behavior"`       // 行为倾向（写进提示词，实际动作由模型决定）
+	Limits        AIAgentLimits        `json:"limits"`         // 个体上限
+	Memory        AIAgentMemoryConfig  `json:"memory"`         // 记忆
+	AIInteraction AIAgentAIInteraction `json:"ai_interaction"` // 与其他 AI 用户互动
 }
 
 type AIAgentActivity struct {
-	DailyActions  float64 `json:"daily_actions"`  // 日均被唤醒次数的期望
 	ActiveHours   string  `json:"active_hours"`   // 作息，如 "9-12,20-24"；跨零点写成 "22-2"；留空为全天
 	Timezone      string  `json:"timezone"`       // IANA 时区，留空为 Asia/Shanghai
+	DailyActions  float64 `json:"daily_actions"`  // 日均被唤醒次数的期望
 	WeekendFactor float64 `json:"weekend_factor"` // 周末活跃度倍数
 }
 
@@ -60,9 +60,9 @@ type AIAgentAIInteraction struct {
 }
 
 type AIAgentSelfEdit struct {
-	Enabled bool     `json:"enabled"`
-	Fields  []string `json:"fields"` // avatar / background / nickname / preferred_color
 	Hint    string   `json:"hint"`   // 写进提示词的频率约束
+	Fields  []string `json:"fields"` // avatar / background / nickname / preferred_color
+	Enabled bool     `json:"enabled"`
 }
 
 type AIAgentMemoryConfig struct {
@@ -73,25 +73,25 @@ type AIAgentMemoryConfig struct {
 }
 
 type AIAgentWebFetch struct {
-	Enabled        bool     `json:"enabled"`
 	AllowedDomains []string `json:"allowed_domains"` // 为空时允许任意公网域名
+	Enabled        bool     `json:"enabled"`
 }
 
 // ---------- 管理接口 ----------
 
 // AIAgentDto 管理后台的 AI 用户
 type AIAgentDto struct {
-	ID            uint           `json:"id"`
-	User          UserDto        `json:"user"`
+	CreatedAt     time.Time      `json:"created_at"`
+	GroupID       *uint          `json:"group_id"`
+	LastActiveAt  *time.Time     `json:"last_active_at"`
 	Tier          string         `json:"tier"`
 	Status        string         `json:"status"`
 	PausedReason  string         `json:"paused_reason"`
-	GroupID       *uint          `json:"group_id"`
 	GroupName     string         `json:"group_name,omitempty"`
-	Profile       AIAgentProfile `json:"profile"`
 	SelfSummary   string         `json:"self_summary"`
-	LastActiveAt  *time.Time     `json:"last_active_at"`
-	CreatedAt     time.Time      `json:"created_at"`
+	User          UserDto        `json:"user"`
+	Profile       AIAgentProfile `json:"profile"`
+	ID            uint           `json:"id"`
 	TodayComments int64          `json:"today_comments"`
 	TodayLikes    int64          `json:"today_likes"`
 	MonthTokens   int64          `json:"month_tokens"`
@@ -120,33 +120,33 @@ type AIAgentStatsDto struct {
 }
 
 type AdminListAIAgentsReq struct {
+	Query  string `query:"query"`
+	Tier   string `query:"tier"`
+	Status string `query:"status"`
 	PaginationParams
-	Query   string `query:"query"`
-	Tier    string `query:"tier"`
-	Status  string `query:"status"`
-	GroupID uint   `query:"group_id"`
+	GroupID uint `query:"group_id"`
 }
 
 // CreateAIAgentReq 新建 AI 用户（同时创建账号）
 type CreateAIAgentReq struct {
+	Profile   *AIAgentProfile `json:"profile"` // 为空时使用该类型的默认档案
 	Username  string          `json:"username"`
 	Nickname  string          `json:"nickname"`
 	AvatarUrl string          `json:"avatar_url"`
 	Tier      string          `json:"tier"`
-	Profile   *AIAgentProfile `json:"profile"` // 为空时使用该类型的默认档案
 }
 
 // ConvertUserToAIReq 把已有普通用户设为 AI 用户
 type ConvertUserToAIReq struct {
-	ID      uint            `path:"id"`
-	Tier    string          `json:"tier"`
 	Profile *AIAgentProfile `json:"profile"`
+	Tier    string          `json:"tier"`
+	ID      uint            `path:"id"`
 }
 
 type UpdateAIAgentReq struct {
-	ID      uint            `path:"id"`
-	Tier    string          `json:"tier"`
 	Profile *AIAgentProfile `json:"profile"`
+	Tier    string          `json:"tier"`
+	ID      uint            `path:"id"`
 }
 
 // ---------- 导入导出 ----------
@@ -166,21 +166,21 @@ type AIAgentFileItem struct {
 
 // ExportAIAgentsReq 导出：指定 ID 时只导出这一个，指定 IDs 时导出这些，否则按列表的筛选条件导出全部（忽略分页；不带筛选条件即导出所有）
 type ExportAIAgentsReq struct {
-	AdminListAIAgentsReq
-	ID  uint   `query:"id"`
 	IDs string `query:"ids"` // 逗号分隔的 AI 用户 ID，导出勾选的
+	AdminListAIAgentsReq
+	ID uint `query:"id"`
 }
 
 // BatchAIAgentsReq 批量操作：pause 暂停 / resume 恢复 / delete 取消 AI 身份
 type BatchAIAgentsReq struct {
-	IDs    []uint `json:"ids"`
 	Action string `json:"action"`
+	IDs    []uint `json:"ids"`
 }
 
 // BatchAIAgentsResp 批量操作的结果：不存在等原因失败的 ID 单独列出，不影响其他
 type BatchAIAgentsResp struct {
-	Succeeded int    `json:"succeeded"`
 	Failed    []uint `json:"failed"`
+	Succeeded int    `json:"succeeded"`
 }
 
 // ImportAIAgentsReq 导入：按用户名逐个新建或更新，单个失败不影响其他
@@ -191,16 +191,16 @@ type ImportAIAgentsReq struct {
 
 // ImportAIAgentResult 导入时每一项的结果
 type ImportAIAgentResult struct {
-	Index   int        `json:"index"`              // 在 agents 中的下标
-	Action  string     `json:"action,omitempty"`   // create：新建；update：已有同名 AI 用户，更新类型与性格档案。失败时为空
-	AgentID uint       `json:"agent_id,omitempty"` // 新建或更新的 AI 用户；试运行新建时为 0
 	Error   *errs.Body `json:"error,omitempty"`
+	Action  string     `json:"action,omitempty"`   // create：新建；update：已有同名 AI 用户，更新类型与性格档案。失败时为空
+	Index   int        `json:"index"`              // 在 agents 中的下标
+	AgentID uint       `json:"agent_id,omitempty"` // 新建或更新的 AI 用户；试运行新建时为 0
 }
 
 // AIAgentDryRunReq 试运行：用指定文章或评论预演，只输出操作列表不执行
 type AIAgentDryRunReq struct {
-	ID         uint   `path:"id"`
 	TargetType string `json:"target_type"` // post / comment
+	ID         uint   `path:"id"`
 	TargetID   uint   `json:"target_id"`
 }
 
@@ -227,13 +227,13 @@ type AgentActionDto struct {
 // AgentEffectDto 后端记录的实际写入，撤回时据此回滚
 type AgentEffectDto struct {
 	Type       string `json:"type"` // comment / like / profile
-	CommentID  uint   `json:"comment_id,omitempty"`
 	TargetType string `json:"target_type,omitempty"`
-	TargetID   uint   `json:"target_id,omitempty"`
-	Liked      bool   `json:"liked,omitempty"`
 	Field      string `json:"field,omitempty"` // profile：nickname / avatar_url / background_url / preferred_color
 	Old        string `json:"old,omitempty"`
 	New        string `json:"new,omitempty"`
+	CommentID  uint   `json:"comment_id,omitempty"`
+	TargetID   uint   `json:"target_id,omitempty"`
+	Liked      bool   `json:"liked,omitempty"`
 	Reverted   bool   `json:"reverted,omitempty"`
 }
 
@@ -244,91 +244,91 @@ type AgentTraceStep struct {
 }
 
 type AgentUserBrief struct {
-	ID        uint   `json:"id"`
 	Username  string `json:"username"`
 	Nickname  string `json:"nickname"`
 	AvatarUrl string `json:"avatar_url"`
+	ID        uint   `json:"id"`
 }
 
 type AgentRunDto struct {
-	ID               uint             `json:"id"`
-	AgentID          uint             `json:"agent_id"`
+	ScheduledAt      time.Time        `json:"scheduled_at"`
+	CreatedAt        time.Time        `json:"created_at"`
 	Agent            *AgentUserBrief  `json:"agent,omitempty"`
+	FinishedAt       *time.Time       `json:"finished_at"`
 	Kind             string           `json:"kind"`
 	Trigger          string           `json:"trigger"`
 	TargetType       string           `json:"target_type"`
-	TargetID         uint             `json:"target_id"`
 	TargetTitle      string           `json:"target_title,omitempty"`
 	Status           string           `json:"status"`
 	SkipReason       string           `json:"skip_reason"`
-	ScheduledAt      time.Time        `json:"scheduled_at"`
-	FinishedAt       *time.Time       `json:"finished_at"`
-	Actions          []AgentActionDto `json:"actions"`
-	Effects          []AgentEffectDto `json:"effects"`
 	Reason           string           `json:"reason"`
 	MemoryNote       string           `json:"memory_note"`
 	Model            string           `json:"model"`
+	Error            string           `json:"error"`
+	Actions          []AgentActionDto `json:"actions"`
+	Effects          []AgentEffectDto `json:"effects"`
+	Trace            []AgentTraceStep `json:"trace"`
+	ID               uint             `json:"id"`
+	AgentID          uint             `json:"agent_id"`
+	TargetID         uint             `json:"target_id"`
 	PromptTokens     int              `json:"prompt_tokens"`
 	CachedTokens     int              `json:"cached_tokens"`
 	CompletionTokens int              `json:"completion_tokens"`
 	LLMCalls         int              `json:"llm_calls"`
-	Trace            []AgentTraceStep `json:"trace"`
-	Error            string           `json:"error"`
 	Reverted         bool             `json:"reverted"`
-	CreatedAt        time.Time        `json:"created_at"`
 }
 
 type ListAgentRunsReq struct {
-	PaginationParams
-	AgentID uint   `query:"agent_id"`
 	Status  string `query:"status"`
 	Action  string `query:"action"` // 按产生的动作筛选：comment / like / profile / none
 	Trigger string `query:"trigger"`
+	PaginationParams
+	AgentID uint `query:"agent_id"`
 }
 
 // ---------- 记忆 ----------
 
 type AgentMemoryDto struct {
-	ID            uint       `json:"id"`
-	AgentID       uint       `json:"agent_id"`
-	Kind          string     `json:"kind"`
+	CreatedAt     time.Time  `json:"created_at"`
 	SubjectUserID *uint      `json:"subject_user_id"`
+	ExpiresAt     *time.Time `json:"expires_at"`
+	Kind          string     `json:"kind"`
 	SubjectName   string     `json:"subject_name,omitempty"`
 	TargetType    string     `json:"target_type"`
-	TargetID      uint       `json:"target_id"`
 	Content       string     `json:"content"`
+	ID            uint       `json:"id"`
+	AgentID       uint       `json:"agent_id"`
+	TargetID      uint       `json:"target_id"`
 	Importance    float64    `json:"importance"`
-	Pinned        bool       `json:"pinned"`
 	SourceRunID   uint       `json:"source_run_id"`
-	ExpiresAt     *time.Time `json:"expires_at"`
-	CreatedAt     time.Time  `json:"created_at"`
+	Pinned        bool       `json:"pinned"`
 }
 
 type ListAgentMemoriesReq struct {
+	Kind  string `query:"kind"`
+	Query string `query:"query"`
 	PaginationParams
-	ID            uint   `path:"id"`
-	Kind          string `query:"kind"`
-	SubjectUserID uint   `query:"subject_user_id"`
-	Query         string `query:"query"`
+	ID            uint `path:"id"`
+	SubjectUserID uint `query:"subject_user_id"`
 }
 
 type UpdateAgentMemoryReq struct {
-	ID         uint     `path:"id"`
 	Content    *string  `json:"content"`
 	Importance *float64 `json:"importance"`
 	Pinned     *bool    `json:"pinned"`
+	ID         uint     `path:"id"`
 }
 
 type AgentRelationDto struct {
-	ID               uint           `json:"id"`
-	AgentID          uint           `json:"agent_id"`
-	User             AgentUserBrief `json:"user"`
-	Familiarity      float64        `json:"familiarity"`
-	Impression       string         `json:"impression"`
-	Topics           []string       `json:"topics"`
-	Interactions     int            `json:"interactions"`
 	LastInteractedAt *time.Time     `json:"last_interacted_at"`
 	MilestoneAt      *time.Time     `json:"milestone_at"`
+	Impression       string         `json:"impression"`
+	User             AgentUserBrief `json:"user"`
+	Topics           []string       `json:"topics"`
+	ID               uint           `json:"id"`
+	AgentID          uint           `json:"agent_id"`
+	Familiarity      float64        `json:"familiarity"`
+	Interactions     int            `json:"interactions"`
 }
 
 // ---------- 群体（人设工厂） ----------
@@ -344,32 +344,32 @@ type AIAgentArchetype struct {
 
 type AIAgentGroupTemplate struct {
 	Tier          string             `json:"tier"`
+	AvatarStyle   string             `json:"avatar_style"` // dicebear 风格，如 notionists
+	Language      string             `json:"language"`     // 人设使用的语言，默认 zh
 	Archetypes    []AIAgentArchetype `json:"archetypes"`
 	Interests     []string           `json:"interests"`
 	BlockedTopics []string           `json:"blocked_topics"`
-	AvatarStyle   string             `json:"avatar_style"` // dicebear 风格，如 notionists
-	Language      string             `json:"language"`     // 人设使用的语言，默认 zh
 }
 
 type AIAgentGroupDto struct {
-	ID       uint                 `json:"id"`
-	Name     string               `json:"name"`
-	Template AIAgentGroupTemplate `json:"template"`
-	Status   string               `json:"status"` // generating / done / failed
-	Total    int                  `json:"total"`
-	Created  int                  `json:"created"`
-	Error    string               `json:"error"`
+	CreatedAt   time.Time            `json:"created_at"`
+	Name        string               `json:"name"`
+	Status      string               `json:"status"` // generating / done / failed
+	Error       string               `json:"error"`
+	Template    AIAgentGroupTemplate `json:"template"`
+	ID          uint                 `json:"id"`
+	Total       int                  `json:"total"`
+	Created     int                  `json:"created"`
+	AgentCount  int64                `json:"agent_count"`
+	ActiveCount int64                `json:"active_count"`
 	// 生成中但执行的实例已退出：等待其他实例接手（job_recovery，约一分钟内），之后从 created 继续
-	Interrupted bool      `json:"interrupted"`
-	AgentCount  int64     `json:"agent_count"`
-	ActiveCount int64     `json:"active_count"`
-	CreatedAt   time.Time `json:"created_at"`
+	Interrupted bool `json:"interrupted"`
 }
 
 type GenerateAIAgentGroupReq struct {
 	Name     string               `json:"name"`
-	Count    int                  `json:"count"`
 	Template AIAgentGroupTemplate `json:"template"`
+	Count    int                  `json:"count"`
 	Preview  bool                 `json:"preview"` // 只生成预览（最多 10 个），不创建账号
 }
 
@@ -391,22 +391,22 @@ type GenerateAIAgentGroupResp struct {
 }
 
 type UpdateAIAgentGroupStatusReq struct {
-	ID     uint   `path:"id"`
 	Status string `json:"status"` // active / paused
+	ID     uint   `path:"id"`
 }
 
 // ---------- worker 领取的运行（见 internal/agentrunner） ----------
 
 type AgentPostRef struct {
-	ID           uint      `json:"id"`
+	CreatedAt    time.Time `json:"created_at"`
 	Title        string    `json:"title"`
 	Summary      string    `json:"summary"`
-	Labels       []string  `json:"labels"`
 	Category     string    `json:"category,omitempty"`
 	Author       string    `json:"author"`
-	AuthorID     uint      `json:"author_id"`
 	URL          string    `json:"url"`
-	CreatedAt    time.Time `json:"created_at"`
+	Labels       []string  `json:"labels"`
+	ID           uint      `json:"id"`
+	AuthorID     uint      `json:"author_id"`
 	CommentCount uint64    `json:"comment_count"`
 	LikeCount    uint64    `json:"like_count"`
 	Commented    bool      `json:"commented"` // 自己是否已评论过
@@ -414,47 +414,47 @@ type AgentPostRef struct {
 }
 
 type AgentCommentRef struct {
-	ID         uint   `json:"id"`
 	Content    string `json:"content"`
-	AuthorID   uint   `json:"author_id"`
 	AuthorName string `json:"author_name"`
 	TargetType string `json:"target_type"`
-	TargetID   uint   `json:"target_id"`
-	ReplyID    uint   `json:"reply_id"`
-	RootID     uint   `json:"root_id"`
 	// ReplyToContent 被回复的那条评论（通常是 AI 自己的评论）
 	ReplyToContent string `json:"reply_to_content,omitempty"`
+	ID             uint   `json:"id"`
+	AuthorID       uint   `json:"author_id"`
+	TargetID       uint   `json:"target_id"`
+	ReplyID        uint   `json:"reply_id"`
+	RootID         uint   `json:"root_id"`
 }
 
 type AgentLeaseEvent struct {
-	TargetType string           `json:"target_type"`
-	TargetID   uint             `json:"target_id"`
 	Post       *AgentPostRef    `json:"post,omitempty"`
 	Comment    *AgentCommentRef `json:"comment,omitempty"`
+	TargetType string           `json:"target_type"`
+	TargetID   uint             `json:"target_id"`
 	AIDepth    int              `json:"ai_depth"` // 触发评论所在回复链的 AI 互动深度
 }
 
 type AgentLeaseAgent struct {
-	UserID      uint           `json:"user_id"`
 	Username    string         `json:"username"`
 	Nickname    string         `json:"nickname"`
 	AvatarUrl   string         `json:"avatar_url"`
 	Tier        string         `json:"tier"`
-	Profile     AIAgentProfile `json:"profile"`
 	SelfSummary string         `json:"self_summary"`
+	Profile     AIAgentProfile `json:"profile"`
+	UserID      uint           `json:"user_id"`
 }
 
 type AgentRelationBrief struct {
-	UserID      uint     `json:"user_id"`
 	Name        string   `json:"name"`
-	Familiarity float64  `json:"familiarity"`
 	Impression  string   `json:"impression"`
 	Topics      []string `json:"topics"`
+	UserID      uint     `json:"user_id"`
+	Familiarity float64  `json:"familiarity"`
 }
 
 type AgentEpisodeBrief struct {
-	Content string    `json:"content"`
 	At      time.Time `json:"at"`
+	Content string    `json:"content"`
 }
 
 type AgentLeaseMemories struct {
@@ -471,21 +471,21 @@ type AgentLeaseQuota struct {
 }
 
 type AgentLeaseRun struct {
-	RunID          uint               `json:"run_id"`
+	LeaseExpiresAt time.Time          `json:"lease_expires_at"`
+	Event          *AgentLeaseEvent   `json:"event,omitempty"`
 	LeaseToken     string             `json:"lease_token"`
 	Kind           string             `json:"kind"`
 	Trigger        string             `json:"trigger"`
-	DryRun         bool               `json:"dry_run"`
-	LeaseExpiresAt time.Time          `json:"lease_expires_at"`
-	Agent          AgentLeaseAgent    `json:"agent"`
-	Event          *AgentLeaseEvent   `json:"event,omitempty"`
-	Feed           []AgentPostRef     `json:"feed"`
-	Memories       AgentLeaseMemories `json:"memories"`
-	Quota          AgentLeaseQuota    `json:"quota"`
 	SelfEditHint   string             `json:"self_edit_hint"`
+	Memories       AgentLeaseMemories `json:"memories"`
+	Feed           []AgentPostRef     `json:"feed"`
 	RecentComments []string           `json:"recent_comments"` // 自己最近发过的评论（新的在前），提示词要求不重复开头、句式和观点
-	CanSelfEdit    bool               `json:"can_self_edit"`
+	Agent          AgentLeaseAgent    `json:"agent"`
+	Quota          AgentLeaseQuota    `json:"quota"`
+	RunID          uint               `json:"run_id"`
 	MaxSteps       int                `json:"max_steps"` // 阅读阶段最多调用只读工具的轮数，氛围型为 0
+	DryRun         bool               `json:"dry_run"`
+	CanSelfEdit    bool               `json:"can_self_edit"`
 	// Vision 已开启识图：读文章时把正文图片附给模型；VisionUnsupported 开启了识图但所用模型最近拒收过图片，本次按纯文本阅读
 	Vision            bool `json:"vision"`
 	VisionUnsupported bool `json:"vision_unsupported"`
@@ -497,12 +497,12 @@ type AgentLeaseSite struct {
 }
 
 type AgentCompleteReq struct {
-	ID         uint             `json:"id"`
 	LeaseToken string           `json:"lease_token"`
 	Status     string           `json:"status"` // done / failed
-	Actions    []AgentActionDto `json:"actions"`
 	Reason     string           `json:"reason"`
 	MemoryNote string           `json:"memory_note"`
-	Trace      []AgentTraceStep `json:"trace"`
 	Error      string           `json:"error"`
+	Actions    []AgentActionDto `json:"actions"`
+	Trace      []AgentTraceStep `json:"trace"`
+	ID         uint             `json:"id"`
 }

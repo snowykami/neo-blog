@@ -61,8 +61,8 @@ const (
 
 // FriendProbeSettings 友链出站拨测与 URL 校验可配置策略
 type FriendProbeSettings struct {
-	AllowRedirects        bool `json:"allow_redirects"`
 	MaxRedirects          int  `json:"max_redirects"`
+	AllowRedirects        bool `json:"allow_redirects"`
 	AllowNonStandardPorts bool `json:"allow_non_standard_ports"`
 }
 
@@ -1626,10 +1626,10 @@ func aiSuggestFriendDiscoveryURLs(
 
 type friendDiscoveryOutcome struct {
 	RSSURL             string
-	RSSCheckCompleted  bool
 	BacklinkStatus     string
-	BacklinkCompleted  bool
 	MatchedBacklinkURL string
+	RSSCheckCompleted  bool
+	BacklinkCompleted  bool
 }
 
 // runFriendDiscoveryAndBacklinkCheck 统一执行「代码三层漏斗优先 -> AI 辅助兜底 -> 严格真实内容校验」的 RSS 与反链探测

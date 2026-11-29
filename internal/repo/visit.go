@@ -451,8 +451,8 @@ func (v *visitRepo) CountVisitorsFirstSeenSinceContext(ctx context.Context, sinc
 
 // PostInteraction 区间内对某篇文章的点赞或评论次数
 type PostInteraction struct {
-	TargetID uint
 	Action   string
+	TargetID uint
 	Count    int64
 }
 
@@ -495,9 +495,9 @@ func (v *visitRepo) DeleteVisitLogsBefore(before time.Time) (int64, error) {
 
 // TargetInfo 访问目标（文章/页面）的当前标题与 slug
 type TargetInfo struct {
-	ID        uint
-	Title     string
 	Slug      *string
+	Title     string
+	ID        uint
 	IsPrivate bool // 后台据此把私密或未发布草稿文章 / 页面的链接指向后台预览
 	IsDraft   bool
 }
@@ -532,9 +532,9 @@ func (v *visitRepo) GetTargetInfos(targetType string, ids []uint) (map[uint]Targ
 
 // CommentBrief 互动记录展示用的评论摘要
 type CommentBrief struct {
-	ID         uint
 	Content    string
 	TargetType string
+	ID         uint
 	TargetID   uint
 }
 

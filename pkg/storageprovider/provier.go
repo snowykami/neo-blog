@@ -79,8 +79,8 @@ type ProviderFactory func(config map[string]any) (StorageProvider, error)
 
 // 配置选项
 type Config struct {
+	Options  map[string]any `json:"options"`  // 提供者特定配置
 	Provider string         `json:"provider"` // local, s3, webdav等
 	BaseDir  string         `json:"base_dir"` // 基础目录
 	BaseURL  string         `json:"base_url"` // 访问基础URL
-	Options  map[string]any `json:"options"`  // 提供者特定配置
 }

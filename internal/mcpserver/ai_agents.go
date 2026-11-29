@@ -25,13 +25,13 @@ var (
 // aiUserFile 与导入文件相同的格式；profile 为性格档案对象。新建时缺少的字段取该类型的默认值，
 // 更新已有的 AI 用户时缺少的字段保持原值（嵌套对象逐字段合并，数组整体替换）
 type aiUserFile struct {
+	Profile        map[string]any `json:"profile,omitempty" jsonschema:"personality profile object, same as the profile in an exported AI user file (language, persona, tone, style_samples, interests, activity, behavior, limits, ...). On create missing fields take the tier's defaults; on update missing fields keep their current values (nested objects merge field by field, arrays are replaced)"`
 	Username       string         `json:"username" jsonschema:"1-20 characters without spaces, / or @; an existing AI user with this username is updated instead of created"`
 	Nickname       string         `json:"nickname,omitempty" jsonschema:"display name, at most 20 characters (only used when creating)"`
 	AvatarURL      string         `json:"avatar_url,omitempty" jsonschema:"public image URL (only used when creating)"`
 	BackgroundURL  string         `json:"background_url,omitempty" jsonschema:"public image URL (only used when creating)"`
 	PreferredColor string         `json:"preferred_color,omitempty" jsonschema:"theme color name (only used when creating)"`
 	Tier           string         `json:"tier,omitempty" jsonschema:"ambient or expert; empty keeps the current tier on update (ambient on create)"`
-	Profile        map[string]any `json:"profile,omitempty" jsonschema:"personality profile object, same as the profile in an exported AI user file (language, persona, tone, style_samples, interests, activity, behavior, limits, ...). On create missing fields take the tier's defaults; on update missing fields keep their current values (nested objects merge field by field, arrays are replaced)"`
 }
 
 func fileItemToTool(item dto.AIAgentFileItem) aiUserFile {
@@ -63,8 +63,8 @@ type aiUserMatch struct {
 	Tier         string   `json:"tier"`
 	Status       string   `json:"status"`
 	Archetype    string   `json:"archetype"`
-	MatchedBy    []string `json:"matched_by" jsonschema:"how it matched: username, nickname, username_partial, nickname_partial, archetype, persona or profile"`
 	LastActiveAt string   `json:"last_active_at,omitempty"`
+	MatchedBy    []string `json:"matched_by" jsonschema:"how it matched: username, nickname, username_partial, nickname_partial, archetype, persona or profile"`
 }
 
 type findAIUsersOutput struct {
@@ -133,8 +133,8 @@ type importAIUserResult struct {
 }
 
 type importAIUsersOutput struct {
-	DryRun  bool                 `json:"dry_run"`
 	Results []importAIUserResult `json:"results"`
+	DryRun  bool                 `json:"dry_run"`
 }
 
 func importAIUsers(ctx context.Context, _ *mcp.CallToolRequest, in importAIUsersInput) (*mcp.CallToolResult, *importAIUsersOutput, error) {
@@ -196,12 +196,12 @@ type aiUserRunAction struct {
 }
 
 type aiUserRunOutput struct {
-	RunID   uint              `json:"run_id"`
 	Status  string            `json:"status" jsonschema:"queued or leased while running; done or failed when finished"`
-	Actions []aiUserRunAction `json:"actions" jsonschema:"what the AI user would do; nothing is executed in a dry run"`
 	Reason  string            `json:"reason,omitempty" jsonschema:"the AI user's own explanation"`
 	Error   string            `json:"error,omitempty"`
 	Note    string            `json:"note,omitempty"`
+	Actions []aiUserRunAction `json:"actions" jsonschema:"what the AI user would do; nothing is executed in a dry run"`
+	RunID   uint              `json:"run_id"`
 }
 
 func runOutput(run *dto.AgentRunDto) *aiUserRunOutput {

@@ -61,15 +61,15 @@ Output strictly ONE valid JSON object and nothing else:
 {"verdict":"approved|pre_approved|rejected","reason":"简短清晰的中文审核说明（不超过50字）"}`
 
 type friendFetchOutcome struct {
-	Reachable       bool
-	BlockedByPolicy bool
-	IsWAF           bool
-	LatencyMs       int
-	HTTPStatus      int
 	FinalURL        *url.URL
 	Headers         http.Header
 	HTMLSnippet     string
 	RawHTML         string
+	LatencyMs       int
+	HTTPStatus      int
+	Reachable       bool
+	BlockedByPolicy bool
+	IsWAF           bool
 }
 
 // fetchFriendHTMLWithTiming 经友链专用出站安全传输层发起请求，测量耗时（按 10ms 取整）并提取纯文本摘要与原始 HTML

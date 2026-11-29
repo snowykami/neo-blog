@@ -39,17 +39,17 @@ const (
 	misskeyRequestTimeout       = 10 * time.Second
 	misskeyUpstreamTotalTimeout = 20 * time.Second
 	misskeyMaxResponseSize      = 4 << 20  // 4 MiB 响应体硬上限（兼容 100 条含自定义表情元数据的时间线 JSON）
-	misskeyMaxRawMFMBytes   = 32 << 10 // 单帖 MFM 清洗输入字节上限（32 KiB），防御超大文本正则开销
-	misskeyMaxMFMTagLen     = 64
-	misskeyMaxTextRunes     = 1000
-	misskeyMaxQuoteRunes    = 240
-	misskeyMaxCWRunes       = 120
-	misskeyMaxImagesPerRow  = 4
-	misskeyMaxFetchPages    = 2
-	misskeyMinCachedNotes   = 10
-	misskeyMaxCachedNotes   = 100
-	misskeyDefaultPageLimit = 20
-	misskeyMaxPageLimit     = 100
+	misskeyMaxRawMFMBytes       = 32 << 10 // 单帖 MFM 清洗输入字节上限（32 KiB），防御超大文本正则开销
+	misskeyMaxMFMTagLen         = 64
+	misskeyMaxTextRunes         = 1000
+	misskeyMaxQuoteRunes        = 240
+	misskeyMaxCWRunes           = 120
+	misskeyMaxImagesPerRow      = 4
+	misskeyMaxFetchPages        = 2
+	misskeyMinCachedNotes       = 10
+	misskeyMaxCachedNotes       = 100
+	misskeyDefaultPageLimit     = 20
+	misskeyMaxPageLimit         = 100
 )
 
 // misskeyCacheEntry 存储在 sharedstate / Redis 中的内部缓存结构（含 ConfigHash，对外返回时剥离）
@@ -62,13 +62,13 @@ type misskeyCacheEntry struct {
 }
 
 type misskeyRuntimeConfig struct {
-	Enabled         bool
 	InstanceURL     string
 	Username        string
 	APIToken        string
+	ConfigHash      string
 	IntervalMinutes int
 	CacheCount      int
-	ConfigHash      string
+	Enabled         bool
 }
 
 // misskeyHTTPClient 专用防 SSRF HTTP 客户端：
@@ -199,12 +199,12 @@ func loadMisskeyRuntimeConfig() (misskeyRuntimeConfig, bool) {
 }
 
 var (
-	mfmPlainBlockRe = regexp.MustCompile(`(?is)<plain>(.*?)</plain>`)
-	mfmCodeBlockRe  = regexp.MustCompile("(?s)```[a-zA-Z0-9_+-]*\\n?(.*?)```")
-	mfmInlineCodeRe = regexp.MustCompile("`([^`\\n]+)`")
-	mfmPlainTagRe   = regexp.MustCompile(`(?is)</?plain>`)
-	mfmHTMLTagRe    = regexp.MustCompile(`(?is)</?(?:center|small|b|i|u|s)\b[^>]*>`)
-	mfmLinkRe       = regexp.MustCompile(`\??\[([^\[\]\n]+)\]\(\s*https?://[^\s)]+\s*\)`)
+	mfmPlainBlockRe  = regexp.MustCompile(`(?is)<plain>(.*?)</plain>`)
+	mfmCodeBlockRe   = regexp.MustCompile("(?s)```[a-zA-Z0-9_+-]*\\n?(.*?)```")
+	mfmInlineCodeRe  = regexp.MustCompile("`([^`\\n]+)`")
+	mfmPlainTagRe    = regexp.MustCompile(`(?is)</?plain>`)
+	mfmHTMLTagRe     = regexp.MustCompile(`(?is)</?(?:center|small|b|i|u|s)\b[^>]*>`)
+	mfmLinkRe        = regexp.MustCompile(`\??\[([^\[\]\n]+)\]\(\s*https?://[^\s)]+\s*\)`)
 	mfmQuotePrefixRe = regexp.MustCompile(`(?m)^[ \t]*>[ \t]?`)
 	mfmBlankLinesRe  = regexp.MustCompile(`\n{3,}`)
 	mfmMultiSpaceRe  = regexp.MustCompile(`[ \t]{2,}`)
@@ -429,20 +429,20 @@ type misskeyAPIFile struct {
 }
 
 type misskeyAPINote struct {
-	ID            string           `json:"id"`
-	CreatedAt     string           `json:"createdAt"`
 	Text          *string          `json:"text"`
 	CW            *string          `json:"cw"`
-	Visibility    string           `json:"visibility"`
-	LocalOnly     bool             `json:"localOnly"`
 	ChannelID     *string          `json:"channelId"`
-	User          misskeyAPIUser   `json:"user"`
-	Files         []misskeyAPIFile `json:"files"`
 	Renote        *misskeyAPINote  `json:"renote"`
 	Reactions     map[string]int   `json:"reactions"`
 	ReactionCount *int             `json:"reactionCount"`
+	User          misskeyAPIUser   `json:"user"`
+	ID            string           `json:"id"`
+	CreatedAt     string           `json:"createdAt"`
+	Visibility    string           `json:"visibility"`
+	Files         []misskeyAPIFile `json:"files"`
 	RepliesCount  int              `json:"repliesCount"`
 	RenoteCount   int              `json:"renoteCount"`
+	LocalOnly     bool             `json:"localOnly"`
 }
 
 func postMisskeyJSON(ctx context.Context, client *http.Client, endpoint string, payload map[string]any, dst any) error {

@@ -103,14 +103,14 @@ func pageHTMLLimitsFromEnv() pageHTMLLimits {
 
 // bundleFile 校验通过、待写入存储的文件
 type bundleFile struct {
+	open func() (io.ReadCloser, error)
 	Path string
 	Size int64
-	open func() (io.ReadCloser, error)
 }
 
 type htmlBundle struct {
-	Files []bundleFile // 按路径排序
 	Entry string       // 默认入口文件
+	Files []bundleFile // 按路径排序
 }
 
 // parseHTMLBundle 解析上传的单个 .html 文件或 .zip 包，只做校验不写入存储：

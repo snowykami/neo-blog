@@ -11,15 +11,15 @@ import (
 // PageHTMLVersion HTML 页面上传的一个版本：静态文件解压到存储的 page-html/{页面ID}/{Key}/ 下，始终经后端代理访问
 type PageHTMLVersion struct {
 	gorm.Model
+	Key        string        `gorm:"type:varchar(40);uniqueIndex;not null"` // 访问路径中的版本标识，随机生成且不可猜测
+	Entry      string        `gorm:"type:text;not null"`                    // 入口文件（相对路径）
+	SourceName string        `gorm:"type:text"`                             // 上传时的原始文件名
+	Files      PageHTMLFiles `gorm:"type:text"`                             // 文件清单：只允许访问清单内的文件
 	PageID     uint          `gorm:"index;not null"`
 	UserID     uint          // 上传者
-	Version    int           `gorm:"not null"`                              // 页面内递增的版本号，用于展示
-	Key        string        `gorm:"type:varchar(40);uniqueIndex;not null"` // 访问路径中的版本标识，随机生成且不可猜测
+	Version    int           `gorm:"not null"` // 页面内递增的版本号，用于展示
 	ProviderID uint          // 文件所在的存储提供者
-	Entry      string        `gorm:"type:text;not null"` // 入口文件（相对路径）
-	SourceName string        `gorm:"type:text"`          // 上传时的原始文件名
 	TotalSize  int64         // 解压后的总大小
-	Files      PageHTMLFiles `gorm:"type:text"` // 文件清单：只允许访问清单内的文件
 }
 
 // PageHTMLFile 版本内的一个文件

@@ -9,18 +9,18 @@ import (
 
 // LRUCache 是一个线程安全的 LRU (Least Recently Used) 缓存实现
 type LRUCache struct {
-	capacity    int // 最大条目数量
-	maxBytes    int64 // 最大缓存字节数，0表示不限制
-	currentSize int64 // 当前缓存字节数
 	cache       map[uint]*list.Element
 	list        *list.List
+	capacity    int   // 最大条目数量
+	maxBytes    int64 // 最大缓存字节数，0表示不限制
+	currentSize int64 // 当前缓存字节数
 	mu          sync.RWMutex
 }
 
 // entry 表示缓存中的一个条目
 type entry struct {
-	key   uint
 	value []byte
+	key   uint
 }
 
 // NewLRUCache 创建一个新的 LRU 缓存

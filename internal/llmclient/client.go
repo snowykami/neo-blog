@@ -34,8 +34,8 @@ var (
 
 // StatusError 接口返回非 200：状态码与少量响应内容
 type StatusError struct {
-	Code    int
 	Message string
+	Code    int
 }
 
 func (e *StatusError) Error() string {
@@ -89,9 +89,9 @@ func ParseUsage(data []byte) (prompt, cached, completion int) {
 
 // VisionImage 已读取、可以发给模型的图片
 type VisionImage struct {
-	Index   int    // 对应正文中第几张图（从 1 开始）
 	Alt     string // 替代文本
 	DataURL string // data:<mime>;base64,...
+	Index   int    // 对应正文中第几张图（从 1 开始）
 	Size    int    // 原始字节数
 }
 

@@ -87,14 +87,14 @@ const (
 )
 
 type searchSyncItem struct {
-	kind searchTaskKind
-	id   uint
 	fn   func()
+	id   uint
+	kind searchTaskKind
 }
 
 type pendingPostSync struct {
-	syncComments bool
 	authorIDs    []uint
+	syncComments bool
 }
 
 type pendingPageSync struct {
@@ -103,22 +103,24 @@ type pendingPageSync struct {
 
 // searchSyncQueue 增量索引更新的有界异步队列 + 固定 Worker 池，支持按资源 ID 去重合并尚未执行的任务
 type searchSyncQueue struct {
-	capacity int
-	workers  int
 	execPost func(postID uint, syncComments bool, authorIDs []uint)
 	execPage func(pageID uint, syncComments bool)
 	execCmt  func(commentID uint)
 
-	mu              sync.Mutex
-	running         bool
 	ch              chan searchSyncItem
 	done            chan struct{}
 	pendingPosts    map[uint]*pendingPostSync
 	pendingPages    map[uint]*pendingPageSync
 	pendingComments map[uint]struct{}
 
+	capacity int
+	workers  int
+
 	dropped    atomic.Int64
 	dropWarnAt atomic.Int64
+
+	mu      sync.Mutex
+	running bool
 }
 
 func newSearchSyncQueue(capacity, workers int) *searchSyncQueue {
@@ -444,15 +446,10 @@ func onSearchConfigSaved() {
 // ---- 索引文档结构（物理只存公开数据与最小公开字段） ----
 
 type meiliPostDoc struct {
-	ID               uint     `json:"id"`
-	UserID           uint     `json:"user_id"`
-	CategoryID       uint     `json:"category_id"`
-	LabelIDs         []uint   `json:"label_ids"`
 	Title            string   `json:"title"`
 	TitlePinyin      string   `json:"title_pinyin,omitempty"`
 	TitleInitials    string   `json:"title_initials,omitempty"`
 	Slug             string   `json:"slug,omitempty"`
-	Labels           []string `json:"labels,omitempty"`
 	LabelsPinyin     string   `json:"labels_pinyin,omitempty"`
 	LabelsInitials   string   `json:"labels_initials,omitempty"`
 	CategoryName     string   `json:"category_name,omitempty"`
@@ -465,6 +462,11 @@ type meiliPostDoc struct {
 	Description      string   `json:"description,omitempty"`
 	AISummary        string   `json:"ai_summary,omitempty"`
 	PlainContent     string   `json:"plain_content,omitempty"`
+	LabelIDs         []uint   `json:"label_ids"`
+	Labels           []string `json:"labels,omitempty"`
+	ID               uint     `json:"id"`
+	UserID           uint     `json:"user_id"`
+	CategoryID       uint     `json:"category_id"`
 	CreatedAt        int64    `json:"created_at"`
 	UpdatedAt        int64    `json:"updated_at"`
 	Heat             uint64   `json:"heat"`
@@ -474,10 +476,6 @@ type meiliPostDoc struct {
 }
 
 type meiliPageDoc struct {
-	ID            uint   `json:"id"`
-	UserID        uint   `json:"user_id"`
-	ShowInNav     bool   `json:"show_in_nav"`
-	NavOrder      int    `json:"nav_order"`
 	Kind          string `json:"kind"`
 	Title         string `json:"title"`
 	TitlePinyin   string `json:"title_pinyin,omitempty"`
@@ -485,15 +483,16 @@ type meiliPageDoc struct {
 	Slug          string `json:"slug"`
 	Description   string `json:"description,omitempty"`
 	PlainContent  string `json:"plain_content,omitempty"`
+	ID            uint   `json:"id"`
+	UserID        uint   `json:"user_id"`
+	NavOrder      int    `json:"nav_order"`
 	CreatedAt     int64  `json:"created_at"`
 	UpdatedAt     int64  `json:"updated_at"`
+	ShowInNav     bool   `json:"show_in_nav"`
 }
 
 type meiliCommentDoc struct {
-	ID                uint   `json:"id"`
-	UserID            uint   `json:"user_id"`
 	TargetType        string `json:"target_type"`
-	TargetID          uint   `json:"target_id"`
 	Content           string `json:"content"`
 	AuthorUsername    string `json:"author_username,omitempty"`
 	AuthorNickname    string `json:"author_nickname,omitempty"`
@@ -501,17 +500,20 @@ type meiliCommentDoc struct {
 	AuthorInitials    string `json:"author_initials,omitempty"`
 	TargetTitle       string `json:"target_title,omitempty"`
 	TargetTitlePinyin string `json:"target_title_pinyin,omitempty"`
+	ID                uint   `json:"id"`
+	UserID            uint   `json:"user_id"`
+	TargetID          uint   `json:"target_id"`
 	CreatedAt         int64  `json:"created_at"`
 }
 
 // meiliUserDoc 候选用户索引文档：仅含公开可检索字段，绝不包含邮箱、密码、IP 等隐私字段
 type meiliUserDoc struct {
-	ID               uint   `json:"id"`
 	Username         string `json:"username"`
 	Nickname         string `json:"nickname,omitempty"`
 	NicknamePinyin   string `json:"nickname_pinyin,omitempty"`
 	NicknameInitials string `json:"nickname_initials,omitempty"`
 	Role             string `json:"role"`
+	ID               uint   `json:"id"`
 	HasPublicPost    bool   `json:"has_public_post"`
 }
 

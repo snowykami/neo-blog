@@ -150,13 +150,13 @@ type aiWritePrompt struct {
 	title       string
 	description string
 	category    string
-	labels      []string
 	before      string // 插入点 / 选区之前的正文（纯文本，已截断）
 	after       string // 插入点 / 选区之后的正文（纯文本，已截断）
 	selection   string // 润色：选中的内容
-	structured  bool   // 选中内容为保留格式的标记文本（Markdown + 行内 HTML 标签 + 占位符）
-	noContext   bool   // 作者选择不附带全文：润色不给正文，帮写只给插入点附近的片段
 	components  string // 独立成块的帮写可用的组件说明，为空时不允许使用组件
+	labels      []string
+	structured  bool // 选中内容为保留格式的标记文本（Markdown + 行内 HTML 标签 + 占位符）
+	noContext   bool // 作者选择不附带全文：润色不给正文，帮写只给插入点附近的片段
 }
 
 // splitAIWriteDocument 把带标记的正文纯文本拆成前文、选区与后文

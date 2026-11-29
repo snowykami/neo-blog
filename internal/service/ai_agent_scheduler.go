@@ -344,9 +344,9 @@ const (
 )
 
 type aiAgentPendingEvent struct {
+	EnqueuedAt time.Time `json:"enqueued_at"`
 	Kind       string    `json:"kind"`
 	TargetID   uint      `json:"target_id"`
-	EnqueuedAt time.Time `json:"enqueued_at"`
 	Retries    int       `json:"retries"`
 }
 

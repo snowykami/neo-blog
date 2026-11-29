@@ -75,8 +75,8 @@ var (
 )
 
 type inlineMathNode struct {
-	ast.BaseInline
 	latex string
+	ast.BaseInline
 }
 
 func (n *inlineMathNode) Kind() ast.NodeKind { return kindInlineMath }
@@ -86,8 +86,8 @@ func (n *inlineMathNode) Dump(source []byte, level int) {
 }
 
 type blockMathNode struct {
-	ast.BaseBlock
 	latex string
+	ast.BaseBlock
 	// 公式块在源码中的结束位置（闭合 $$ 所在行的行尾）
 	end int
 }

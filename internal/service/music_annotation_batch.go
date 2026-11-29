@@ -43,17 +43,17 @@ const (
 )
 
 type lyricAnnotationBatchRunner struct {
-	// 共享状态键的前缀
-	name        string
 	annotations *lyricAnnotationService
 	// prepare 送去标注的歌词、上下文与模型配置（同单首重新生成）；edited 当前歌词版本的标注是否手动编辑过
-	prepare     func(ctx context.Context, id int64) ([]string, lyricAnnotationInfo, tools.AIConfig, *errs.ServiceError)
-	edited      func(id int64, lines []string) bool
+	prepare func(ctx context.Context, id int64) ([]string, lyricAnnotationInfo, tools.AIConfig, *errs.ServiceError)
+	edited  func(id int64, lines []string) bool
+	// done 一次执行结束时调用（测试用），可为 nil
+	done func()
+	// 共享状态键的前缀
+	name        string
 	concurrency int
 	// leaseTTL 任务令牌的有效期（为 0 时为 lyricAnnotationBatchLeaseTTL，测试时缩短）
 	leaseTTL time.Duration
-	// done 一次执行结束时调用（测试用），可为 nil
-	done func()
 }
 
 var lyricAnnotationBatch = &lyricAnnotationBatchRunner{

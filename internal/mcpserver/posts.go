@@ -51,48 +51,48 @@ var (
 )
 
 type taxonomyRef struct {
-	ID   uint   `json:"id"`
 	Name string `json:"name"`
+	ID   uint   `json:"id"`
 }
 
 type postSummary struct {
-	ID          uint          `json:"id"`
+	CreatedAt   time.Time     `json:"created_at"`
+	UpdatedAt   time.Time     `json:"updated_at"`
+	Category    *taxonomyRef  `json:"category,omitempty"`
 	Title       string        `json:"title"`
 	Slug        string        `json:"slug,omitempty"`
 	Description string        `json:"description,omitempty"`
-	IsPrivate   bool          `json:"is_private" jsonschema:"true when the post is unpublished (only the author and admins can see it)"`
-	Category    *taxonomyRef  `json:"category,omitempty"`
-	Labels      []taxonomyRef `json:"labels"`
 	Author      string        `json:"author"`
-	CreatedAt   time.Time     `json:"created_at"`
-	UpdatedAt   time.Time     `json:"updated_at"`
 	URL         string        `json:"url" jsonschema:"public URL of the post"`
+	Labels      []taxonomyRef `json:"labels"`
+	ID          uint          `json:"id"`
+	IsPrivate   bool          `json:"is_private" jsonschema:"true when the post is unpublished (only the author and admins can see it)"`
 }
 
 type postDetail struct {
+	PinnedUntil   *time.Time `json:"pinned_until,omitempty" jsonschema:"when the pin expires; absent means it stays pinned until removed"`
+	DraftVersion  *uint64    `json:"draft_version,omitempty" jsonschema:"version of the draft (author/admin only); pass it as base_version to update_post"`
+	Cover         string     `json:"cover,omitempty"`
+	Version       string     `json:"version" jsonschema:"which body is returned: draft or published"`
+	ContentFormat string     `json:"content_format"`
+	Content       string     `json:"content"`
+	PreviewURL    string     `json:"preview_url,omitempty" jsonschema:"console page that previews the draft as readers would see it (author/admin only, requires signing in)"`
+	EditURL       string     `json:"edit_url,omitempty" jsonschema:"console editor URL"`
 	postSummary
-	Cover                 string     `json:"cover,omitempty"`
-	Pinned                bool       `json:"pinned" jsonschema:"true when the post is pinned to the top of the home page (only admins can pin, from the web console)"`
-	PinnedUntil           *time.Time `json:"pinned_until,omitempty" jsonschema:"when the pin expires; absent means it stays pinned until removed"`
-	Version               string     `json:"version" jsonschema:"which body is returned: draft or published"`
-	HasUnpublishedChanges bool       `json:"has_unpublished_changes" jsonschema:"the draft differs from the published body"`
-	DraftVersion          *uint64    `json:"draft_version,omitempty" jsonschema:"version of the draft (author/admin only); pass it as base_version to update_post"`
-	ContentFormat         string     `json:"content_format"`
-	Content               string     `json:"content"`
-	PreviewURL            string     `json:"preview_url,omitempty" jsonschema:"console page that previews the draft as readers would see it (author/admin only, requires signing in)"`
-	EditURL               string     `json:"edit_url,omitempty" jsonschema:"console editor URL"`
+	Pinned                bool `json:"pinned" jsonschema:"true when the post is pinned to the top of the home page (only admins can pin, from the web console)"`
+	HasUnpublishedChanges bool `json:"has_unpublished_changes" jsonschema:"the draft differs from the published body"`
 }
 
 type postWriteResult struct {
-	ID           uint   `json:"id"`
 	Title        string `json:"title"`
-	IsPrivate    bool   `json:"is_private"`
-	DraftVersion uint64 `json:"draft_version" jsonschema:"version of the draft after this write; pass it as base_version next time"`
 	URL          string `json:"url" jsonschema:"public URL (only reachable when the post is published)"`
 	PreviewURL   string `json:"preview_url" jsonschema:"console page that previews the draft as readers would see it (requires signing in)"`
 	EditURL      string `json:"edit_url" jsonschema:"console editor URL"`
 	Patched      string `json:"patched,omitempty" jsonschema:"for edit_mode patch: the changed part of the body as now saved, to check the result"`
 	Message      string `json:"message"`
+	ID           uint   `json:"id"`
+	DraftVersion uint64 `json:"draft_version" jsonschema:"version of the draft after this write; pass it as base_version next time"`
+	IsPrivate    bool   `json:"is_private"`
 }
 
 func postURL(post *dto.PostDto) string {
@@ -225,10 +225,10 @@ type listPostsInput struct {
 	Query    string `json:"query,omitempty" jsonschema:"keywords matched against title and body; separate multiple keywords with commas"`
 	Category string `json:"category,omitempty" jsonschema:"only posts in this category (name or slug)"`
 	Label    string `json:"label,omitempty" jsonschema:"only posts with this label (name or slug)"`
-	Mine     bool   `json:"mine,omitempty" jsonschema:"only posts written by the token owner"`
 	OrderBy  string `json:"order_by,omitempty" jsonschema:"sort field, default updated_at (newest first)"`
 	Page     int    `json:"page,omitempty" jsonschema:"page number starting at 1 (default 1)"`
 	Size     int    `json:"size,omitempty" jsonschema:"page size 1-50 (default 20)"`
+	Mine     bool   `json:"mine,omitempty" jsonschema:"only posts written by the token owner"`
 }
 
 type listPostsOutput struct {
@@ -334,16 +334,16 @@ func getPost(ctx context.Context, _ *mcp.CallToolRequest, in getPostInput) (*mcp
 // ---- list_taxonomy ----
 
 type categoryItem struct {
-	ID          uint   `json:"id"`
 	Name        string `json:"name"`
 	Slug        string `json:"slug"`
 	Description string `json:"description,omitempty"`
+	ID          uint   `json:"id"`
 }
 
 type labelItem struct {
-	ID        uint   `json:"id"`
 	Name      string `json:"name"`
 	Slug      string `json:"slug"`
+	ID        uint   `json:"id"`
 	PostCount int64  `json:"post_count"`
 }
 
@@ -436,18 +436,18 @@ func createPost(ctx context.Context, _ *mcp.CallToolRequest, in createPostInput)
 // ---- update_post ----
 
 type updatePostInput struct {
-	PostID        uint    `json:"post_id" jsonschema:"id of the post to update"`
 	Content       *string `json:"content,omitempty" jsonschema:"body content saved as an unpublished draft (readers keep seeing the published version until publish_post); what it does depends on edit_mode. Omit to keep the current draft"`
-	EditMode      string  `json:"edit_mode,omitempty" jsonschema:"how content is applied. patch (preferred for edits): replaces only find_text and keeps the rest of the body exactly as is; append / prepend: adds content to the end / beginning; replace (default): content becomes the whole body and base_version is required"`
-	FindText      string  `json:"find_text,omitempty" jsonschema:"required for patch: the text to replace, copied verbatim from get_post in the same content_format. It must match exactly one place and may span several paragraphs; content is its replacement (empty content deletes it)"`
 	BaseVersion   *uint64 `json:"base_version,omitempty" jsonschema:"draft_version from get_post that your change is based on. Required for replace, optional for other modes. If the draft has changed since, nothing is written and you get draft_conflict"`
-	ContentFormat string  `json:"content_format,omitempty" jsonschema:"format of content and find_text: markdown (default) or html"`
 	Title         *string `json:"title,omitempty"`
 	Description   *string `json:"description,omitempty" jsonschema:"short summary; empty string clears it"`
 	Slug          *string `json:"slug,omitempty" jsonschema:"friendly URL segment; empty string clears it"`
 	Cover         *string `json:"cover,omitempty" jsonschema:"cover image URL; empty string clears it"`
 	CategoryID    *uint   `json:"category_id,omitempty" jsonschema:"category id from list_taxonomy; 0 removes the category"`
+	EditMode      string  `json:"edit_mode,omitempty" jsonschema:"how content is applied. patch (preferred for edits): replaces only find_text and keeps the rest of the body exactly as is; append / prepend: adds content to the end / beginning; replace (default): content becomes the whole body and base_version is required"`
+	FindText      string  `json:"find_text,omitempty" jsonschema:"required for patch: the text to replace, copied verbatim from get_post in the same content_format. It must match exactly one place and may span several paragraphs; content is its replacement (empty content deletes it)"`
+	ContentFormat string  `json:"content_format,omitempty" jsonschema:"format of content and find_text: markdown (default) or html"`
 	LabelIDs      []uint  `json:"label_ids,omitempty" jsonschema:"replaces all labels; [] removes every label"`
+	PostID        uint    `json:"post_id" jsonschema:"id of the post to update"`
 }
 
 func (in *updatePostInput) hasMeta() bool {

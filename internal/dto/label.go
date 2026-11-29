@@ -7,8 +7,8 @@ type LabelBase struct {
 }
 
 type LabelDto struct {
-	ID uint `json:"id"` // 标签ID
 	LabelBase
+	ID        uint  `json:"id"`         // 标签ID
 	PostCount int64 `json:"post_count"` // 该标签下的文章数量
 }
 
@@ -17,6 +17,6 @@ type CreateLabelReq struct {
 }
 
 type UpdateLabelReq struct {
-	ID uint `path:"id" vd:"$>0" json:"id"` // 标签ID
 	LabelBase
+	ID uint `path:"id" vd:"$>0" json:"id"` // 标签ID
 }

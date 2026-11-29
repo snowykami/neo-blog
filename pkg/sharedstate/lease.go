@@ -11,15 +11,15 @@ import (
 // Lease 持有一个带过期时间的键（任务令牌、并发名额等）：持有期间后台按 ttl/3 续期，
 // 进程退出或崩溃后最多 ttl 自动释放，其他实例即可接手；只会续期、释放自己持有的值
 type Lease struct {
-	key   string
-	token string
-	ttl   time.Duration
-	stop  chan struct{}
-	once  sync.Once
+	stop chan struct{}
 	// lost 发现已被他人占用（过期后被其他实例接手）时关闭；renewedAt 最近一次成功占用或续期的时间（UnixNano）
 	lost      chan struct{}
-	lostOnce  sync.Once
+	key       string
+	token     string
+	ttl       time.Duration
 	renewedAt atomic.Int64
+	once      sync.Once
+	lostOnce  sync.Once
 }
 
 // AcquireLease 键不存在时以随机令牌占用并开始续期；已被占用时返回 nil

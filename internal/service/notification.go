@@ -20,29 +20,33 @@ func NewNotificationService() *NotificationService {
 
 // NotificationEvent 一条待写入的互动：谁对什么做了什么，收件人是谁
 type NotificationEvent struct {
-	Type  string      // 见 constant.NotificationType*
 	Actor *model.User // 触发者
 	Owner *model.User // 收件人：被互动内容的作者
 
+	Type string // 见 constant.NotificationType*
+
 	TargetType string // post / comment：被互动的对象
-	TargetID   uint
 
 	SubjectType  string // post / page：互动发生在哪篇文章 / 页面
-	SubjectID    uint
 	SubjectTitle string
 	SubjectSlug  string
 
-	CommentID     uint   // 本次产生的评论（评论 / 回复类事件）
 	Excerpt       string // 本次评论正文
 	QuotedExcerpt string // 被回复 / 被点赞的那条评论正文
 
 	DedupeKey string // 3.3 的去重键
 
+	// AggregateActor 折叠行里本次触发者的昵称（最多保留前两个）
+	AggregateActor string
+	TargetID       uint
+
+	SubjectID uint
+
+	CommentID uint // 本次产生的评论（评论 / 回复类事件）
+
 	// ThreadAggregate 为 true 时这条事件写的是折叠行（comment.thread_replied）：
 	// 不存明细，同一线程同一自然日同一收件人只有一行，后续只累加
 	ThreadAggregate bool
-	// AggregateActor 折叠行里本次触发者的昵称（最多保留前两个）
-	AggregateActor string
 }
 
 // Emit 写入事件与通知行。tx 非空时与业务写在同一个事务里（5.2 方案 A）。

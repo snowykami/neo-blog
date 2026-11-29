@@ -42,9 +42,9 @@ var aiVisionImageTypes = []string{"image/jpeg", "image/png", "image/webp", "imag
 
 // ContentImage 正文中的一张图片
 type ContentImage struct {
-	Index int    // 在正文中是第几张（从 1 开始），与占位 [图N] 对应
 	Src   string // 原始地址
 	Alt   string // 替代文本（已反转义）
+	Index int    // 在正文中是第几张（从 1 开始），与占位 [图N] 对应
 }
 
 // VisionImage 已读取、可以发给模型的图片

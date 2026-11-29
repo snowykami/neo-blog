@@ -24,24 +24,24 @@ const notificationActorMaxRunes = 20
 
 // NotificationFilter 通知列表的筛选条件
 type NotificationFilter struct {
-	UserID     uint
-	OnlyUnread bool
-	Types      []string // 空表示不限类型
 	TimeZone   string   // 收件人时区，用于把点赞归并到自然日
+	Types      []string // 空表示不限类型
+	UserID     uint
 	Page       uint64
 	Size       uint64
+	OnlyUnread bool
 }
 
 // NotificationGroup 一屏里的一行：普通通知是它自己，点赞类是多条明细归并后的一行
 type NotificationGroup struct {
-	// Notification 代表行：普通通知就是它本身，点赞类是组里最新的一条
-	Notification model.Notification
-	Count        int64 // 组内条数，点赞类用于「和另外 N 人」
-	UnreadCount  int64 // 组内未读条数，> 0 即整组显示为未读
 	// ActorNames 聚合行里最新的两个昵称
 	ActorNames []string
 	// Actors 聚合行里最新的最多两位触发者头像信息，顺序与 ActorNames 一致
 	Actors []model.User
+	// Notification 代表行：普通通知就是它本身，点赞类是组里最新的一条
+	Notification model.Notification
+	Count        int64 // 组内条数，点赞类用于「和另外 N 人」
+	UnreadCount  int64 // 组内未读条数，> 0 即整组显示为未读
 }
 
 // CreateEvent 写入互动事件；同一去重键已存在时复用已有事件（取消点赞后再点赞不重复记事件）。

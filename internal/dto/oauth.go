@@ -26,29 +26,29 @@ type OAuthAuthorizationServerMetadata struct {
 // ---- 动态客户端注册（RFC 7591，直接输出标准 JSON） ----
 
 type OAuthClientRegistrationReq struct {
-	RedirectURIs            []string `json:"redirect_uris"`
 	TokenEndpointAuthMethod string   `json:"token_endpoint_auth_method"`
-	GrantTypes              []string `json:"grant_types"`
-	ResponseTypes           []string `json:"response_types"`
 	ClientName              string   `json:"client_name"`
 	ClientURI               string   `json:"client_uri"`
 	LogoURI                 string   `json:"logo_uri"`
 	Scope                   string   `json:"scope"`
+	RedirectURIs            []string `json:"redirect_uris"`
+	GrantTypes              []string `json:"grant_types"`
+	ResponseTypes           []string `json:"response_types"`
 }
 
 type OAuthClientRegistrationResp struct {
+	ClientSecretExpiresAt   *int64   `json:"client_secret_expires_at,omitempty"`
 	ClientID                string   `json:"client_id"`
 	ClientSecret            string   `json:"client_secret,omitempty"`
-	ClientIDIssuedAt        int64    `json:"client_id_issued_at"`
-	ClientSecretExpiresAt   *int64   `json:"client_secret_expires_at,omitempty"`
-	RedirectURIs            []string `json:"redirect_uris"`
 	TokenEndpointAuthMethod string   `json:"token_endpoint_auth_method"`
-	GrantTypes              []string `json:"grant_types"`
-	ResponseTypes           []string `json:"response_types"`
 	ClientName              string   `json:"client_name"`
 	ClientURI               string   `json:"client_uri,omitempty"`
 	LogoURI                 string   `json:"logo_uri,omitempty"`
 	Scope                   string   `json:"scope,omitempty"`
+	RedirectURIs            []string `json:"redirect_uris"`
+	GrantTypes              []string `json:"grant_types"`
+	ResponseTypes           []string `json:"response_types"`
+	ClientIDIssuedAt        int64    `json:"client_id_issued_at"`
 }
 
 // ---- 浏览器授权页内部接口（走 resps 响应封装，供 Next.js /oauth/authorize 页面调用） ----
@@ -77,16 +77,16 @@ type OAuthAuthorizeInfoResp struct {
 }
 
 type OAuthAuthorizeDecisionReq struct {
-	Approve             bool     `json:"approve"`
 	ClientID            string   `json:"client_id"`
 	RedirectURI         string   `json:"redirect_uri"`
 	ResponseType        string   `json:"response_type"`
 	Scope               string   `json:"scope"`
-	Scopes              []string `json:"scopes"`
 	State               string   `json:"state"`
 	CodeChallenge       string   `json:"code_challenge"`
 	CodeChallengeMethod string   `json:"code_challenge_method"`
 	Resource            string   `json:"resource"`
+	Scopes              []string `json:"scopes"`
+	Approve             bool     `json:"approve"`
 }
 
 type OAuthAuthorizeDecisionResp struct {
@@ -110,9 +110,9 @@ type OAuthTokenReq struct {
 type OAuthTokenResp struct {
 	AccessToken  string `json:"access_token"`
 	TokenType    string `json:"token_type"`
-	ExpiresIn    int64  `json:"expires_in"`
 	RefreshToken string `json:"refresh_token,omitempty"`
 	Scope        string `json:"scope"`
+	ExpiresIn    int64  `json:"expires_in"`
 }
 
 type OAuthRevokeReq struct {

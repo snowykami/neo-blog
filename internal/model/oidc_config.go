@@ -19,7 +19,6 @@ type OidcConfig struct {
 	DisplayName      string // 显示名称，例如：轻雪通行证
 	Icon             string // 图标url，为空则使用内置默认图标
 	OidcDiscoveryUrl string // OpenID自动发现URL，例如 ：https://pass.liteyuki.org/.well-known/openid-configuration
-	Enabled          bool   `gorm:"default:true"`   // 是否启用
 	Type             string `gorm:"default:oauth2"` // OIDC类型，默认为oauth2,也可以为misskey
 	// 以下字段为自动获取字段（若提供了oidc发现端点，没有还需手动请求添加），每次更新配置时自动填充
 	Issuer                string
@@ -27,6 +26,7 @@ type OidcConfig struct {
 	TokenEndpoint         string
 	UserinfoEndpoint      string
 	JwksUri               string
+	Enabled               bool `gorm:"default:true"` // 是否启用
 }
 
 type oidcDiscoveryResp struct {
@@ -37,13 +37,13 @@ type oidcDiscoveryResp struct {
 	JwksUri               string `json:"jwks_uri" validate:"required"`
 	// 可选字段
 	RegistrationEndpoint             string   `json:"registration_endpoint,omitempty"`
+	EndSessionEndpoint               string   `json:"end_session_endpoint,omitempty"`
 	ScopesSupported                  []string `json:"scopes_supported,omitempty"`
 	ResponseTypesSupported           []string `json:"response_types_supported,omitempty"`
 	GrantTypesSupported              []string `json:"grant_types_supported,omitempty"`
 	SubjectTypesSupported            []string `json:"subject_types_supported,omitempty"`
 	IdTokenSigningAlgValuesSupported []string `json:"id_token_signing_alg_values_supported,omitempty"`
 	ClaimsSupported                  []string `json:"claims_supported,omitempty"`
-	EndSessionEndpoint               string   `json:"end_session_endpoint,omitempty"`
 }
 
 func updateOidcConfigFromUrl(url string, typ string) (*oidcDiscoveryResp, error) {

@@ -9,6 +9,13 @@ type DashboardReq struct {
 
 // DashboardDto 后台首页：累计数据、区间趋势与环比、内容状态和最近动态
 type DashboardDto struct {
+	Posts   DashboardPostListsDto `json:"posts"`
+	Trend   []DashboardTrendPoint `json:"trend"`
+	Sources []VisitSourceCount    `json:"sources"` // 区间内访问来源排行（不含站内跳转）
+	// 最新评论（含回复），附带所在文章/页面与是否待回复
+	RecentComments []DashboardCommentDto `json:"recent_comments"`
+	Summary        DashboardSummaryDto   `json:"summary"`
+	Content        DashboardContentDto   `json:"content"`
 	// 累计数据
 	TotalPosts    int64 `json:"total_posts"`
 	TotalUsers    int64 `json:"total_users"`
@@ -16,14 +23,7 @@ type DashboardDto struct {
 	TotalViews    int64 `json:"total_views"` // 文章累计浏览量（posts.view_count 之和）
 	TotalFiles    int64 `json:"total_files"`
 
-	Days    int                   `json:"days"`
-	Summary DashboardSummaryDto   `json:"summary"`
-	Trend   []DashboardTrendPoint `json:"trend"`
-	Content DashboardContentDto   `json:"content"`
-	Sources []VisitSourceCount    `json:"sources"` // 区间内访问来源排行（不含站内跳转）
-	Posts   DashboardPostListsDto `json:"posts"`
-	// 最新评论（含回复），附带所在文章/页面与是否待回复
-	RecentComments []DashboardCommentDto `json:"recent_comments"`
+	Days int `json:"days"`
 }
 
 // DashboardMetric 本期与上期（紧邻的同长度区间）的数值，用于计算环比
@@ -73,28 +73,28 @@ type DashboardPostListsDto struct {
 
 // DashboardPostDto 首页列表用的文章摘要，不含正文
 type DashboardPostDto struct {
-	ID           uint      `json:"id"`
-	Title        string    `json:"title"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 	Slug         *string   `json:"slug"`
-	IsPrivate    bool      `json:"is_private"`
-	HasDraft     bool      `json:"has_draft"` // 有尚未发布的修改
+	Title        string    `json:"title"`
+	ID           uint      `json:"id"`
 	ViewCount    int64     `json:"view_count"`
 	LikeCount    int64     `json:"like_count"`
 	CommentCount int64     `json:"comment_count"`
 	Heat         int64     `json:"heat"`
 	PeriodViews  int64     `json:"period_views"` // 区间内访问次数，仅 top 列表有值
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	IsPrivate    bool      `json:"is_private"`
+	HasDraft     bool      `json:"has_draft"` // 有尚未发布的修改
 }
 
 type DashboardCommentDto struct {
-	ID         uint              `json:"id"`
-	Content    string            `json:"content"` // 截断后的评论内容
+	CreatedAt  time.Time         `json:"created_at"`
 	User       *UserDto          `json:"user"`
-	Target     *CommentTargetDto `json:"target"` // 所在文章/页面，已删除时为空
+	Target     *CommentTargetDto `json:"target"`  // 所在文章/页面，已删除时为空
+	Content    string            `json:"content"` // 截断后的评论内容
+	ID         uint              `json:"id"`
 	Depth      int               `json:"depth"`
 	ReplyCount int64             `json:"reply_count"`
 	IsPrivate  bool              `json:"is_private"`
 	Pending    bool              `json:"pending"` // 待回复，规则同 DashboardSummaryDto.PendingComments
-	CreatedAt  time.Time         `json:"created_at"`
 }

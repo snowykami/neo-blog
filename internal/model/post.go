@@ -12,48 +12,48 @@ import (
 
 // TIPS: 每次增加新的可变字段请在更新逻辑中添加对应的空值检验
 type PostBase struct {
-	Category   *Category `gorm:"foreignKey:CategoryID;constraint:OnUpdate:CASCADE,OnDelete:SET NULL;"`
-	CategoryID *uint     `gorm:"index"`
-	Cover      string    `gorm:"type:text"`
+	Category     *Category `gorm:"foreignKey:CategoryID;constraint:OnUpdate:CASCADE,OnDelete:SET NULL;"`
+	CategoryID   *uint     `gorm:"index"`
+	DraftContent *string   `gorm:"type:text"`                   // 草稿内容
+	Slug         *string   `gorm:"type:text;index;uniqueIndex"` // 友好链接
+	Cover        string    `gorm:"type:text"`
 	// 文章专属背景，整体留空时沿用全站背景（见 dto.PostBackgroundDto）
 	BackgroundImage     string  `gorm:"type:text"`        // 背景图地址
-	BackgroundBlur      float64 `gorm:"default:0"`        // 高斯模糊，0-40 px
-	BackgroundOpacity   float64 `gorm:"default:1"`        // 图片不透明度，0-1
-	BackgroundVeil      float64 `gorm:"default:0.72"`     // 蒙版不透明度，0-1
 	BackgroundVeilColor string  `gorm:"type:varchar(64)"` // 蒙版颜色，空表示跟随主题
 	Content             string  `gorm:"type:text"`
 	ContentTheme        string  `gorm:"type:varchar(32);default:''"` // 文章内容主题（正文排版），空表示跟随站点默认
 	Description         string  `gorm:"type:text"`
-	DraftContent        *string `gorm:"type:text"` // 草稿内容
-	IsPrivate           bool    `gorm:"default:false"`
-	IsDraft             bool    `gorm:"not null;default:false"` // 尚未首次发布的新文章，仅后台与预览可见
-	Labels              []Label `gorm:"many2many:post_labels;constraint:OnUpdate:CASCADE,OnDelete:SET NULL;"`
-	Slug                *string `gorm:"type:text;index;uniqueIndex"` // 友好链接
 	Title               string  `gorm:"type:text;not null"`
 	Type                string  `gorm:"type:varchar(20);default:'html'"` // 文章类型，默认为 'markdown'，可为html或其他
+	Labels              []Label `gorm:"many2many:post_labels;constraint:OnUpdate:CASCADE,OnDelete:SET NULL;"`
+	BackgroundBlur      float64 `gorm:"default:0"`    // 高斯模糊，0-40 px
+	BackgroundOpacity   float64 `gorm:"default:1"`    // 图片不透明度，0-1
+	BackgroundVeil      float64 `gorm:"default:0.72"` // 蒙版不透明度，0-1
+	IsPrivate           bool    `gorm:"default:false"`
+	IsDraft             bool    `gorm:"not null;default:false"` // 尚未首次发布的新文章，仅后台与预览可见
 }
 type Post struct {
-	gorm.Model
-	UserID        uint   `gorm:"index"`                                                                       // 发布者的用户ID
-	User          User   `gorm:"foreignKey:UserID;references:ID"`                                             // 关联的用户
-	Collaborators []User `gorm:"many2many:post_collaborators;constraint:OnUpdate:CASCADE,OnDelete:SET NULL;"` // 协作者列表
-	PostBase
 	// 置顶到首页（只有管理员可以设置）：PinnedAt 为置顶时间，越晚越靠前；PinnedUntil 为到期时间，空表示不自动取消
-	PinnedAt     *time.Time `gorm:"index"`
-	PinnedUntil  *time.Time
-	LikeCount    uint64
-	CommentCount uint64
-	ViewCount    uint64
-	Heat         uint64
+	PinnedAt    *time.Time `gorm:"index"`
+	PinnedUntil *time.Time
+	AISummaryAt *time.Time `gorm:"column:ai_summary_at"`
+	gorm.Model
 	// ContentHash 已发布正文的哈希，保存时自动计算，用于判断 AI 摘要是否过期
 	ContentHash string `gorm:"type:varchar(64)"`
 	// Excerpt 已发布正文的纯文本摘要（前 PostExcerptRunes 个字），保存时自动生成：
 	// 列表只读这一列，不必为了摘要读出整篇正文，也不会出现截在标签中间的残缺 HTML
 	Excerpt string `gorm:"type:text"`
 	// AI 摘要：最近一次生成的摘要文本、生成时依据的正文哈希与生成时间
-	AISummary           string     `gorm:"column:ai_summary;type:text"`
-	AISummarySourceHash string     `gorm:"column:ai_summary_source_hash;type:varchar(64)"`
-	AISummaryAt         *time.Time `gorm:"column:ai_summary_at"`
+	AISummary           string `gorm:"column:ai_summary;type:text"`
+	AISummarySourceHash string `gorm:"column:ai_summary_source_hash;type:varchar(64)"`
+	User                User   `gorm:"foreignKey:UserID;references:ID"`                                             // 关联的用户
+	Collaborators       []User `gorm:"many2many:post_collaborators;constraint:OnUpdate:CASCADE,OnDelete:SET NULL;"` // 协作者列表
+	PostBase
+	UserID       uint `gorm:"index"` // 发布者的用户ID
+	LikeCount    uint64
+	CommentCount uint64
+	ViewCount    uint64
+	Heat         uint64
 	// DraftVersion 草稿版本号：每次写入正文（保存草稿或发布）加一，保存时据此校验是否基于最新草稿，避免覆盖他人的修改
 	DraftVersion uint64 `gorm:"not null;default:0"`
 	// HasDraft 是否存在尚未发布的草稿改动，保存时自动计算，避免列表与仪表盘对比大文本列

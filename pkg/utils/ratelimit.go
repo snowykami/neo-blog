@@ -71,8 +71,8 @@ const (
 )
 
 type localCounter struct {
-	count    int64
 	expireAt time.Time // 零值表示不过期
+	count    int64
 }
 
 func (c localCounter) expired(now time.Time) bool {
@@ -81,9 +81,9 @@ func (c localCounter) expired(now time.Time) bool {
 
 // localCounterSet 共享状态不可用时的进程内计数，语义与 sharedstate.Store.Incr 相同（固定窗口，期间再自增不延长）
 type localCounterSet struct {
-	mu        sync.Mutex
-	items     map[string]localCounter
 	lastSweep time.Time
+	items     map[string]localCounter
+	mu        sync.Mutex
 }
 
 var (

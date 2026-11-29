@@ -52,13 +52,13 @@ Reply with strictly one JSON object only:
 {"motion":"plush"}`)
 
 type lyricMotionService struct {
-	name        string
-	initOnce    sync.Once
-	mu          sync.Mutex
 	limiter     *llmclient.Limiter
 	complete    func(ctx context.Context, cfg tools.AIConfig, system, user string) (string, error)
 	concurrency func() int
 	done        func()
+	name        string
+	initOnce    sync.Once
+	mu          sync.Mutex
 }
 
 var lyricMotions = &lyricMotionService{

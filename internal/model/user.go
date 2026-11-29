@@ -11,6 +11,9 @@ import (
 )
 
 type User struct {
+	ShowIPLocation *bool `gorm:"default:true"`  // 是否显示IP归属地
+	ShowLikes      *bool `gorm:"default:false"` // 是否公开点赞记录，默认不公开
+	ShowLocalTime  *bool `gorm:"default:false"` // 是否在主页公开当地时间，默认不公开
 	gorm.Model
 	Username       string `gorm:"uniqueIndex;not null"` // 用户名，唯一
 	Nickname       string `gorm:"default:''"`           // 昵称
@@ -22,16 +25,13 @@ type User struct {
 	Role           constant.Role `gorm:"default:'user'"` // user editor admin
 	Language       string        `gorm:"default:'zh'"`
 	Password       string        // 密码，存储加密后的值
-	ShowIPLocation *bool         `gorm:"default:true"`  // 是否显示IP归属地
-	ShowLikes      *bool         `gorm:"default:false"` // 是否公开点赞记录，默认不公开
-	ShowLocalTime  *bool         `gorm:"default:false"` // 是否在主页公开当地时间，默认不公开
-	TimeZone       string        `gorm:"default:''"`    // IANA 时区，只在公开当地时间时保存，关闭时清空
-	Disabled       bool          `gorm:"default:false"` // 是否被管理员禁用，禁用后无法登录且已有会话失效
-	IsAI           bool          `gorm:"default:false"` // 是否为 AI 用户：由 Agent 驱动、与普通用户同权限，不能密码登录
+	TimeZone       string        `gorm:"default:''"` // IANA 时区，只在公开当地时间时保存，关闭时清空
 	// AI 写作的语言习惯：作者描述自己的口吻，编辑器 AI 写作与 MCP 写作指南会附上；只有本人可读写，不放进任何用户 DTO
 	AIWritingHabit string `gorm:"type:text;default:''"`
 	// 通知偏好（JSON 文本，空表示全默认）：站内 / 邮件允许的类型与 AI 互动开关，只有本人可读写
 	NotificationPrefs string `gorm:"type:text;default:''"`
+	Disabled          bool   `gorm:"default:false"` // 是否被管理员禁用，禁用后无法登录且已有会话失效
+	IsAI              bool   `gorm:"default:false"` // 是否为 AI 用户：由 Agent 驱动、与普通用户同权限，不能密码登录
 }
 
 // ToPublicDto 公开的用户信息（物理不含邮箱等隐私字段，供文章协作者等公开嵌套场景使用）
@@ -137,8 +137,6 @@ func (user *User) GreaterThanEditor() bool {
 
 type UserOpenID struct {
 	gorm.Model
-	UserID            uint   `gorm:"index"`
-	User              User   `gorm:"foreignKey:UserID;references:ID"`
 	Issuer            string `gorm:"uniqueIndex:idx_user_openid_issuer_sub"` // OIDC Issuer
 	Sub               string `gorm:"uniqueIndex:idx_user_openid_issuer_sub"` // OIDC Sub openid
 	Name              string // 昵称，以下每次登录会更新
@@ -149,6 +147,8 @@ type UserOpenID struct {
 	OidcName        string `gorm:"-"` // 关联的OIDC配置名称
 	OidcDisplayName string `gorm:"-"` // 关联的OIDC配置显示名称
 	OidcIcon        string `gorm:"-"` // 关联的OIDC配置图标
+	User            User   `gorm:"foreignKey:UserID;references:ID"`
+	UserID          uint   `gorm:"index"`
 }
 
 func (uo *UserOpenID) ToDto() dto.UserOpenIDDto {

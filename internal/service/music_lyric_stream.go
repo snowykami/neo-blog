@@ -25,20 +25,20 @@ type lyricStreamErrorPayload struct {
 
 // lyricStreamSnapshot 存入 sharedstate 的流式进度快照，供中途加入或断线重连客户端回放历史行
 type lyricStreamSnapshot[T any, M any] struct {
-	Seq    int    `json:"seq"`
-	Status string `json:"status"` // "running" | "done" | "error"
-	Lines  []T    `json:"lines,omitempty"`
 	Meta   *M     `json:"meta,omitempty"`
+	Status string `json:"status"` // "running" | "done" | "error"
 	Error  string `json:"error,omitempty"`
+	Lines  []T    `json:"lines,omitempty"`
+	Seq    int    `json:"seq"`
 }
 
 type lyricAIStreamEvent[T any, M any] struct {
-	Key   string `json:"key"`
-	Type  string `json:"type"` // "line" | "done" | "error" | "resync"
-	Seq   int    `json:"seq,omitempty"`
 	Line  *T     `json:"line,omitempty"`
 	Meta  *M     `json:"meta,omitempty"`
+	Key   string `json:"key"`
+	Type  string `json:"type"` // "line" | "done" | "error" | "resync"
 	Error string `json:"error,omitempty"`
+	Seq   int    `json:"seq,omitempty"`
 }
 
 type lyricStreamSub[T any, M any] struct {
@@ -49,12 +49,12 @@ type lyricStreamSub[T any, M any] struct {
 
 // lyricStreamHub 管理同曲同任务在单实例内的 SSE 订阅分发，并通过 sharedstate 实现跨副本同步与快照回放
 type lyricStreamHub[T any, M any] struct {
-	prefix     string
-	channel    string
-	mu         sync.Mutex
 	subs       map[string]map[chan lyricAIStreamEvent[T, M]]struct{}
 	shutdown   chan struct{}
+	prefix     string
+	channel    string
 	listenOnce sync.Once
+	mu         sync.Mutex
 }
 
 func newLyricStreamHub[T any, M any](prefix string) *lyricStreamHub[T, M] {
@@ -180,9 +180,9 @@ func (h *lyricStreamHub[T, M]) initSnapshot(key string, initial []T, ttl time.Du
 // lyricStreamWriter 仅由单生产者持有，顺序写入进度快照并广播增量行事件
 type lyricStreamWriter[T any, M any] struct {
 	hub      *lyricStreamHub[T, M]
+	snap     *lyricStreamSnapshot[T, M]
 	key      string
 	ttl      time.Duration
-	snap     *lyricStreamSnapshot[T, M]
 	finished bool
 }
 
@@ -367,8 +367,8 @@ func consumeLyricStream[T any, M any](
 // 自动跳过 Markdown 代码围栏、行号前缀与空白分隔，兼容紧凑 NDJSON 与多行格式化单对象。
 type ndjsonLineScanner struct {
 	buf     strings.Builder
-	inObj   bool
 	depth   int
+	inObj   bool
 	inStr   bool
 	escaped bool
 }

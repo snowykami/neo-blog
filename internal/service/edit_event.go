@@ -28,12 +28,12 @@ const (
 
 // EditEvent 编辑事件
 type EditEvent struct {
-	Type       string `json:"type"`
-	TargetType string `json:"target_type"`
-	TargetID   uint   `json:"target_id"`
+	Type         string `json:"type"`
+	TargetType   string `json:"target_type"`
+	APITokenName string `json:"api_token_name,omitempty"`
+	TargetID     uint   `json:"target_id"`
 	// 保存事件：保存后的草稿版本号（只改元信息时为当前版本），以及外部 AI 工具写入时的 Token 名称
 	DraftVersion uint64 `json:"draft_version,omitempty"`
-	APITokenName string `json:"api_token_name,omitempty"`
 }
 
 // EditEventSubscription 一个编辑页的事件订阅，用完必须 Close
@@ -45,11 +45,11 @@ type EditEventSubscription struct {
 }
 
 type editEventHub struct {
-	mu         sync.Mutex
 	subs       map[string]map[chan EditEvent]struct{}
 	shutdown   chan struct{}
 	closeOnce  sync.Once
 	listenOnce sync.Once
+	mu         sync.Mutex
 }
 
 var editEvents = newEditEventHub()

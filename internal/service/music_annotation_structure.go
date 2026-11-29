@@ -307,7 +307,8 @@ func lyricCreditRange(texts []string, title string, artists []string) (head, tai
 // rapid <1.5s p75=8% / p90=19%；units/s p50=2.33 / p90=3.56；held >=1.5s p50=8% / p75=18%；step_cv p50=0.39 / p75=0.46），
 // 让模型客观感知歌词在屏幕上滚动换行的真实物理快慢、段落爆发反差与留白长音比例。
 type lyricPaceSummary struct {
-	Valid          bool
+	Suggested      string
+	RangeHint      string
 	MedianStepSec  float64
 	P25StepSec     float64
 	SurgeRatio     float64
@@ -319,8 +320,7 @@ type lyricPaceSummary struct {
 	LivelyPunctPct int
 	RepeatPct      int
 	StepCV         float64
-	Suggested      string
-	RangeHint      string
+	Valid          bool
 }
 
 func (p lyricPaceSummary) format() string {

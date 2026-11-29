@@ -14,21 +14,21 @@ import (
 
 // sentryEvent 错误事件中用到的字段
 type sentryEvent struct {
-	EventID     string                    `json:"event_id"`
-	Timestamp   json.RawMessage           `json:"timestamp"` // Unix 秒（可带小数）或 RFC 3339 字符串
-	Level       string                    `json:"level"`
-	Platform    string                    `json:"platform"`
-	Release     string                    `json:"release"`
-	Environment string                    `json:"environment"`
-	Message     json.RawMessage           `json:"message"` // 字符串，或 {formatted, message}
 	Logentry    *sentryLogentry           `json:"logentry"`
 	Exception   *sentryExceptionList      `json:"exception"`
-	Breadcrumbs json.RawMessage           `json:"breadcrumbs"` // 数组，或 {values: [...]}
 	Tags        map[string]string         `json:"tags"`
 	Contexts    map[string]map[string]any `json:"contexts"`
 	Extra       map[string]any            `json:"extra"`
 	Request     *sentryRequest            `json:"request"`
 	SDK         *sentrySDK                `json:"sdk"`
+	EventID     string                    `json:"event_id"`
+	Level       string                    `json:"level"`
+	Platform    string                    `json:"platform"`
+	Release     string                    `json:"release"`
+	Environment string                    `json:"environment"`
+	Timestamp   json.RawMessage           `json:"timestamp"`   // Unix 秒（可带小数）或 RFC 3339 字符串
+	Message     json.RawMessage           `json:"message"`     // 字符串，或 {formatted, message}
+	Breadcrumbs json.RawMessage           `json:"breadcrumbs"` // 数组，或 {values: [...]}
 }
 
 type sentryLogentry struct {
@@ -41,15 +41,15 @@ type sentryExceptionList struct {
 }
 
 type sentryException struct {
-	Type       string            `json:"type"`
-	Value      string            `json:"value"`
 	Mechanism  *sentryMechanism  `json:"mechanism,omitempty"`
 	Stacktrace *sentryStacktrace `json:"stacktrace,omitempty"`
+	Type       string            `json:"type"`
+	Value      string            `json:"value"`
 }
 
 type sentryMechanism struct {
-	Type    string `json:"type"`
 	Handled *bool  `json:"handled,omitempty"`
+	Type    string `json:"type"`
 }
 
 type sentryStacktrace struct {
@@ -57,22 +57,22 @@ type sentryStacktrace struct {
 }
 
 type sentryFrame struct {
-	Filename    string   `json:"filename,omitempty"`
-	AbsPath     string   `json:"abs_path,omitempty"`
-	Function    string   `json:"function,omitempty"`
-	Lineno      int      `json:"lineno,omitempty"`
-	Colno       int      `json:"colno,omitempty"`
-	InApp       *bool    `json:"in_app,omitempty"`
-	ContextLine string   `json:"context_line,omitempty"`
+	InApp       *bool  `json:"in_app,omitempty"`
+	Filename    string `json:"filename,omitempty"`
+	AbsPath     string `json:"abs_path,omitempty"`
+	Function    string `json:"function,omitempty"`
+	ContextLine string `json:"context_line,omitempty"`
+	// 还原前的压缩位置（Next 服务端还原源码位置时写入），如 /_next/static/chunks/x.js:1:2345
+	Minified    string   `json:"minified,omitempty"`
 	PreContext  []string `json:"pre_context,omitempty"`
 	PostContext []string `json:"post_context,omitempty"`
-	// 还原前的压缩位置（Next 服务端还原源码位置时写入），如 /_next/static/chunks/x.js:1:2345
-	Minified string `json:"minified,omitempty"`
+	Lineno      int      `json:"lineno,omitempty"`
+	Colno       int      `json:"colno,omitempty"`
 }
 
 type sentryRequest struct {
-	URL     string            `json:"url"`
 	Headers map[string]string `json:"headers"`
+	URL     string            `json:"url"`
 }
 
 type sentrySDK struct {
@@ -81,8 +81,8 @@ type sentrySDK struct {
 }
 
 type envelopeItemHeader struct {
-	Type   string `json:"type"`
 	Length *int   `json:"length"`
+	Type   string `json:"type"`
 }
 
 var errInvalidEnvelope = errors.New("invalid envelope")

@@ -81,11 +81,11 @@ var reservedNonPublicCIDRs = []netip.Prefix{
 
 // OAuthProtocolError 标准 RFC 6749 / RFC 7591 协议错误响应（不包裹 resps 外壳）
 type OAuthProtocolError struct {
-	Status          int
 	Code            string
 	Description     string
 	WWWAuthenticate string
 	RetryAfter      string
+	Status          int
 }
 
 // OAuthBasicCredentials 解析后的 HTTP Basic 客户端凭证
@@ -95,15 +95,15 @@ type OAuthBasicCredentials struct {
 }
 
 type oauthAuthCodeState struct {
+	CreatedAt           time.Time `json:"created_at"`
 	ClientID            string    `json:"client_id"`
 	FamilyID            string    `json:"family_id"`
 	RedirectURI         string    `json:"redirect_uri"`
 	Resource            string    `json:"resource,omitempty"`
-	UserID              uint      `json:"user_id"`
-	Scopes              []string  `json:"scopes"`
 	CodeChallenge       string    `json:"code_challenge"`
 	CodeChallengeMethod string    `json:"code_challenge_method"`
-	CreatedAt           time.Time `json:"created_at"`
+	Scopes              []string  `json:"scopes"`
+	UserID              uint      `json:"user_id"`
 }
 
 type OAuthService struct{}

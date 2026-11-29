@@ -15,10 +15,10 @@ const (
 type AIPrompt struct {
 	gorm.Model
 	Scope       string `gorm:"type:varchar(20);index"`
-	UserID      uint   `gorm:"index"`            // 创建者；个人指令的归属人
 	Mode        string `gorm:"type:varchar(20)"` // write 帮写 / rewrite 润色
 	Label       string `gorm:"type:varchar(100)"`
 	Instruction string `gorm:"type:text"` // 交给模型的要求
+	UserID      uint   `gorm:"index"`     // 创建者；个人指令的归属人
 }
 
 // TableName 显式指定表名，默认命名会把 AIPrompt 拆成 a_iprompts

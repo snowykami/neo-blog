@@ -43,11 +43,11 @@ type lyricTTMLAgent struct {
 // 逐行翻译（送给模型的上下文，没有时为 nil）、多声部独唱列表与来源自带的翻译、音译项数（0～2，排序用）
 type lyricVersionLines struct {
 	Source       string
-	WordTimed    bool
 	Timed        []lyricTimedLine
 	Translations []string
 	Agents       []lyricTTMLAgent
 	Extras       int
+	WordTimed    bool
 }
 
 // Texts 各行的文字（送去标注的歌词）
@@ -231,8 +231,8 @@ func parseTTMLLyrics(raw string) ttmlLyrics {
 	resolver := newTTMLAgentResolver(root)
 
 	type line struct {
-		timed       lyricTimedLine
 		translation string
+		timed       lyricTimedLine
 	}
 	var lines []line
 	walkTTMLWithAgent(root, "", "", func(p *ttmlNode, inheritedAgent string) bool {
@@ -352,12 +352,12 @@ const (
 // - Singer 保持向后兼容（主唱 "" / 第二位及后续独唱 lyricSingerSecond / 合唱 lyricSingerTogether）
 // - Agent 记录原始独唱声部 ID（或 lyricSingerTogether），仅当整首存在多声部（独唱 ≥ 2 或有合唱且有独唱）时由 finalize 返回 Agents 列表
 type ttmlAgentResolver struct {
-	hasDeclared bool
 	groups      map[string]bool
 	names       map[string]string
-	soloOrder   []string
 	soloSet     map[string]bool
 	usedSolo    map[string]bool
+	soloOrder   []string
+	hasDeclared bool
 	usedGroup   bool
 }
 
@@ -741,14 +741,14 @@ type lyricSingerDeclaredAgent struct {
 
 type ttmlStarryExtLine struct {
 	AgentAttr   string
-	HasAgent    bool
 	BgAgentAttr string
+	HasAgent    bool
 	HasBgAgent  bool
 }
 
 type ttmlStarryExtensions struct {
-	Agents     []lyricSingerDeclaredAgent
 	LinesByKey map[string]ttmlStarryExtLine
+	Agents     []lyricSingerDeclaredAgent
 }
 
 type ttmlKeyedLangPair struct {
@@ -757,14 +757,14 @@ type ttmlKeyedLangPair struct {
 }
 
 type ttmlRichLineItem struct {
-	Start         int64
-	Text          string
-	Bg            bool
-	RawAgent      string
-	Words         []string
-	WordTimed     bool
-	OwnRoman      string
 	BuiltInByLang map[string]string
+	Text          string
+	RawAgent      string
+	OwnRoman      string
+	Words         []string
+	Start         int64
+	Bg            bool
+	WordTimed     bool
 }
 
 type ttmlRichDoc struct {
@@ -777,14 +777,14 @@ type ttmlRichDoc struct {
 }
 
 type ttmlRichParsedNode struct {
+	inlineTr   map[string]string
+	bg         *ttmlRichParsedNode
 	text       string
-	words      []string
 	roman      string
+	words      []string
 	start, end int64
 	hasTiming  bool
 	wordTimed  bool
-	inlineTr   map[string]string
-	bg         *ttmlRichParsedNode
 	bgFirst    bool
 }
 

@@ -11,10 +11,10 @@ import (
 
 // LocalFileInfo 本地文件信息实现
 type LocalFileInfo struct {
+	modTime time.Time
 	path    string
 	name    string
 	size    int64
-	modTime time.Time
 	isDir   bool
 }
 
@@ -26,10 +26,10 @@ func (f *LocalFileInfo) IsDir() bool        { return f.isDir }
 
 // LocalReadableFile 本地可读文件
 type LocalReadableFile struct {
+	reader io.Reader // 用于限制读取长度
 	*os.File
 	fileInfo  *LocalFileInfo
-	rangeSize int64     // 用于范围读取时的大小限制
-	reader    io.Reader // 用于限制读取长度
+	rangeSize int64 // 用于范围读取时的大小限制
 }
 
 func (f *LocalReadableFile) Path() string { return f.fileInfo.Path() }

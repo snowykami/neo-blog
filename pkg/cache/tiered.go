@@ -19,25 +19,26 @@ import (
 // Clear 通过版本号让整个命名空间失效（适合「写入相关数据后整组作废」的查询缓存），不需要逐个删除 L2 的键，旧键按过期时间自然淘汰。
 // 共享状态出错（Redis 暂时不可用）时按未命中处理，不影响请求
 type Tiered struct {
-	name     string
-	maxItems int
-	maxBytes int64
+	// checkedAt 上次从 L2 读取版本号的时间：通知丢失时最多 versionCheckEvery 后发现版本变化
+	checkedAt time.Time
+	items     map[string]*list.Element
+	order     *list.List
+	name      string
+	maxItems  int
+	maxBytes  int64
 	// localTTL 共享时 L1 条目最多保留的时间（见 WithLocalTTL）
 	localTTL time.Duration
 
-	mu      sync.Mutex
-	items   map[string]*list.Element
-	order   *list.List
 	bytes   int64
 	version int64
-	// checkedAt 上次从 L2 读取版本号的时间：通知丢失时最多 versionCheckEvery 后发现版本变化
-	checkedAt time.Time
+
+	mu sync.Mutex
 }
 
 type tieredEntry struct {
+	expiresAt time.Time
 	key       string
 	value     []byte
-	expiresAt time.Time
 }
 
 const (

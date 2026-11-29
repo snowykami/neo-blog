@@ -9,13 +9,13 @@ import "time"
 // Source 为生成时全站歌词版本的具体来源（如 ttml-amll、ncm-yrc，旧数据为空），只作记录：标注按歌词文本哈希查找，文本相同的来源共用一份。
 // Phrases 为 Data 中短语（特效）的总数，写入 Data 时同步计算：后台列表只读这些短列，不读 Data
 type LyricAnnotation struct {
-	ID        uint   `gorm:"primaryKey"`
-	SongID    int64  `gorm:"not null;uniqueIndex:idx_lyric_annotation_song_hash"`
+	CreatedAt time.Time
+	EditedAt  *time.Time
 	LyricHash string `gorm:"type:varchar(64);not null;uniqueIndex:idx_lyric_annotation_song_hash"`
 	Data      string `gorm:"type:text;not null"`
 	Model     string `gorm:"type:varchar(128)"`
 	Source    string `gorm:"type:varchar(32);not null;default:''"`
+	ID        uint   `gorm:"primaryKey"`
+	SongID    int64  `gorm:"not null;uniqueIndex:idx_lyric_annotation_song_hash"`
 	Phrases   int    `gorm:"not null;default:0"`
-	CreatedAt time.Time
-	EditedAt  *time.Time
 }

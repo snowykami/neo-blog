@@ -12,9 +12,9 @@ import (
 
 // PublicCommentWithTarget 公开评论及其所属公开宿主（文章或页面）的标题与 slug，供索引构建与聚合检索展示
 type PublicCommentWithTarget struct {
-	Comment     model.Comment
-	TargetTitle string
 	TargetSlug  *string
+	TargetTitle string
+	Comment     model.Comment
 }
 
 // ListPublicPostsAfter 按主键游标分批读取公开文章（含正文、作者、分类与标签），用于全量构建索引
@@ -183,8 +183,8 @@ func attachCommentTargetsDB(d *gorm.DB, comments []model.Comment) ([]PublicComme
 		}
 	}
 	type targetMeta struct {
-		title string
 		slug  *string
+		title string
 	}
 	postMap := make(map[uint]targetMeta, len(postIDs))
 	if len(postIDs) > 0 {
