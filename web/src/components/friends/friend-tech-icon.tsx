@@ -1,7 +1,103 @@
-import type { SVGProps } from 'react'
+/* eslint-disable next/no-img-element -- 友链技术栈静态 SVG / 预压缩 WebP 贴纸仅在浮层展开时按需加载，直接走同源静态缓存而不经 /_next/image 重编码 */
 import type { FriendTechCategory } from '@/models/friend'
 import { BookOpenIcon, CloudIcon, LayersIcon, ServerIcon } from 'lucide-react'
+import { useId } from 'react'
 import { cn } from '@/lib/utils'
+
+/**
+ * 友链技术栈图标资源与授权说明：
+ * 1. VTuber 风格贴纸（来自 https://vtuber-style-logos.vercel.app/ 与 Liteyuki 官方）：
+ *    - Cloudflare / GitHub / Next.js / React / Vue：作者 SAWARATSUKI（KawaiiLogos / ServiceLogos），仅限个人与非商业用途（禁止商品化及 AI 训练）
+ *    - Svelte（用于 SvelteKit）：作者 mkpoli（VTuber-Styled-Logos），CC0 1.0 公共领域贡献
+ *    - Liteyuki：轻雪工作室（Liteyuki Studio）官方贴纸标志
+ * 2. 官方矢量图标（SVG）：各品牌 / 开源项目官方矢量徽标（部分暗色敏感单色徽标内联以适配 currentColor）
+ * 3. 官方标量图标（预裁切压缩 WebP）：仅用于无官方方形矢量源的项目（EdgeOne、OpenResty、Tengine、LiteSpeed、Halo、VuePress、Gridea）
+ */
+
+export interface FriendTechVisualMeta {
+  /** 是否为本身已包含品牌字样的横幅贴纸/字标（渲染时展示贴纸本身，不重复堆叠同名纯文本） */
+  isWordmarkBadge: boolean
+  /** 横幅贴纸对应子产品时的简短可见后缀（如 GitHub -> Pages，Svelte -> Kit） */
+  badgeSuffix?: string
+  /** 搭配 badgeSuffix 使用的无障碍前缀，确保 DOM textContent 与读屏完整还原原名称 */
+  srPrefix?: string
+  /** 横幅贴纸在胶囊内的推荐高度类名 */
+  badgeHeightClass?: string
+}
+
+interface StaticTechLogoEntry {
+  src: string
+  width: number
+  height: number
+  meta?: FriendTechVisualMeta
+}
+
+const VTUBER_EXACT_META: FriendTechVisualMeta = {
+  isWordmarkBadge: true,
+  badgeHeightClass: 'h-5 w-auto',
+}
+
+const STATIC_TECH_LOGOS: Record<string, StaticTechLogoEntry> = {
+  // ── Tier 1: VTuber 风格贴纸 ──
+  'cloudflare': { src: '/tech-logos/cloudflare.webp', width: 192, height: 88, meta: VTUBER_EXACT_META },
+  'github-pages': {
+    src: '/tech-logos/github-pages.webp',
+    width: 169,
+    height: 88,
+    meta: { isWordmarkBadge: true, srPrefix: 'GitHub ', badgeSuffix: 'Pages', badgeHeightClass: 'h-5 w-auto' },
+  },
+  'liteyuki': { src: '/tech-logos/liteyuki.webp', width: 136, height: 88, meta: VTUBER_EXACT_META },
+  'nextjs': { src: '/tech-logos/nextjs.webp', width: 140, height: 88, meta: VTUBER_EXACT_META },
+  'sveltekit': {
+    src: '/tech-logos/sveltekit.svg',
+    width: 483,
+    height: 239,
+    meta: { isWordmarkBadge: true, srPrefix: 'Svelte', badgeSuffix: 'Kit', badgeHeightClass: 'h-5 w-auto' },
+  },
+  'react': { src: '/tech-logos/react.webp', width: 173, height: 88, meta: VTUBER_EXACT_META },
+  'vue': { src: '/tech-logos/vue.webp', width: 170, height: 88, meta: VTUBER_EXACT_META },
+
+  // ── Tier 2: 官方多色矢量 SVG ──
+  'netlify': { src: '/tech-logos/netlify.svg', width: 16, height: 16 },
+  'cloudfront': { src: '/tech-logos/cloudfront.svg', width: 16, height: 16 },
+  'aliyun-cdn': { src: '/tech-logos/aliyun-cdn.svg', width: 16, height: 16 },
+  'tencent-cdn': { src: '/tech-logos/tencent-cdn.svg', width: 16, height: 16 },
+  'nginx': { src: '/tech-logos/nginx.svg', width: 16, height: 16 },
+  'traefik': { src: '/tech-logos/traefik.svg', width: 16, height: 16 },
+  'apache': { src: '/tech-logos/apache.svg', width: 16, height: 16 },
+  'envoy': { src: '/tech-logos/envoy.svg', width: 16, height: 16 },
+  'hexo': { src: '/tech-logos/hexo.svg', width: 16, height: 16 },
+  'hugo': { src: '/tech-logos/hugo.svg', width: 16, height: 16 },
+  'wordpress': { src: '/tech-logos/wordpress.svg', width: 16, height: 16 },
+  'mix-space': { src: '/tech-logos/mix-space.svg', width: 16, height: 16 },
+  'vitepress': { src: '/tech-logos/vitepress.svg', width: 16, height: 16 },
+  'jekyll': { src: '/tech-logos/jekyll.svg', width: 16, height: 16 },
+  'docusaurus': { src: '/tech-logos/docusaurus.svg', width: 16, height: 16 },
+  'notion-next': { src: '/tech-logos/notion-next.svg', width: 16, height: 16 },
+  'nuxt': { src: '/tech-logos/nuxt.svg', width: 16, height: 16 },
+  'jquery': { src: '/tech-logos/jquery.svg', width: 16, height: 16 },
+
+  // ── Tier 3: 官方预裁切压缩 WebP 标量图标 ──
+  'edgeone': { src: '/tech-logos/edgeone.webp', width: 64, height: 64 },
+  'openresty': { src: '/tech-logos/openresty.webp', width: 64, height: 64 },
+  'tengine': {
+    src: '/tech-logos/tengine.webp',
+    width: 194,
+    height: 48,
+    meta: { isWordmarkBadge: true, badgeHeightClass: 'h-3.5 w-auto' },
+  },
+  'litespeed': { src: '/tech-logos/litespeed.webp', width: 64, height: 64 },
+  'halo': { src: '/tech-logos/halo.webp', width: 64, height: 64 },
+  'vuepress': { src: '/tech-logos/vuepress.webp', width: 64, height: 64 },
+  'gridea': { src: '/tech-logos/gridea.webp', width: 64, height: 64 },
+}
+
+const DEFAULT_TECH_META: FriendTechVisualMeta = { isWordmarkBadge: false }
+
+export function getFriendTechVisualMeta(id: string): FriendTechVisualMeta {
+  const key = id.trim().toLowerCase()
+  return STATIC_TECH_LOGOS[key]?.meta ?? DEFAULT_TECH_META
+}
 
 interface FriendTechIconProps {
   id: string
@@ -9,321 +105,130 @@ interface FriendTechIconProps {
   className?: string
 }
 
-function BaseSvg({ className, children, ...props }: SVGProps<SVGSVGElement>) {
+function AstroOfficialSvg({ className }: { className?: string }) {
+  const gradId = useId()
+  return (
+    <svg
+      viewBox="0 0 256 323"
+      fill="none"
+      aria-hidden="true"
+      className={cn('size-3.5 shrink-0', className)}
+    >
+      <defs>
+        <linearGradient id={gradId} x1="0%" y1="91.3%" x2="116.8%" y2="41.1%">
+          <stop stopColor="#D83333" offset="0%" />
+          <stop stopColor="#F041FF" offset="100%" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M83.26 275.04c-14.59-13.34-18.85-41.36-12.77-61.65 10.54 12.8 25.14 16.85 40.27 19.13 23.35 3.54 46.28 2.22 67.97-8.46 2.48-1.22 4.77-2.84 7.48-4.49 2.04 5.9 2.57 11.87 1.86 17.93-1.73 14.78-9.08 26.2-20.78 34.85-4.68 3.46-9.63 6.55-14.46 9.82-14.83 10.02-18.85 21.78-13.27 38.89.13.42.25.83.55 1.85-7.58-3.39-13.11-8.33-17.33-14.82-4.45-6.85-6.57-14.43-6.68-22.63-.06-3.99-.06-8.02-.59-11.95-1.31-9.59-5.82-13.88-14.3-14.13-8.7-.25-15.59 5.13-17.41 13.6-.14.65-.35 1.3-.55 2.05l.01.01Z"
+        fill={`url(#${gradId})`}
+      />
+      <path
+        d="M0 210s43.2-21.04 86.52-21.04l32.66-101.08c1.22-4.89 4.79-8.21 8.82-8.21 4.03 0 7.6 3.32 8.82 8.21l32.66 101.08C220.79 188.96 256 210 256 210S182.62 10.12 182.48 9.72C180.38 3.81 176.82 0 172.03 0H83.98c-4.79 0-8.2 3.81-10.45 9.72C73.37 10.11 0 210 0 210Z"
+        fill="currentColor"
+      />
+    </svg>
+  )
+}
+
+function NeoBlogOfficialSvg({ className }: { className?: string }) {
+  const gradId = useId()
   return (
     <svg
       viewBox="0 0 24 24"
       fill="none"
-      stroke="currentColor"
-      strokeWidth="1.9"
-      strokeLinecap="round"
-      strokeLinejoin="round"
       aria-hidden="true"
       className={cn('size-3.5 shrink-0', className)}
-      {...props}
     >
-      {children}
+      <defs>
+        <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#0ea5e9" />
+          <stop offset="100%" stopColor="#6366f1" />
+        </linearGradient>
+      </defs>
+      <rect x="2" y="2" width="20" height="20" rx="5" fill={`url(#${gradId})`} />
+      <path
+        d="M7.6 16.5v-9h2.3l4.2 5.7v-5.7h2.3v9h-2.3L9.9 10.8v5.7H7.6Z"
+        fill="#ffffff"
+      />
     </svg>
   )
 }
 
 export function FriendTechIcon({ id, category, className }: FriendTechIconProps) {
   const key = id.trim().toLowerCase()
+  const staticEntry = STATIC_TECH_LOGOS[key]
 
+  if (staticEntry) {
+    const defaultSizeClass = staticEntry.meta?.isWordmarkBadge
+      ? (staticEntry.meta.badgeHeightClass ?? 'h-5 w-auto')
+      : 'size-3.5 object-contain'
+    return (
+      <img
+        src={staticEntry.src}
+        alt=""
+        aria-hidden="true"
+        width={staticEntry.width}
+        height={staticEntry.height}
+        loading="lazy"
+        decoding="async"
+        draggable={false}
+        className={cn('shrink-0 select-none', defaultSizeClass, className)}
+      />
+    )
+  }
+
+  // ── 暗色自适应 currentColor 与精简官方单路径矢量图标 ──
   switch (key) {
-    // ── CDN / 边缘 / WAF ──
-    case 'cloudflare':
-      return (
-        <BaseSvg className={className}>
-          <path d="M17.5 18H6.8a4.3 4.3 0 0 1-.5-8.57A5.8 5.8 0 0 1 17.6 8a3.8 3.8 0 0 1-.1 10Z" />
-          <path d="M14.5 11.5 12.5 15h3l-1.5 3" />
-        </BaseSvg>
-      )
     case 'vercel':
       return (
-        <BaseSvg className={className} fill="currentColor" stroke="none">
-          <path d="M12 4 21 19.5H3L12 4Z" />
-        </BaseSvg>
-      )
-    case 'edgeone':
-      return (
-        <BaseSvg className={className}>
-          <polygon points="12 2.8 20 7.4 20 16.6 12 21.2 4 16.6 4 7.4" />
-          <path d="M13 7.5 9.5 12.5h4L11 16.5" />
-        </BaseSvg>
-      )
-    case 'netlify':
-      return (
-        <BaseSvg className={className}>
-          <polygon points="12 2.8 21.2 12 12 21.2 2.8 12" />
-          <path d="M8.5 15V9l7 6V9" />
-        </BaseSvg>
-      )
-    case 'github-pages':
-      return (
-        <BaseSvg className={className}>
-          <path d="M15 22v-3.5a3.3 3.3 0 0 0-.9-2.6c3-.3 6-1.5 6-6.5a5.1 5.1 0 0 0-1.4-3.5 4.7 4.7 0 0 0-.1-3.5s-1.1-.3-3.6 1.4a12.3 12.3 0 0 0-6 0C6.5 2.1 5.4 2.4 5.4 2.4a4.7 4.7 0 0 0-.1 3.5A5.1 5.1 0 0 0 3.9 9.4c0 5 3 6.2 6 6.5a3.3 3.3 0 0 0-.9 2.6V22" />
-          <path d="M9 18c-4 1.4-4-2.2-6-2.6" />
-        </BaseSvg>
-      )
-    case 'cloudfront':
-      return (
-        <BaseSvg className={className}>
-          <circle cx="12" cy="12" r="9" />
-          <path d="M3.5 12h17" />
-          <path d="M12 3a13.5 13.5 0 0 1 0 18" />
-          <path d="M12 3a13.5 13.5 0 0 0 0 18" />
-        </BaseSvg>
+        <svg viewBox="0 0 256 222" fill="currentColor" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>
+          <polygon points="128 0 256 221.705 0 221.705" />
+        </svg>
       )
     case 'fastly':
       return (
-        <BaseSvg className={className}>
-          <circle cx="12" cy="13" r="8" />
-          <path d="M12 9v4l2.8 1.8" />
-          <path d="M9.5 2.5h5" />
-        </BaseSvg>
-      )
-    case 'aliyun-cdn':
-      return (
-        <BaseSvg className={className}>
-          <path d="M8.5 7H6a3 3 0 0 0-3 3v4a3 3 0 0 0 3 3h2.5" />
-          <path d="M15.5 7H18a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3h-2.5" />
-          <path d="M9 12h6" />
-        </BaseSvg>
-      )
-    case 'tencent-cdn':
-      return (
-        <BaseSvg className={className}>
-          <path d="M17.5 18.5H7a4 4 0 0 1-.4-7.98A5.5 5.5 0 0 1 17.2 9a3.5 3.5 0 0 1 .3 9.5Z" />
-          <path d="M9.5 13.5h5" />
-          <path d="M12 11v5" />
-        </BaseSvg>
+        <svg viewBox="0 0 24 24" fill="#FF282D" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>
+          <path d="M13.919 3.036V1.3h.632V0H9.377v1.3h.631v1.749a10.572 10.572 0 00-8.575 10.384C1.433 19.275 6.17 24 12 24c5.842 0 10.567-4.737 10.567-10.567 0-5.186-3.729-9.486-8.648-10.397zm-1.628 15.826v-.607h-.619v.607c-2.757-.158-4.955-2.38-5.101-5.137h.607v-.62h-.607a5.436 5.436 0 015.101-5.089v.607h.62v-.607a5.435 5.435 0 015.137 5.114h-.607v.619h.607a5.444 5.444 0 01-5.138 5.113zm2.26-7.712l-.39-.389-1.979 1.725a.912.912 0 00-.316-.06c-.534 0-.971.448-.971.995 0 .547.437.996.971.996.535 0 .972-.45.972-.996a.839.839 0 00-.049-.304Z" />
+        </svg>
       )
     case 'deno-deploy':
       return (
-        <BaseSvg className={className}>
-          <circle cx="12" cy="12" r="9" />
-          <circle cx="10" cy="10" r="1" fill="currentColor" stroke="none" />
-          <path d="M14 14c1.5 0 3 1.2 3 3v3" />
-          <path d="M8.5 14.5c1.2.8 2.8.8 4 0" />
-        </BaseSvg>
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>
+          <path d="M12.69.002A7.5 7.5 0 0 0 9.814.51C6.69 1.69 4.064 5.018 3.41 9.627a4.6 4.6 0 0 1-.76-.499.216.216 0 0 0-.334.063c-.487 1.26-.94 4.988.287 8.195 1.012 2.644 4.302 5.957 8.503 6.487.572.08 1.234.127 1.98.127 3.88 0 9.124-.555 9.1-1.6-.01-.537-1.373-.868-3.173-1.046 2.956-2.66 3.519-6.732 2.9-10.13-.613-3.372-2.488-5.708-4.087-7.106C17.517 1.796 15.407.08 12.69.003M11.326 2.73a.793.993 0 0 1 .793.993.793.993 0 0 1-.793.994.793.993 0 0 1-.792-.994.793.993 0 0 1 .792-.993m3.66 0a.793.993 0 0 1 .793.993.793.993 0 0 1-.793.994.793.993 0 0 1-.794-.994.793.993 0 0 1 .794-.993m2.798 3.86a.1.1 0 0 1 .07.026c1.03 1.033 2.22 3.117 2.385 6.027.172 3.035-1.532 7.622-6.568 8.484-5.037.863-8.214-2.32-9.206-4.063-.957-1.676-1.111-3.929-1.001-5.173a.07.07 0 0 1 .045-.06.07.07 0 0 1 .074.017c.695.58 2.778 1.243 3.943 1.339a.17.17 0 0 0 .18-.172c.022-1.336.401-4.7 1.706-5.503a.1.1 0 0 1 .044-.014c1.956-.09 4.486 1.846 5.434 3.175a.17.17 0 0 0 .177.07c.993-.33 2.406-2.779 2.631-4.073a.09.09 0 0 1 .086-.08" />
+        </svg>
       )
     case 'zeabur':
       return (
-        <BaseSvg className={className}>
-          <path d="M5 7h14L7 17h12" />
-        </BaseSvg>
-      )
-
-    // ── Web 服务器 ──
-    case 'nginx':
-    case 'openresty':
-    case 'tengine':
-      return (
-        <BaseSvg className={className}>
-          <polygon points="12 2.6 20.2 7.3 20.2 16.7 12 21.4 3.8 16.7 3.8 7.3" />
-          <path d="M8.8 15.5v-7l6.4 7v-7" />
-        </BaseSvg>
+        <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>
+          <path d="M13.324 18.988H28v6.887H4v-6.887h6.747l9.288-4.976H4V7.125h24v6.887l-14.676 4.976Z" fill="currentColor" />
+          <path d="M19.955 7.125H4v6.887h15.955V7.125Z" fill="#6300FF" />
+          <path d="M27.998 18.988H13.398v6.887h14.6v-6.887Z" fill="#EE430E" />
+        </svg>
       )
     case 'caddy':
       return (
-        <BaseSvg className={className}>
-          <rect x="5" y="11" width="14" height="9" rx="2.2" />
-          <path d="M8 11V7.8a4 4 0 0 1 8 0V11" />
-          <circle cx="12" cy="15.5" r="1.2" fill="currentColor" stroke="none" />
-        </BaseSvg>
+        <svg viewBox="0 0 24 24" fill="#1F88C0" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>
+          <path d="M11.094.47c-.842 0-1.696.092-2.552.288a11.37 11.37 0 0 0-4.87 2.423 10.632 10.632 0 0 0-2.36 2.826A10.132 10.132 0 0 0 .305 8.582c-.398 1.62-.4 3.336-.043 5.048.085.405.183.809.31 1.212a11.85 11.85 0 0 0 1.662 3.729 3.273 3.273 0 0 0-.086.427 3.323 3.323 0 0 0 2.848 3.71 3.279 3.279 0 0 0 1.947-.346c1.045.51 2.17.864 3.339 1.04a11.66 11.66 0 0 0 4.285-.155 11.566 11.566 0 0 0 4.936-2.485 10.643 10.643 0 0 0 2.352-2.894 11.164 11.164 0 0 0 1.356-4.424 11.214 11.214 0 0 0-.498-4.335c.175-.077.338-.175.486-.293.402-.322.693-.794.777-1.342a2.146 2.146 0 0 0-1.79-2.434 2.115 2.115 0 0 0-1.205.171c-.038-.043-.078-.086-.113-.13a11.693 11.693 0 0 0-3.476-2.93 13.348 13.348 0 0 0-1.76-.81 13.55 13.55 0 0 0-2.06-.613A12.121 12.121 0 0 0 11.093.47Zm.714.328c.345-.004.688.01 1.028.042a9.892 9.892 0 0 1 2.743.639c.984.39 1.89.958 2.707 1.632.803.662 1.502 1.45 2.091 2.328.026.039.048.08.07.12a2.12 2.12 0 0 0-.435 2.646c-.158.114-.97.692-1.634 1.183-.414.308-.733.557-.733.557l.581.68s.296-.276.665-.638c.572-.562 1.229-1.233 1.395-1.403a2.122 2.122 0 0 0 1.907.677 11.229 11.229 0 0 1-.013 4.046 11.41 11.41 0 0 1-1.475 3.897 12.343 12.343 0 0 1-2.079 2.587c-1.19 1.125-2.633 2.022-4.306 2.531a10.826 10.826 0 0 1-3.973.484 11.04 11.04 0 0 1-3.057-.652 3.304 3.304 0 0 0 1.417-2.294 3.275 3.275 0 0 0-.294-1.842c.18-.162.403-.363.656-.6 1.015-.955 2.353-2.303 2.353-2.303l-.47-.599s-1.63.972-2.801 1.728c-.307.198-.573.378-.777.517a3.273 3.273 0 0 0-1.516-.611c-1.507-.198-2.927.672-3.487 2.017a10.323 10.323 0 0 1-.695-1.078A10.92 10.92 0 0 1 .728 14.8a10.35 10.35 0 0 1-.2-1.212c-.164-1.653.103-3.258.629-4.754a12.95 12.95 0 0 1 1.087-2.288c.57-.968 1.248-1.872 2.069-2.656A11.013 11.013 0 0 1 11.808.797Zm-.147 3.257a3.838 3.838 0 0 0-3.82 3.82v2.36h-.94c-.751 0-1.377.625-1.377 1.377v3.8h1.46v-3.718h9.354v6.264H10.02v1.46h6.4c.751 0 1.377-.625 1.377-1.377v-6.43c0-.751-.626-1.377-1.377-1.377h-.94v-2.36a3.838 3.838 0 0 0-3.82-3.819zm0 1.46a2.371 2.371 0 0 1 2.36 2.36v2.36H9.3v-2.36a2.372 2.372 0 0 1 2.36-2.36zm10.141.392a1.253 1.253 0 0 1 1.296 1.434c-.049.319-.217.59-.453.78-.266.213-.61.318-.968.264a1.253 1.253 0 0 1-1.045-1.42 1.255 1.255 0 0 1 1.17-1.058zM5.384 17.425a2.02 2.02 0 0 1 1.917 1.298c.116.3.159.628.114.967a2.015 2.015 0 0 1-2.249 1.728 2.016 2.016 0 0 1-1.727-2.25 2.017 2.017 0 0 1 1.945-1.743z" />
+        </svg>
       )
-    case 'traefik':
-      return (
-        <BaseSvg className={className}>
-          <circle cx="6.5" cy="12" r="2.2" />
-          <circle cx="17.5" cy="7" r="2.2" />
-          <circle cx="17.5" cy="17" r="2.2" />
-          <path d="M8.7 11.2 15.3 7.8" />
-          <path d="M8.7 12.8 15.3 16.2" />
-        </BaseSvg>
-      )
-    case 'apache':
-      return (
-        <BaseSvg className={className}>
-          <path d="M18.5 4.5c-4.5 1.5-8.5 5.5-11 11L5 20l4.5-2.5c5.5-2.5 9.5-6.5 11-11l-2-2Z" />
-          <path d="M9.5 14.5 15 9" />
-        </BaseSvg>
-      )
-    case 'litespeed':
-      return (
-        <BaseSvg className={className}>
-          <path d="M13 3 5.5 13.5H12L11 21l7.5-10.5H12L13 3Z" />
-        </BaseSvg>
-      )
-    case 'envoy':
-      return (
-        <BaseSvg className={className}>
-          <polygon points="12 3 21 8.2 21 15.8 12 21 3 15.8 3 8.2" />
-          <circle cx="12" cy="12" r="3" />
-        </BaseSvg>
-      )
-
-    // ── 博客 / CMS 软件 ──
     case 'neo-blog':
-      return (
-        <BaseSvg className={className}>
-          <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" />
-          <path d="M8.5 16V8l7 8V8" />
-        </BaseSvg>
-      )
-    case 'hexo':
-      return (
-        <BaseSvg className={className}>
-          <polygon points="12 2.6 20.2 7.3 20.2 16.7 12 21.4 3.8 16.7 3.8 7.3" />
-          <path d="M9 8.5v7" />
-          <path d="M15 8.5v7" />
-          <path d="M9 12h6" />
-        </BaseSvg>
-      )
-    case 'hugo':
-      return (
-        <BaseSvg className={className}>
-          <polygon points="8.2 3 15.8 3 21 8.2 21 15.8 15.8 21 8.2 21 3 15.8 3 8.2" />
-          <path d="M9 8.5v7" />
-          <path d="M15 8.5v7" />
-          <path d="M9 12h6" />
-        </BaseSvg>
-      )
+      return <NeoBlogOfficialSvg className={className} />
     case 'astro':
-      return (
-        <BaseSvg className={className}>
-          <path d="M12 3.5 5.5 18.5h3.6l1.3-3.2h3.2l1.3 3.2h3.6L12 3.5Z" />
-          <path d="M9.8 19.2c.7 1.3 3.7 1.3 4.4 0" />
-        </BaseSvg>
-      )
-    case 'wordpress':
-      return (
-        <BaseSvg className={className}>
-          <circle cx="12" cy="12" r="9" />
-          <path d="m6.8 8.5 2.7 7.5 2.5-6 2.5 6 2.7-7.5" />
-        </BaseSvg>
-      )
-    case 'halo':
-      return (
-        <BaseSvg className={className}>
-          <ellipse cx="12" cy="7.5" rx="7" ry="2.6" />
-          <path d="M6.5 11.5a6.5 6.5 0 0 0 11 0" />
-          <path d="M8.5 16.5a5 5 0 0 0 7 0" />
-        </BaseSvg>
-      )
+      return <AstroOfficialSvg className={className} />
     case 'typecho':
       return (
-        <BaseSvg className={className}>
-          <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
-          <path d="M8 8.5h8" />
-          <path d="M12 8.5v7.5" />
-        </BaseSvg>
-      )
-    case 'mix-space':
-      return (
-        <BaseSvg className={className}>
-          <circle cx="12" cy="12" r="8.8" />
-          <path d="M7.5 15.5v-6l4.5 4 4.5-4v6" />
-        </BaseSvg>
-      )
-    case 'vitepress':
-    case 'vuepress':
-      return (
-        <BaseSvg className={className}>
-          <path d="M4.5 5.5h6a2.5 2.5 0 0 1 2.5 2.5v11a2 2 0 0 0-2-2h-6.5v-11.5Z" />
-          <path d="M19.5 5.5h-6A2.5 2.5 0 0 0 11 8v11a2 2 0 0 1 2-2h6.5V5.5Z" />
-        </BaseSvg>
+        <svg viewBox="0 0 26 26" fill="currentColor" fillRule="evenodd" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>
+          <path d="M13 26C3.368 26 0 22.631 0 13 0 3.369 3.368 0 13 0s13 3.369 13 13c0 9.631-3.368 13-13 13ZM6 9h14V7H6v2Zm0 5h10v-2H6v2Zm0 5h12v-2H6v2Z" />
+        </svg>
       )
     case 'ghost':
       return (
-        <BaseSvg className={className}>
-          <path d="M12 3a7 7 0 0 0-7 7v9l2.3-1.7L9.7 19 12 17.3 14.3 19l2.4-1.7L19 19v-9a7 7 0 0 0-7-7Z" />
-          <circle cx="9.8" cy="10.5" r="1" fill="currentColor" stroke="none" />
-          <circle cx="14.2" cy="10.5" r="1" fill="currentColor" stroke="none" />
-        </BaseSvg>
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>
+          <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm.256 2.313c2.47.005 5.116 2.008 5.898 2.962l.244.3c1.64 1.994 3.569 4.34 3.569 6.966 0 3.719-2.98 5.808-6.158 7.508-1.433.766-2.98 1.508-4.748 1.508-4.543 0-8.366-3.569-8.366-8.112 0-.706.17-1.425.342-2.15.122-.515.244-1.033.307-1.549.548-4.539 2.967-6.795 8.422-7.408a4.29 4.29 0 01.49-.026Z" />
+        </svg>
       )
-    case 'jekyll':
-      return (
-        <BaseSvg className={className}>
-          <path d="M10 3h4" />
-          <path d="M11 3v4.5L6.5 16.5A3 3 0 0 0 9.2 21h5.6a3 3 0 0 0 2.7-4.5L13 7.5V3" />
-          <path d="M8 15h8" />
-        </BaseSvg>
-      )
-    case 'gridea':
-      return (
-        <BaseSvg className={className}>
-          <circle cx="12" cy="12" r="8.8" />
-          <path d="M15 9.5a3.8 3.8 0 1 0 0 5.2V12h-2.8" />
-        </BaseSvg>
-      )
-    case 'docusaurus':
-      return (
-        <BaseSvg className={className}>
-          <path d="M6 19v-6a6 6 0 0 1 6-6h4a2 2 0 0 1 2 2v3a3 3 0 0 1-3 3h-3v4" />
-          <circle cx="14.5" cy="9.5" r="0.9" fill="currentColor" stroke="none" />
-          <path d="M9 7 7.5 5" />
-          <path d="M12 6.2 11.5 4" />
-        </BaseSvg>
-      )
-    case 'notion-next':
-      return (
-        <BaseSvg className={className}>
-          <rect x="4" y="4" width="16" height="16" rx="2.5" />
-          <path d="M8.8 15.5v-7l6.4 7v-7" />
-        </BaseSvg>
-      )
-
-    // ── 前端框架 ──
-    case 'nextjs':
-      return (
-        <BaseSvg className={className}>
-          <circle cx="12" cy="12" r="9" />
-          <path d="M9 15.5V8.5l8.2 10.2" />
-          <path d="M15 8.5v4.5" />
-        </BaseSvg>
-      )
-    case 'nuxt':
-      return (
-        <BaseSvg className={className}>
-          <path d="M3.2 18.5 9.8 7l6.6 11.5H3.2Z" />
-          <path d="m11.5 18.5 4.2-7.3 5.1 7.3h-9.3Z" />
-        </BaseSvg>
-      )
-    case 'sveltekit':
-      return (
-        <BaseSvg className={className}>
-          <path d="M15.8 5.2a4.2 4.2 0 0 0-5.8-.9L7.6 6a4.2 4.2 0 0 0-.8 6.1 4.2 4.2 0 0 0 .8 5.7 4.2 4.2 0 0 0 5.8.9l2.4-1.7a4.2 4.2 0 0 0 .8-6.1 4.2 4.2 0 0 0-.8-5.7Z" />
-          <path d="M9.5 10.5c1.5-1 3.5-1 5 0" />
-          <path d="M9.5 13.8c1.5 1 3.5 1 5 0" />
-        </BaseSvg>
-      )
-    case 'react':
-      return (
-        <BaseSvg className={className}>
-          <circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none" />
-          <ellipse cx="12" cy="12" rx="9" ry="3.6" />
-          <ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(60 12 12)" />
-          <ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(120 12 12)" />
-        </BaseSvg>
-      )
-    case 'vue':
-      return (
-        <BaseSvg className={className}>
-          <path d="M3.2 5.5 12 20l8.8-14.5h-3.6L12 14.2 6.8 5.5H3.2Z" />
-          <path d="M7.4 5.5 12 13l4.6-7.5" />
-        </BaseSvg>
-      )
-    case 'jquery':
-      return (
-        <BaseSvg className={className}>
-          <path d="M6.5 9.5a6.5 6.5 0 0 0 9.2 9.2" />
-          <path d="M10.2 6.8a5 5 0 0 0 7 7" />
-          <path d="M13.8 4.2a3.4 3.4 0 0 0 4.8 4.8" />
-        </BaseSvg>
-      )
-
     default:
       switch (category) {
         case 'cdn':

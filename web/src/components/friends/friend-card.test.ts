@@ -235,15 +235,19 @@ describe('friend-card 技术栈展示与双端悬浮窗', () => {
 
     const ids = [
       ['cloudflare', 'cdn'],
+      ['liteyuki', 'cdn'],
+      ['github-pages', 'cdn'],
       ['vercel', 'cdn'],
       ['edgeone', 'cdn'],
       ['nginx', 'server'],
+      ['tengine', 'server'],
       ['caddy', 'server'],
       ['hexo', 'cms'],
       ['astro', 'cms'],
       ['wordpress', 'cms'],
       ['halo', 'cms'],
       ['nextjs', 'framework'],
+      ['sveltekit', 'framework'],
       ['vue', 'framework'],
       ['unknown-cdn', 'cdn'],
       ['unknown-cms', 'cms'],
@@ -259,7 +263,7 @@ describe('friend-card 技术栈展示与双端悬浮窗', () => {
       )
     })
 
-    expect(container.querySelectorAll('svg').length).toBe(ids.length)
+    expect(container.querySelectorAll('svg, img').length).toBe(ids.length)
 
     await act(async () => {
       root.unmount()

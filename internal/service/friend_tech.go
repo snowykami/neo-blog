@@ -33,6 +33,7 @@ var friendTechCatalog = map[string]friendTechDef{
 	"tencent-cdn":  {ID: "tencent-cdn", Name: "Tencent CDN", Category: model.FriendTechCategoryCDN, Priority: 18},
 	"deno-deploy":  {ID: "deno-deploy", Name: "Deno Deploy", Category: model.FriendTechCategoryCDN, Priority: 19},
 	"zeabur":       {ID: "zeabur", Name: "Zeabur", Category: model.FriendTechCategoryCDN, Priority: 20},
+	"liteyuki":     {ID: "liteyuki", Name: "Liteyuki", Category: model.FriendTechCategoryCDN, Priority: 21},
 
 	// Web 服务器（category = server）
 	"openresty": {ID: "openresty", Name: "OpenResty", Category: model.FriendTechCategoryServer, Priority: 30},
@@ -105,6 +106,7 @@ var friendTechProbeHeaderAllowlist = []string{
 	"X-Deno-Ray",
 	"X-Zeabur-Request-Id",
 	"X-Zeabur-IP-Country",
+	"X-Liteyuki-Id",
 	"X-LiteSpeed-Cache",
 	"X-Turbo-Charged-By",
 	"X-Envoy-Upstream-Service-Time",
@@ -565,6 +567,9 @@ func detectCDNTechs(headers http.Header, cookieNames []string, add func(string))
 		headers.Get("X-Zeabur-IP-Country") != "" ||
 		containsWordToken(server, "zeabur") {
 		add("zeabur")
+	}
+	if headers.Get("X-Liteyuki-Id") != "" {
+		add("liteyuki")
 	}
 }
 

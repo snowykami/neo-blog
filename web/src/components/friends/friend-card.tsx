@@ -12,7 +12,7 @@ import { InfoIcon, XIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ImageAvatar } from '@/components/common/avatar'
-import { FriendTechIcon } from '@/components/friends/friend-tech-icon'
+import { FriendTechIcon, getFriendTechVisualMeta } from '@/components/friends/friend-tech-icon'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import { FRIEND_TECH_CATEGORIES, resolveFriendPalette } from '@/models/friend'
@@ -338,20 +338,46 @@ function FriendTechPopover({
                 <span className="text-[11px] font-medium text-muted-foreground">
                   {categoryLabel(group.category)}
                 </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {group.items.map(tech => (
-                    <span
-                      key={tech.id}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-muted/45 px-2 py-0.5 text-xs font-medium text-foreground"
-                    >
-                      <FriendTechIcon
-                        id={tech.id}
-                        category={tech.category}
-                        className="size-3.5 text-foreground/80"
-                      />
-                      <span>{tech.name}</span>
-                    </span>
-                  ))}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {group.items.map((tech) => {
+                    const visualMeta = getFriendTechVisualMeta(tech.id)
+                    if (visualMeta.isWordmarkBadge) {
+                      return (
+                        <span
+                          key={tech.id}
+                          title={tech.name}
+                          className="inline-flex min-h-6 items-center gap-1 rounded-md border border-border/70 bg-muted/45 px-1.5 py-0.5 text-xs font-medium text-foreground"
+                        >
+                          <FriendTechIcon
+                            id={tech.id}
+                            category={tech.category}
+                            className={visualMeta.badgeHeightClass}
+                          />
+                          {visualMeta.badgeSuffix
+                            ? (
+                                <>
+                                  <span className="sr-only">{visualMeta.srPrefix}</span>
+                                  <span className="text-[11px] font-medium text-muted-foreground">{visualMeta.badgeSuffix}</span>
+                                </>
+                              )
+                            : <span className="sr-only">{tech.name}</span>}
+                        </span>
+                      )
+                    }
+                    return (
+                      <span
+                        key={tech.id}
+                        className="inline-flex min-h-6 items-center gap-1.5 rounded-md border border-border/70 bg-muted/45 px-2 py-0.5 text-xs font-medium text-foreground"
+                      >
+                        <FriendTechIcon
+                          id={tech.id}
+                          category={tech.category}
+                          className="size-3.5 text-foreground/90"
+                        />
+                        <span>{tech.name}</span>
+                      </span>
+                    )
+                  })}
                 </div>
               </div>
             ))}

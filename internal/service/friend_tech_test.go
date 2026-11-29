@@ -95,6 +95,12 @@ func TestDetectFriendTechStackCategoriesAndImplication(t *testing.T) {
 		if got := techIDs(DetectFriendTechStack(svelteHeader, svelteHTML, false)); !slices.Equal(got, []string{"netlify", "sveltekit"}) {
 			t.Fatalf("sveltekit got %v", got)
 		}
+
+		liteyukiRaw := http.Header{"x-liteyuki-id": []string{"ly-node-hkg-01"}}
+		liteyukiSanitized := cloneFriendTechHeaders(liteyukiRaw)
+		if got := DetectFriendTechStack(liteyukiSanitized, `<html></html>`, false); len(got) != 1 || got[0].ID != "liteyuki" || got[0].Name != "Liteyuki" || got[0].Category != model.FriendTechCategoryCDN {
+			t.Fatalf("liteyuki got %+v", got)
+		}
 	})
 
 	t.Run("Prose text, JSON-LD, cross-origin avatars and third-party widgets never trigger false positives", func(t *testing.T) {
