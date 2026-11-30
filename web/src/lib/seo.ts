@@ -386,7 +386,7 @@ export function buildSiteVerification(siteInfo?: Partial<SiteInfo> | null): Meta
 /**
  * 计算公开页面的 robots 指令：
  * 1. 全站禁止索引（allowIndexing === false） -> noindex, nofollow
- * 2. 非默认语言且策略为 noindex_follow -> noindex, follow
+ * 2. 非默认语言且未开启独立索引（localeMode !== 'independent'） -> noindex, follow（配合 canonical 收敛，防止搜索引擎因 <html lang> 不同忽略跨语种 canonical 而重复收录 /en、/ja、/ko、/zh-hk 首页与列表页）
  * 3. 其余正常开放索引
  */
 export function buildSeoRobots(
@@ -402,7 +402,7 @@ export function buildSeoRobots(
     }
   }
   const localeMode = siteInfo?.seo?.localeIndexMode ?? 'canonical_default'
-  if (resolveRouteLocale(locale) !== routing.defaultLocale && localeMode === 'noindex_follow') {
+  if (resolveRouteLocale(locale) !== routing.defaultLocale && localeMode !== 'independent') {
     return {
       index: false,
       follow: true,

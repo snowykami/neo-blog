@@ -90,6 +90,17 @@ describe('seo helpers', () => {
       googleBot: { index: false, follow: false },
     })
 
+    const defaultConvergeLocale = {
+      ...fallbackSiteInfo,
+      seo: { ...fallbackSiteInfo.seo, allowIndexing: true, localeIndexMode: 'canonical_default' as const },
+    }
+    expect(buildSeoRobots('zh-CN', defaultConvergeLocale)).toEqual({ index: true, follow: true })
+    expect(buildSeoRobots('ko', defaultConvergeLocale)).toEqual({
+      index: false,
+      follow: true,
+      googleBot: { index: false, follow: true },
+    })
+
     const noindexLocale = {
       ...fallbackSiteInfo,
       seo: { ...fallbackSiteInfo.seo, allowIndexing: true, localeIndexMode: 'noindex_follow' as const },
@@ -100,6 +111,12 @@ describe('seo helpers', () => {
       follow: true,
       googleBot: { index: false, follow: true },
     })
+
+    const independentLocale = {
+      ...fallbackSiteInfo,
+      seo: { ...fallbackSiteInfo.seo, allowIndexing: true, localeIndexMode: 'independent' as const },
+    }
+    expect(buildSeoRobots('en', independentLocale)).toEqual({ index: true, follow: true })
   })
 
   it('converges non-default locale canonical to default locale unless independent mode is set', () => {
