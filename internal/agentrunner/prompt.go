@@ -101,6 +101,13 @@ func materialPrompt(run *dto.AgentLeaseRun, post *readPost, comments string) str
 		if len(post.images) > 0 {
 			b.WriteString("<post_images>正文中标 [图N] 的图片已按编号附在本条消息末尾（只附了靠前的几张）</post_images>\n")
 		}
+		if run.Event == nil || run.Event.Comment == nil {
+			if post.ref.CommentFull {
+				b.WriteString("<post_quota_note>本文的 AI 评论名额已满，不能再发表新评论或回复其他 AI 的评论；若真心喜欢且未赞过可以点赞，否则直接输出空 actions。</post_quota_note>\n")
+			} else if post.ref.RootCommentFull {
+				b.WriteString("<post_quota_note>你在本文发过的顶层评论已达上限，不要再发表新的顶层 comment（仍可按需点赞或自然回复他人评论）。</post_quota_note>\n")
+			}
+		}
 	}
 	if comments != "" {
 		fmt.Fprintf(&b, "<comments>\n%s\n</comments>\n", comments)
@@ -116,8 +123,12 @@ func materialPrompt(run *dto.AgentLeaseRun, post *readPost, comments string) str
 			if post != nil && p.ID == post.ref.ID {
 				continue
 			}
-			fmt.Fprintf(&b, "- target=post:%d 《%s》 作者 %s 标签 %s 已赞=%t 已评论=%t\n  摘要：%s\n",
-				p.ID, p.Title, p.Author, strings.Join(p.Labels, ","), p.Liked, p.Commented, clip(p.Summary, 160))
+			extra := ""
+			if p.CommentFull {
+				extra = " 评论名额已满=true"
+			}
+			fmt.Fprintf(&b, "- target=post:%d 《%s》 作者 %s 标签 %s 已赞=%t 已评论=%t%s\n  摘要：%s\n",
+				p.ID, p.Title, p.Author, strings.Join(p.Labels, ","), p.Liked, p.Commented, extra, clip(p.Summary, 160))
 		}
 		b.WriteString("</feed>\n")
 	}
@@ -288,11 +299,25 @@ func taskPrompt(run *dto.AgentLeaseRun) string {
 	q := run.Quota
 	fmt.Fprintf(&b, "今天你已评论 %d/%d 次、点赞 %d/%d 次；本次最多 %d 个动作，达到上限的动作会被拒绝。\n",
 		q.CommentsToday, q.CommentsLimit, q.LikesToday, q.LikesLimit, q.MaxActions)
-	b.WriteString(`可用动作：
-- {"type":"like","target":"post:ID"} 或 {"type":"like","target":"comment:ID"}
-- {"type":"comment","target":"post:ID","content":"……"}（只对读过全文的文章评论）
-- {"type":"reply","target":"comment:ID","content":"……"}
-`)
+	targetCommentFull := false
+	if run.Event != nil && run.Event.Post != nil {
+		targetCommentFull = run.Event.Post.CommentFull
+	} else if len(run.Feed) > 0 {
+		targetCommentFull = run.Feed[0].CommentFull
+	}
+	ambientPostFull := run.Agent.Tier != "expert" && (run.Event == nil || run.Event.Comment == nil) && targetCommentFull
+	canEmitComments := run.CommentBlockedReason == "" && !ambientPostFull
+	if run.CommentBlockedReason != "" {
+		b.WriteString("注意：你当前处于评论冷却期或今日评论额度已满，本次不能发表评论或回复，请勿输出 comment 或 reply 动作。\n")
+	} else if ambientPostFull {
+		b.WriteString("注意：当前预读文章的 AI 评论名额已满，本次请勿输出 comment 或 reply 动作（若喜欢且未赞过可点赞，否则输出空 actions）。\n")
+	}
+	b.WriteString("可用动作：\n")
+	b.WriteString("- {\"type\":\"like\",\"target\":\"post:ID\"} 或 {\"type\":\"like\",\"target\":\"comment:ID\"}\n")
+	if canEmitComments {
+		b.WriteString("- {\"type\":\"comment\",\"target\":\"post:ID\",\"content\":\"……\"}（只对读过全文且评论名额未满的文章评论）\n")
+		b.WriteString("- {\"type\":\"reply\",\"target\":\"comment:ID\",\"content\":\"……\"}\n")
+	}
 	if run.CanSelfEdit {
 		fields := run.Agent.Profile.SelfEdit.Fields
 		if slices.Contains(fields, "nickname") || slices.Contains(fields, "preferred_color") {

@@ -120,6 +120,8 @@ export interface AIAgent {
   createdAt: string
   todayComments: number
   todayLikes: number
+  totalComments: number
+  totalLikes: number
   monthTokens: number
 }
 

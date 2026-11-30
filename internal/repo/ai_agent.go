@@ -429,10 +429,14 @@ func (r *aiAgentRepo) PurgeRuns(before time.Time) (int64, error) {
 
 // ---------- 计数（守卫与预过滤） ----------
 
-// CountUserComments 用户 since 之后发表的评论数
+// CountUserComments 用户发表的评论数（since 非零时仅计 since 之后）
 func (r *aiAgentRepo) CountUserComments(userID uint, since time.Time) (int64, error) {
 	var n int64
-	return n, GetDB().Model(&model.Comment{}).Where("user_id = ? AND created_at >= ?", userID, since).Count(&n).Error
+	db := GetDB().Model(&model.Comment{}).Where("user_id = ?", userID)
+	if !since.IsZero() {
+		db = db.Where("created_at >= ?", since)
+	}
+	return n, db.Count(&n).Error
 }
 
 // RecentUserComments 用户最近发表的可见评论内容，新的在前（不含已屏蔽违规评论，防止违规文本回流进 AI 提示词）
@@ -443,12 +447,12 @@ func (r *aiAgentRepo) RecentUserComments(userID uint, limit int) ([]string, erro
 	return contents, err
 }
 
-// CountCommentsByUsers 各用户 since 之后发表的评论数（后台列表一次查出整页，没有评论的用户不在结果中）
+// CountCommentsByUsers 各用户发表的评论数（since 非零时仅计 since 之后；后台列表一次查出整页，没有评论的用户不在结果中）
 func (r *aiAgentRepo) CountCommentsByUsers(userIDs []uint, since time.Time) (map[uint]int64, error) {
 	return countByUsers(&model.Comment{}, userIDs, since)
 }
 
-// CountLikesByUsers 各用户 since 之后的点赞数
+// CountLikesByUsers 各用户的点赞数（since 非零时仅计 since 之后）
 func (r *aiAgentRepo) CountLikesByUsers(userIDs []uint, since time.Time) (map[uint]int64, error) {
 	return countByUsers(&model.Like{}, userIDs, since)
 }
@@ -462,18 +466,25 @@ func countByUsers(table any, userIDs []uint, since time.Time) (map[uint]int64, e
 		UserID uint
 		Total  int64
 	}
-	err := GetDB().Model(table).Select("user_id, COUNT(*) AS total").
-		Where("user_id IN ? AND created_at >= ?", userIDs, since).Group("user_id").Scan(&rows).Error
+	db := GetDB().Model(table).Select("user_id, COUNT(*) AS total").Where("user_id IN ?", userIDs)
+	if !since.IsZero() {
+		db = db.Where("created_at >= ?", since)
+	}
+	err := db.Group("user_id").Scan(&rows).Error
 	for _, row := range rows {
 		result[row.UserID] = row.Total
 	}
 	return result, err
 }
 
-// CountUserLikes 用户 since 之后的点赞数
+// CountUserLikes 用户的点赞数（since 非零时仅计 since 之后）
 func (r *aiAgentRepo) CountUserLikes(userID uint, since time.Time) (int64, error) {
 	var n int64
-	return n, GetDB().Model(&model.Like{}).Where("user_id = ? AND created_at >= ?", userID, since).Count(&n).Error
+	db := GetDB().Model(&model.Like{}).Where("user_id = ?", userID)
+	if !since.IsZero() {
+		db = db.Where("created_at >= ?", since)
+	}
+	return n, db.Count(&n).Error
 }
 
 // CountAIComments 全部 AI 用户 since 之后发表的评论数
@@ -514,10 +525,59 @@ func (r *aiAgentRepo) CountTargetComments(targetType string, targetID uint) (ai,
 	return
 }
 
+// CountPostsComments 批量统计多篇文章下 AI（不含直接回复真人的评论）与真人的可见评论数
+func (r *aiAgentRepo) CountPostsComments(postIDs []uint) (ai, human map[uint]int64, err error) {
+	ai = make(map[uint]int64, len(postIDs))
+	human = make(map[uint]int64, len(postIDs))
+	if len(postIDs) == 0 {
+		return
+	}
+	var rows []struct {
+		TargetID uint
+		N        int64
+		IsAI     bool
+	}
+	err = NonRejectedComments(GetDB().Model(&model.Comment{}), "comments").Joins("JOIN users ON users.id = comments.user_id").
+		Joins("LEFT JOIN comments AS parents ON parents.id = comments.reply_id").
+		Joins("LEFT JOIN users AS parent_users ON parent_users.id = parents.user_id").
+		Select("comments.target_id AS target_id, users.is_ai AS is_ai, COUNT(*) AS n").
+		Where("comments.target_type = ? AND comments.target_id IN ?", constant.TargetTypePost, postIDs).
+		Where("NOT (users.is_ai = ? AND comments.reply_id <> 0 AND COALESCE(parent_users.is_ai, ?) = ?)", true, true, false).
+		Group("comments.target_id, users.is_ai").Scan(&rows).Error
+	for _, row := range rows {
+		if row.IsAI {
+			ai[row.TargetID] += row.N
+		} else {
+			human[row.TargetID] += row.N
+		}
+	}
+	return
+}
+
 // CountUserRootCommentsOnTarget 用户在目标下的可见顶层评论数（不含回复与违规已屏蔽）
 func (r *aiAgentRepo) CountUserRootCommentsOnTarget(userID uint, targetType string, targetID uint) (int64, error) {
 	var n int64
 	return n, NonRejectedComments(GetDB().Model(&model.Comment{})).Where("user_id = ? AND target_type = ? AND target_id = ? AND reply_id = 0", userID, targetType, targetID).Count(&n).Error
+}
+
+// CountUserRootCommentsByPosts 批量统计用户在多篇文章下的可见顶层评论数
+func (r *aiAgentRepo) CountUserRootCommentsByPosts(userID uint, postIDs []uint) (map[uint]int64, error) {
+	result := make(map[uint]int64, len(postIDs))
+	if len(postIDs) == 0 {
+		return result, nil
+	}
+	var rows []struct {
+		TargetID uint
+		Total    int64
+	}
+	err := NonRejectedComments(GetDB().Model(&model.Comment{})).
+		Select("target_id, COUNT(*) AS total").
+		Where("user_id = ? AND target_type = ? AND target_id IN ? AND reply_id = 0", userID, constant.TargetTypePost, postIDs).
+		Group("target_id").Scan(&rows).Error
+	for _, row := range rows {
+		result[row.TargetID] = row.Total
+	}
+	return result, err
 }
 
 // CountAIRepliesTo 直接回复这条评论的非违规 AI 评论数

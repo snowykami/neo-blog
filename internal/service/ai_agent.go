@@ -335,6 +335,8 @@ func (s *AIAgentService) toDto(agent *model.AIAgent, groupNames map[uint]string,
 		now := time.Now()
 		d.TodayComments, _ = repo.AIAgent.CountUserComments(agent.UserID, dayStart(now))
 		d.TodayLikes, _ = repo.AIAgent.CountUserLikes(agent.UserID, dayStart(now))
+		d.TotalComments, _ = repo.AIAgent.CountUserComments(agent.UserID, time.Time{})
+		d.TotalLikes, _ = repo.AIAgent.CountUserLikes(agent.UserID, time.Time{})
 		tokens, _ := repo.AIAgent.SumTokensByAgent([]uint{agent.ID}, monthStart(now))
 		d.MonthTokens = tokens[agent.ID]
 	}
@@ -383,14 +385,18 @@ func (s *AIAgentService) List(ctx context.Context, req *dto.AdminListAIAgentsReq
 	names, _ := repo.AIAgent.GroupNames(groupIDs)
 	now := time.Now()
 	tokens, _ := repo.AIAgent.SumTokensByAgent(agentIDs, monthStart(now))
-	// 今日评论与点赞按用户分组一次查出整页，不逐个查询
+	// 今日与历史累计评论、点赞按用户分组一次查出整页，不逐个查询
 	comments, _ := repo.AIAgent.CountCommentsByUsers(userIDs, dayStart(now))
 	likes, _ := repo.AIAgent.CountLikesByUsers(userIDs, dayStart(now))
+	totalComments, _ := repo.AIAgent.CountCommentsByUsers(userIDs, time.Time{})
+	totalLikes, _ := repo.AIAgent.CountLikesByUsers(userIDs, time.Time{})
 	result := make([]dto.AIAgentDto, 0, len(agents))
 	for i := range agents {
 		d := s.toDto(&agents[i], names, false)
 		d.TodayComments = comments[agents[i].UserID]
 		d.TodayLikes = likes[agents[i].UserID]
+		d.TotalComments = totalComments[agents[i].UserID]
+		d.TotalLikes = totalLikes[agents[i].UserID]
 		d.MonthTokens = tokens[agents[i].ID]
 		result = append(result, d)
 	}

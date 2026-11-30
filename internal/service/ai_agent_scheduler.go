@@ -169,9 +169,13 @@ func weightedPick[T any](items []T, weight func(T) float64, n int) []T {
 	return result
 }
 
-// feedCandidates 推荐流的候选文章：近期新文章、热门、旧文
+// feedCandidates 推荐流的候选文章及当前评论计数快照：近期新文章、热门、旧文
 type feedCandidates struct {
-	recent, hot, old []model.Post
+	postAICounts    map[uint]int64
+	postHumanCounts map[uint]int64
+	recent          []model.Post
+	hot             []model.Post
+	old             []model.Post
 }
 
 func loadFeedCandidates(now time.Time) feedCandidates {
@@ -179,31 +183,125 @@ func loadFeedCandidates(now time.Time) feedCandidates {
 	c.recent, _ = repo.AIAgent.RecentPublicPosts(now.AddDate(0, 0, -14), 30)
 	c.hot, _ = repo.AIAgent.HotPublicPosts(15)
 	c.old, _ = repo.AIAgent.OldPublicPosts(now.AddDate(0, 0, -60), 10)
+	seen := make(map[uint]bool, len(c.recent)+len(c.hot)+len(c.old))
+	ids := make([]uint, 0, len(c.recent)+len(c.hot)+len(c.old))
+	for _, list := range [][]model.Post{c.recent, c.hot, c.old} {
+		for _, p := range list {
+			if !seen[p.ID] {
+				seen[p.ID] = true
+				ids = append(ids, p.ID)
+			}
+		}
+	}
+	c.postAICounts, c.postHumanCounts, _ = repo.AIAgent.CountPostsComments(ids)
 	return c
 }
 
-// buildFeed 为一个 AI 挑选推荐流：新文章与兴趣匹配优先，按 dig_old_posts 混入旧文
-func buildFeed(c feedCandidates, profile dto.AIAgentProfile, selfUserID uint) []uint {
+// isPostAICommentFull 判断文章的全站 AI 评论名额（顶层评论 + AI 互回）是否已达上限
+func isPostAICommentFull(cfg tools.AIAgentConfig, aiCount, humanCount int64) bool {
+	postCap := max(int64(cfg.CommentsPerPost), int64(float64(humanCount)*cfg.AIRatio))
+	return aiCount >= postCap
+}
+
+// agentCommentBlockReason 判断该 AI 用户此刻是否因全局开关、单日上限或冷却期而完全无法发表任何评论
+func agentCommentBlockReason(agentUserID uint, profile dto.AIAgentProfile, cfg tools.AIAgentConfig, userCommentsToday, globalCommentsToday int64, now time.Time) string {
+	if !tools.CommentEnabled() {
+		return "comment_disabled"
+	}
+	if userCommentsToday >= int64(profile.Limits.CommentsPerDay) {
+		return "agent_daily_comment_limit"
+	}
+	if globalCommentsToday >= int64(cfg.CommentsPerDay) {
+		return "agent_global_comment_limit"
+	}
+	if profile.Limits.CooldownMinutes > 0 {
+		if last, _ := repo.AIAgent.LastCommentAt(agentUserID); last != nil && now.Sub(*last) < time.Duration(profile.Limits.CooldownMinutes)*time.Minute {
+			return "agent_comment_cooldown"
+		}
+	}
+	return ""
+}
+
+// buildFeed 为一个 AI 挑选推荐流：过滤掉「已满评论名额且已点过赞」的无可执行动作文章，避免白耗 Token 空转，
+// 并将仍有评论空间的文章优先置于首位（targetPost），保证预读全文即落入可互动目标
+func buildFeed(c feedCandidates, cfg tools.AIAgentConfig, profile dto.AIAgentProfile, selfUserID uint, canCommentAny, canLikeAny bool) []uint {
 	seen := map[uint]bool{}
-	pool := make([]model.Post, 0, len(c.recent)+len(c.hot)+1)
+	rawPool := make([]model.Post, 0, len(c.recent)+len(c.hot)+1)
 	for _, list := range [][]model.Post{c.recent, c.hot} {
 		for _, p := range list {
 			if !seen[p.ID] && p.UserID != selfUserID {
 				seen[p.ID] = true
-				pool = append(pool, p)
+				rawPool = append(rawPool, p)
 			}
 		}
 	}
 	if len(c.old) > 0 && rand.Float64() < profile.Behavior.DigOldPosts {
 		p := c.old[rand.IntN(len(c.old))]
 		if !seen[p.ID] && p.UserID != selfUserID {
-			pool = append(pool, p)
+			rawPool = append(rawPool, p)
 		}
 	}
-	picked := weightedPick(pool, func(p model.Post) float64 { return 0.15 + topicMatchScore(&p, profile) }, feedSize)
+	if len(rawPool) == 0 {
+		return nil
+	}
+
+	poolIDs := make([]uint, len(rawPool))
+	for i := range rawPool {
+		poolIDs[i] = rawPool[i].ID
+	}
+	_, likedPosts, _ := repo.AIAgent.UserPostInteractions(selfUserID, poolIDs)
+	var rootCounts map[uint]int64
+	if canCommentAny {
+		rootCounts, _ = repo.AIAgent.CountUserRootCommentsByPosts(selfUserID, poolIDs)
+	}
+
+	type scoredPost struct {
+		post   model.Post
+		weight float64
+		tier   int // 2: 可发新顶层评论；1: 顶层已满但未超全站上限且有他人评论可回复；0: 仅剩点赞空间
+	}
+	actionable := make([]scoredPost, 0, len(rawPool))
+	for _, p := range rawPool {
+		aiCnt := c.postAICounts[p.ID]
+		humanCnt := c.postHumanCounts[p.ID]
+		postFull := isPostAICommentFull(cfg, aiCnt, humanCnt)
+		selfRootCnt := rootCounts[p.ID]
+		rootFull := selfRootCnt >= int64(profile.Limits.CommentsPerPost)
+		canFreshRoot := canCommentAny && !postFull && !rootFull
+		canReplyExisting := canCommentAny && !postFull && rootFull &&
+			(humanCnt > 0 || (profile.AIInteraction.Enabled && aiCnt > selfRootCnt))
+		canLike := canLikeAny && !likedPosts[p.ID]
+		if !canFreshRoot && !canReplyExisting && !canLike {
+			continue
+		}
+		base := 0.15 + topicMatchScore(&p, profile)
+		switch {
+		case canFreshRoot:
+			actionable = append(actionable, scoredPost{post: p, weight: base * 4.0, tier: 2})
+		case canReplyExisting:
+			actionable = append(actionable, scoredPost{post: p, weight: base * 1.5, tier: 1})
+		default:
+			actionable = append(actionable, scoredPost{post: p, weight: base * 0.35, tier: 0})
+		}
+	}
+	if len(actionable) == 0 {
+		return nil
+	}
+
+	picked := weightedPick(actionable, func(sp scoredPost) float64 { return sp.weight }, feedSize)
+	// 若抽出的推荐流中存在可评论文章，确保首位（preload 展开全文的 targetPost）为最高可评论层级
+	bestIdx := 0
+	for i := 1; i < len(picked); i++ {
+		if picked[i].tier > picked[bestIdx].tier {
+			bestIdx = i
+		}
+	}
+	if bestIdx > 0 {
+		picked[0], picked[bestIdx] = picked[bestIdx], picked[0]
+	}
 	ids := make([]uint, 0, len(picked))
-	for _, p := range picked {
-		ids = append(ids, p.ID)
+	for _, sp := range picked {
+		ids = append(ids, sp.post.ID)
 	}
 	return ids
 }
@@ -269,6 +367,7 @@ func (s *AIAgentService) Tick(now time.Time) {
 		return
 	}
 	var feeds feedCandidates
+	var globalCommentsToday, globalLikesToday int64
 	feedsLoaded := false
 	today := dayStart(now)
 	runs := make([]model.AgentRun, 0)
@@ -288,9 +387,16 @@ func (s *AIAgentService) Tick(now time.Time) {
 		}
 		if !feedsLoaded {
 			feeds = loadFeedCandidates(now)
+			globalCommentsToday, _ = repo.AIAgent.CountAIComments(today)
+			globalLikesToday, _ = repo.AIAgent.CountAILikes(today)
 			feedsLoaded = true
 		}
-		feed := buildFeed(feeds, c.profile, c.agent.UserID)
+		canCommentAny := agentCommentBlockReason(c.agent.UserID, c.profile, cfg, comments, globalCommentsToday, now) == ""
+		canLikeAny := tools.LikeEnabled() && likes < int64(c.profile.Limits.LikesPerDay) && globalLikesToday < int64(cfg.LikesPerDay)
+		if !canCommentAny && !canLikeAny {
+			continue
+		}
+		feed := buildFeed(feeds, cfg, c.profile, c.agent.UserID, canCommentAny, canLikeAny)
 		if len(feed) == 0 {
 			continue
 		}

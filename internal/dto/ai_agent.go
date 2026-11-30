@@ -94,6 +94,8 @@ type AIAgentDto struct {
 	ID            uint           `json:"id"`
 	TodayComments int64          `json:"today_comments"`
 	TodayLikes    int64          `json:"today_likes"`
+	TotalComments int64          `json:"total_comments"`
+	TotalLikes    int64          `json:"total_likes"`
 	MonthTokens   int64          `json:"month_tokens"`
 }
 
@@ -398,19 +400,21 @@ type UpdateAIAgentGroupStatusReq struct {
 // ---------- worker 领取的运行（见 internal/agentrunner） ----------
 
 type AgentPostRef struct {
-	CreatedAt    time.Time `json:"created_at"`
-	Title        string    `json:"title"`
-	Summary      string    `json:"summary"`
-	Category     string    `json:"category,omitempty"`
-	Author       string    `json:"author"`
-	URL          string    `json:"url"`
-	Labels       []string  `json:"labels"`
-	ID           uint      `json:"id"`
-	AuthorID     uint      `json:"author_id"`
-	CommentCount uint64    `json:"comment_count"`
-	LikeCount    uint64    `json:"like_count"`
-	Commented    bool      `json:"commented"` // 自己是否已评论过
-	Liked        bool      `json:"liked"`     // 自己是否已点过赞
+	CreatedAt       time.Time `json:"created_at"`
+	Title           string    `json:"title"`
+	Summary         string    `json:"summary"`
+	Category        string    `json:"category,omitempty"`
+	Author          string    `json:"author"`
+	URL             string    `json:"url"`
+	Labels          []string  `json:"labels"`
+	ID              uint      `json:"id"`
+	AuthorID        uint      `json:"author_id"`
+	CommentCount    uint64    `json:"comment_count"`
+	LikeCount       uint64    `json:"like_count"`
+	Commented       bool      `json:"commented"`                   // 自己是否已评论过
+	Liked           bool      `json:"liked"`                       // 自己是否已点过赞
+	CommentFull     bool      `json:"comment_full,omitempty"`      // 本文全站 AI 评论名额是否已满
+	RootCommentFull bool      `json:"root_comment_full,omitempty"` // 自己在本文的顶层评论是否已达上限
 }
 
 type AgentCommentRef struct {
@@ -471,21 +475,22 @@ type AgentLeaseQuota struct {
 }
 
 type AgentLeaseRun struct {
-	LeaseExpiresAt time.Time          `json:"lease_expires_at"`
-	Event          *AgentLeaseEvent   `json:"event,omitempty"`
-	LeaseToken     string             `json:"lease_token"`
-	Kind           string             `json:"kind"`
-	Trigger        string             `json:"trigger"`
-	SelfEditHint   string             `json:"self_edit_hint"`
-	Memories       AgentLeaseMemories `json:"memories"`
-	Feed           []AgentPostRef     `json:"feed"`
-	RecentComments []string           `json:"recent_comments"` // 自己最近发过的评论（新的在前），提示词要求不重复开头、句式和观点
-	Agent          AgentLeaseAgent    `json:"agent"`
-	Quota          AgentLeaseQuota    `json:"quota"`
-	RunID          uint               `json:"run_id"`
-	MaxSteps       int                `json:"max_steps"` // 阅读阶段最多调用只读工具的轮数，氛围型为 0
-	DryRun         bool               `json:"dry_run"`
-	CanSelfEdit    bool               `json:"can_self_edit"`
+	LeaseExpiresAt       time.Time          `json:"lease_expires_at"`
+	Event                *AgentLeaseEvent   `json:"event,omitempty"`
+	LeaseToken           string             `json:"lease_token"`
+	Kind                 string             `json:"kind"`
+	Trigger              string             `json:"trigger"`
+	SelfEditHint         string             `json:"self_edit_hint"`
+	CommentBlockedReason string             `json:"comment_blocked_reason,omitempty"`
+	Memories             AgentLeaseMemories `json:"memories"`
+	Feed                 []AgentPostRef     `json:"feed"`
+	RecentComments       []string           `json:"recent_comments"` // 自己最近发过的评论（新的在前），提示词要求不重复开头、句式和观点
+	Agent                AgentLeaseAgent    `json:"agent"`
+	Quota                AgentLeaseQuota    `json:"quota"`
+	RunID                uint               `json:"run_id"`
+	MaxSteps             int                `json:"max_steps"` // 阅读阶段最多调用只读工具的轮数，氛围型为 0
+	DryRun               bool               `json:"dry_run"`
+	CanSelfEdit          bool               `json:"can_self_edit"`
 	// Vision 已开启识图：读文章时把正文图片附给模型；VisionUnsupported 开启了识图但所用模型最近拒收过图片，本次按纯文本阅读
 	Vision            bool `json:"vision"`
 	VisionUnsupported bool `json:"vision_unsupported"`

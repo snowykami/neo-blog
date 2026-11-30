@@ -403,7 +403,10 @@ export function AIAgentsPage() {
                     <TableCell><TierBadge tier={agent.tier} /></TableCell>
                     <TableCell><AgentStatusBadge status={agent.status} reason={agent.pausedReason} /></TableCell>
                     <TableCell className="whitespace-nowrap tabular-nums">
-                      {t('list.today_value', { comments: agent.todayComments, likes: agent.todayLikes })}
+                      <div>{t('list.today_value', { comments: agent.todayComments, likes: agent.todayLikes })}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {t('list.total_value', { comments: agent.totalComments ?? 0, likes: agent.totalLikes ?? 0 })}
+                      </div>
                     </TableCell>
                     <TableCell className="tabular-nums">{compact(agent.monthTokens)}</TableCell>
                     <TableCell className="whitespace-nowrap text-muted-foreground">

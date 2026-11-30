@@ -690,5 +690,38 @@ func (s *AIAgentService) buildLeaseRun(run *model.AgentRun, agent *model.AIAgent
 	leased.Quota.CommentsLimit = profile.Limits.CommentsPerDay
 	leased.Quota.LikesLimit = profile.Limits.LikesPerDay
 	leased.Quota.MaxActions = agentMaxActionsPerRun
+
+	// 非试运行时同步计算单篇评论满额与当前评论冷却/日限额状态，供 Runner 在提示词中提前告知模型避免无效生成
+	if !dryRun {
+		globalCommentsToday, _ := repo.AIAgent.CountAIComments(today)
+		leased.CommentBlockedReason = agentCommentBlockReason(agent.UserID, profile, cfg, leased.Quota.CommentsToday, globalCommentsToday, now)
+
+		postIDSet := make(map[uint]bool, len(leased.Feed)+1)
+		postIDs := make([]uint, 0, len(leased.Feed)+1)
+		for i := range leased.Feed {
+			if id := leased.Feed[i].ID; !postIDSet[id] {
+				postIDSet[id] = true
+				postIDs = append(postIDs, id)
+			}
+		}
+		if leased.Event != nil && leased.Event.Post != nil && !postIDSet[leased.Event.Post.ID] {
+			postIDSet[leased.Event.Post.ID] = true
+			postIDs = append(postIDs, leased.Event.Post.ID)
+		}
+		if len(postIDs) > 0 {
+			aiCounts, humanCounts, _ := repo.AIAgent.CountPostsComments(postIDs)
+			rootCounts, _ := repo.AIAgent.CountUserRootCommentsByPosts(agent.UserID, postIDs)
+			applyCap := func(ref *dto.AgentPostRef) {
+				ref.CommentFull = isPostAICommentFull(cfg, aiCounts[ref.ID], humanCounts[ref.ID])
+				ref.RootCommentFull = rootCounts[ref.ID] >= int64(profile.Limits.CommentsPerPost)
+			}
+			for i := range leased.Feed {
+				applyCap(&leased.Feed[i])
+			}
+			if leased.Event != nil && leased.Event.Post != nil {
+				applyCap(leased.Event.Post)
+			}
+		}
+	}
 	return leased, nil
 }

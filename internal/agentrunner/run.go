@@ -467,6 +467,8 @@ func (e *execution) execute(ctx context.Context, actions []dto.AgentActionDto) [
 			a.Result, a.Detail = "skipped", "profile editing is not allowed"
 		case a.Type == "set_avatar" && !e.imageURLs[a.ImageURL]:
 			a.Result, a.Detail = "skipped", "image_url must come from search_images in this run"
+		case (a.Type == "comment" || a.Type == "reply") && !e.run.DryRun && e.run.CommentBlockedReason != "":
+			a.Result, a.Detail = "skipped", e.run.CommentBlockedReason
 		case (a.Type == "comment" || a.Type == "reply") && commented[a.Target]:
 			a.Result, a.Detail = "skipped", "duplicate comment target"
 		case e.run.DryRun:

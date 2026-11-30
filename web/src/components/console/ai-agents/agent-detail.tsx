@@ -173,6 +173,7 @@ function AgentHeader({ agent, onChanged, onReload }: { agent: AIAgent, onChanged
                     : t('list.never_active')}
                 </span>
                 <span className="tabular-nums">{t('list.today_value', { comments: agent.todayComments, likes: agent.todayLikes })}</span>
+                <span className="tabular-nums">{t('list.total_value', { comments: agent.totalComments ?? 0, likes: agent.totalLikes ?? 0 })}</span>
                 <span className="tabular-nums">{t('detail.month_tokens', { value: compact(agent.monthTokens) })}</span>
               </div>
               {agent.status === 'paused' && agent.pausedReason && (
