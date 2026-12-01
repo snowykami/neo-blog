@@ -99,32 +99,34 @@ export default (phase: string): NextConfig => {
     // 这里兜住轮询失败、CDN 上存着的旧页面（如已改为私密的文章）
     expireTime: 3600,
     experimental: {
-      // 内联关键样式表至首屏 HTML <style>，消除移动端 4G 下 globals.css 外链样式表的额外 RTT 渲染阻塞延迟
-      inlineCss: true,
+      // 生产环境内联关键样式表至首屏 HTML <style>，消除移动端 4G 下 globals.css 外链样式表的额外 RTT 渲染阻塞延迟；
+      // 开发态关闭，避免每次路由切换重复读取并内联大段未压缩 CSS
+      inlineCss: !isDev,
       // 对跨页面高频引用的图标大包开启按需单文件解构（省约 20 KiB），避免 barrel 入口拖入未使用的图标模块。
       // 注意：请勿移除这些包名；前台组件必须保持具名导入（如 `import { Eye } from 'lucide-react'`），
       // 严禁在前台使用 `import * as Icons from 'lucide-react'`（全量图标包约 278 KiB，仅限后台图标选择器异步加载）
       optimizePackageImports: ['lucide-react', 'react-icons', '@radix-ui/react-icons'],
       // 根布局在 [locale] 段下，全站兜底的 404 由 app/global-not-found.tsx 提供（见该文件）
       globalNotFound: true,
-      // 前台链接悬停 / 按下时把预取升级为按链接预取（i18n/navigation.tsx 的 Link 默认开启 unstable_dynamicOnHover）：
+      // 生产环境开启链接悬停 / 按下按链接预取（i18n/navigation.tsx 的 Link 默认开启 unstable_dynamicOnHover）：
       // 局部预取下等同于文档里「悬停时 prefetch={true}」的写法，连同按地址缓存的正文一起取下来，点击即开；
-      // 只进入视口的链接只取所在路由的 App Shell（同一路由共用一份），键盘 / 没悬停到的点击立刻出外壳与骨架
-      dynamicOnHover: true,
+      // 开发态关闭，防止鼠标扫过导航栏或文章列表时同时触发多条未编译路由的并发冷编译把 CPU 堵死
+      dynamicOnHover: !isDev,
       // 访问过的页面 300 秒（5 分钟，与 cacheLife.site.stale 对齐）内再点链接回去直接复用客户端 Router Cache（默认 0）。
       // 页面已对所有人一致，缓存不会串号；后台修改内容时由 hooks/use-public-content-refresh.ts 主动失效。
-      // 开发模式下置 0，避免页面内来回切换命中旧的客户端路由缓存。
+      // 开发态保留 30 秒短缓存：来回切页不必每次重跑服务端静态壳校验，修改代码 HMR 或刷新仍即时生效。
       // 预取内容的缓存时长由 cacheLife 的 stale 决定（见上），不再设 static（它会改写 default 配置的 stale）。
       // 注意：cacheComponents 开启后 Next 16.4 在每层路由段用 <Activity mode="hidden"> 固定保留最近 3 个子段（不受 staleTimes 控制），
       // 首页与文章段分属 (main) 兄弟槽位天然保活；文章详情页重子树由 components/blog-post/post-memory-lru.ts 按 LRU 窗口主动卸载，避免长会话内存累积
       staleTimes: {
-        dynamic: isDev ? 0 : 300,
+        dynamic: isDev ? 30 : 300,
       },
-      // 开发模式下关闭：1) ISR 磁盘落盘；2) 服务端组件跨 HMR 热更新的 fetch 缓存（默认连 no-store 也会被缓存）；
-      // 3) Turbopack 在 .next/dev/cache/turbopack 的跨次启动持久化缓存，避免热载或重生成资源后残留陈旧模块图
+      // 开发态保持关闭 ISR 磁盘落盘，但开启：
+      // 1) serverComponentsHmrCache：修改前端样式/组件触发 HMR 时复用 RSC fetch 响应，不必反复重拉后端；
+      // 2) turbopackFileSystemCacheForDev：跨次启动持久化 Turbopack 模块图缓存（需完全冷重建时删 .next/dev 即可）
       isrFlushToDisk: !isDev,
-      serverComponentsHmrCache: !isDev,
-      turbopackFileSystemCacheForDev: !isDev,
+      serverComponentsHmrCache: true,
+      turbopackFileSystemCacheForDev: true,
     },
     images: {
       formats: ['image/avif', 'image/webp'],

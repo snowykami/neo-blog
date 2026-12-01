@@ -29,20 +29,27 @@ const AppLink = NextLink as ComponentType<ComponentProps<typeof NextLink> & { un
  * 新标签页打开（target="_blank"）走独立文档导航，不共享当前页 Segment Cache，统一默认关闭 RSC 预取；
  * 后台地址不带语言前缀、直接交给 next/link，同样默认悬停升级；非后台的非多语言端点（/api、/rss.xml、/feed 等）默认不预取
  */
+// eslint-disable-next-line node/prefer-global/process
+const IS_DEV = process.env.NODE_ENV === 'development'
+
 export function Link({ href, locale, prefetch, unstable_dynamicOnHover = true, ...props }: LinkProps) {
   const opensInNewTab = props.target === '_blank'
+  // 开发态默认关闭视口/悬停预取（除非调用方显式传 prefetch={true}），避免鼠标扫过导航或列表时并发冷编译多条路由拖慢当前点击；
+  // 生产构建时 IS_DEV 静态折叠为 false，零开销且 100% 保留原有预取策略
+  const devPrefetch = IS_DEV ? prefetch === true : prefetch
+  const devDynamicOnHover = IS_DEV ? false : unstable_dynamicOnHover
   if (typeof href === 'string' && !isLocalizedHref(href)) {
     const isConsole = isConsolePath(href.split(/[?#]/, 1)[0])
-    const resolvedPrefetch = opensInNewTab ? false : (prefetch ?? (isConsole ? undefined : false))
-    const dynamicOnHover = !opensInNewTab && isConsole ? unstable_dynamicOnHover : false
+    const resolvedPrefetch = opensInNewTab ? false : (devPrefetch ?? (isConsole ? undefined : false))
+    const dynamicOnHover = !opensInNewTab && isConsole ? devDynamicOnHover : false
     return <AppLink href={href} prefetch={resolvedPrefetch} unstable_dynamicOnHover={dynamicOnHover} {...props} />
   }
   return (
     <IntlLink
       href={href}
       locale={locale}
-      prefetch={opensInNewTab ? false : prefetch}
-      unstable_dynamicOnHover={opensInNewTab ? false : unstable_dynamicOnHover}
+      prefetch={opensInNewTab ? false : devPrefetch}
+      unstable_dynamicOnHover={opensInNewTab ? false : devDynamicOnHover}
       {...props}
     />
   )
