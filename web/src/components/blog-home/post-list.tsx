@@ -159,6 +159,7 @@ const MemoPostListItem = memo(({
                 sizes="(max-width: 640px) 260px, (max-width: 767px) 360px, 280px"
                 preload={priority}
                 loading={priority ? 'eager' : 'lazy'}
+                decoding={priority ? 'sync' : 'async'}
                 fetchPriority={priority ? 'high' : undefined}
               />
               <span aria-hidden className="post-cover-overlay absolute inset-0 flex items-center justify-center">
