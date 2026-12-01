@@ -84,6 +84,33 @@ const STATIC_TECH_LOGOS: Record<string, StaticTechLogoEntry> = {
   'gridea': { src: '/tech-logos/gridea.webp', width: 64, height: 64 },
 }
 
+// 头像右下角徽标专用：全部强制使用官方近方形代表图标（不使用 VTuber 宽幅贴纸），确保小尺寸圆形徽章内辨识度与暗色对比度
+const OFFICIAL_SQUARE_OVERRIDES: Record<string, StaticTechLogoEntry> = {
+  nextjs: {
+    src: '/tech-logos/nextjs-official.svg',
+    width: 128,
+    height: 128,
+    imgClassName: 'rounded-full dark:invert',
+  },
+  sveltekit: {
+    src: '/tech-logos/svelte-official.svg',
+    width: 128,
+    height: 128,
+  },
+  react: {
+    src: '/tech-logos/react-official.svg',
+    width: 128,
+    height: 128,
+    // 亮色白底徽章上略微压深明度，避免浅青色（#61DAFB）发白
+    imgClassName: 'brightness-[0.82] saturate-125 dark:brightness-100 dark:saturate-100',
+  },
+  vue: {
+    src: '/tech-logos/vue-official.svg',
+    width: 128,
+    height: 128,
+  },
+}
+
 const DEFAULT_TECH_META: FriendTechVisualMeta = { isWordmarkBadge: false }
 
 export function getFriendTechVisualMeta(id: string): FriendTechVisualMeta {
@@ -95,6 +122,8 @@ interface FriendTechIconProps {
   id: string
   category: FriendTechCategory | string
   className?: string
+  /** default：浮层内优先展示 VTuber 贴纸；official：头像徽标强制使用官方近方形代表图标 */
+  variant?: 'default' | 'official'
 }
 
 function AstroOfficialSvg({ className }: { className?: string }) {
@@ -148,14 +177,18 @@ function NeoBlogOfficialSvg({ className }: { className?: string }) {
   )
 }
 
-export function FriendTechIcon({ id, category, className }: FriendTechIconProps) {
+export function FriendTechIcon({ id, category, className, variant = 'default' }: FriendTechIconProps) {
   const key = id.trim().toLowerCase()
-  const staticEntry = STATIC_TECH_LOGOS[key]
+  const staticEntry = variant === 'official'
+    ? (OFFICIAL_SQUARE_OVERRIDES[key] ?? STATIC_TECH_LOGOS[key])
+    : STATIC_TECH_LOGOS[key]
 
   if (staticEntry) {
-    const defaultSizeClass = staticEntry.meta?.isWordmarkBadge
-      ? (staticEntry.meta.badgeHeightClass ?? 'h-4 w-auto')
-      : 'size-3.5 object-contain'
+    const defaultSizeClass = variant === 'official'
+      ? 'size-3 object-contain'
+      : staticEntry.meta?.isWordmarkBadge
+        ? (staticEntry.meta.badgeHeightClass ?? 'h-4 w-auto')
+        : 'size-3.5 object-contain'
     return (
       <img
         src={staticEntry.src}

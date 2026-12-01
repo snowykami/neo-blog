@@ -5,7 +5,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import zhMessages from '@/locales/zh.json'
-import { FriendCard } from './friend-card'
+import { FriendCard, pickFriendAvatarTech } from './friend-card'
 import { FriendTechIcon } from './friend-tech-icon'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -338,6 +338,116 @@ describe('friend-card 技术栈展示与双端悬浮窗', () => {
     expect(container.querySelector('.friend-card-adaptive')?.className).toContain('h-[80px]')
     expect(container.querySelector('.friend-card-hover-date')).toBeNull()
     expect(container.querySelector('.friend-card-meta time')?.textContent).toBe('更新 2025-03')
+
+    await act(async () => {
+      root.unmount()
+    })
+  })
+
+  it('头像右下角徽标优先展示博客 CMS，无 CMS 时回退前端框架并强制使用官方方形图标', async () => {
+    expect(pickFriendAvatarTech([
+      { id: 'cloudflare', name: 'Cloudflare', category: 'cdn' },
+      { id: 'hugo', name: 'Hugo', category: 'cms' },
+      { id: 'react', name: 'React', category: 'framework' },
+    ])?.id).toBe('hugo')
+
+    expect(pickFriendAvatarTech([
+      { id: 'vercel', name: 'Vercel', category: 'cdn' },
+      { id: 'nextjs', name: 'Next.js', category: 'framework' },
+      { id: 'react', name: 'React', category: 'framework' },
+    ])?.id).toBe('nextjs')
+
+    expect(pickFriendAvatarTech([
+      { id: 'cloudflare', name: 'Cloudflare', category: 'cdn' },
+      { id: 'nginx', name: 'Nginx', category: 'server' },
+    ])).toBeNull()
+
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+
+    // 场景 1：无 CMS 时回退 Next.js 前端框架，头像徽标使用官方圆形矢量图标 nextjs-official.svg（非 VTuber 贴纸）
+    await act(async () => {
+      root.render(
+        React.createElement(NextIntlClientProvider, {
+          locale: 'zh',
+          messages: zhMessages,
+          children: React.createElement(FriendCard, {
+            item: {
+              name: 'Next 博客',
+              url: 'https://next.example.com',
+              avatar: 'https://next.example.com/avatar.png',
+              description: 'Next.js 驱动',
+              colorKey: 'sky',
+              techStack: [
+                { id: 'vercel', name: 'Vercel', category: 'cdn' },
+                { id: 'nextjs', name: 'Next.js', category: 'framework' },
+                { id: 'react', name: 'React', category: 'framework' },
+              ],
+            },
+          }),
+        }),
+      )
+    })
+
+    const nextBadge = container.querySelector('[data-friend-avatar-tech="nextjs"]') as HTMLElement
+    expect(nextBadge).not.toBeNull()
+    expect(nextBadge.getAttribute('title')).toBe('Next.js')
+    const nextImg = nextBadge.querySelector('img')
+    expect(nextImg?.getAttribute('src')).toBe('/tech-logos/nextjs-official.svg')
+
+    // 场景 2：同时存在 CMS（Hugo）与框架（Vue）时优先展示 Hugo 官方图标
+    await act(async () => {
+      root.render(
+        React.createElement(NextIntlClientProvider, {
+          locale: 'zh',
+          messages: zhMessages,
+          children: React.createElement(FriendCard, {
+            item: {
+              name: 'Hugo 博客',
+              url: 'https://hugo.example.com',
+              avatar: 'https://hugo.example.com/avatar.png',
+              description: 'Hugo 驱动',
+              colorKey: 'rose',
+              techStack: [
+                { id: 'cloudflare', name: 'Cloudflare', category: 'cdn' },
+                { id: 'hugo', name: 'Hugo', category: 'cms' },
+                { id: 'vue', name: 'Vue', category: 'framework' },
+              ],
+            },
+          }),
+        }),
+      )
+    })
+
+    const hugoBadge = container.querySelector('[data-friend-avatar-tech="hugo"]') as HTMLElement
+    expect(hugoBadge).not.toBeNull()
+    expect(hugoBadge.querySelector('img')?.getAttribute('src')).toBe('/tech-logos/hugo.svg')
+
+    // 场景 3：仅有 CDN/服务器时不渲染头像右下角徽标
+    await act(async () => {
+      root.render(
+        React.createElement(NextIntlClientProvider, {
+          locale: 'zh',
+          messages: zhMessages,
+          children: React.createElement(FriendCard, {
+            item: {
+              name: '静态站',
+              url: 'https://static.example.com',
+              avatar: 'https://static.example.com/avatar.png',
+              description: '纯静态',
+              colorKey: 'mint',
+              techStack: [
+                { id: 'cloudflare', name: 'Cloudflare', category: 'cdn' },
+                { id: 'nginx', name: 'Nginx', category: 'server' },
+              ],
+            },
+          }),
+        }),
+      )
+    })
+
+    expect(container.querySelector('[data-friend-avatar-tech]')).toBeNull()
 
     await act(async () => {
       root.unmount()

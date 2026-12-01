@@ -104,6 +104,19 @@ function normalizeTechStack(items?: FriendTechItem[]): FriendTechItem[] {
   return result
 }
 
+/**
+ * 友链头像右下角徽标选取策略：
+ * 优先展示博客 / CMS 系统（如 Hugo、Halo、WordPress、Astro 等）；
+ * 若未探测到具体 CMS，则回退展示首个前端框架（如 Next.js、Nuxt、Vue、React 等）；
+ * 仅有 CDN / Web 服务器时返回 null，不展示头像徽标
+ */
+export function pickFriendAvatarTech(techStack: FriendTechItem[]): FriendTechItem | null {
+  const cms = techStack.find(item => item.category === 'cms')
+  if (cms)
+    return cms
+  return techStack.find(item => item.category === 'framework') ?? null
+}
+
 function FriendProbeSignal({
   healthStatus = 'unknown',
   latencyMs = 0,
@@ -412,6 +425,7 @@ export function FriendCard({
   const primaryAvatar = item.avatarUrl || item.avatar || undefined
   const backupAvatar = item.avatarUrl && item.avatarUrl !== item.avatar ? item.avatar : undefined
   const techStack = useMemo(() => normalizeTechStack(item.techStack), [item.techStack])
+  const avatarTech = useMemo(() => pickFriendAvatarTech(techStack), [techStack])
   const hasTechStack = techStack.length > 0
   const lastPostDate = useMemo(() => formatFriendPostDate(item.lastPostAt), [item.lastPostAt])
   const compactPostDate = useMemo(() => formatFriendCompactPostDate(item.lastPostAt), [item.lastPostAt])
@@ -439,20 +453,39 @@ export function FriendCard({
   const innerBody = (
     <>
       {interactive && <span className="cf-friends-avatar hidden" data-src={item.avatar} aria-hidden />}
-      <ImageAvatar
-        src={primaryAvatar}
-        fallbackSrc={backupAvatar}
-        alt=""
-        fallback={initial}
-        sizes="48px"
-        fallbackDelayMs={150}
+      <div
         className={cn(
-          'size-11 shrink-0 ring-2 ring-white/55 transition-transform duration-200 dark:ring-white/15',
+          'relative shrink-0 transition-transform duration-200',
           interactive && 'group-hover/fcard:scale-105',
         )}
-        fallbackClassName="text-sm font-bold text-white"
-        fallbackStyle={{ backgroundColor: 'var(--fl-avatar-bg)' }}
-      />
+      >
+        <ImageAvatar
+          src={primaryAvatar}
+          fallbackSrc={backupAvatar}
+          alt=""
+          fallback={initial}
+          sizes="48px"
+          fallbackDelayMs={150}
+          className="size-11 ring-2 ring-white/55 dark:ring-white/15"
+          fallbackClassName="text-sm font-bold text-white"
+          fallbackStyle={{ backgroundColor: 'var(--fl-avatar-bg)' }}
+        />
+        {avatarTech && (
+          <span
+            title={avatarTech.name}
+            aria-hidden="true"
+            data-friend-avatar-tech={avatarTech.id}
+            className="absolute -right-1 -bottom-1 flex size-[18px] items-center justify-center rounded-full bg-(--fl-pill-bg) text-zinc-900 shadow-[0_1px_3px_rgba(0,0,0,0.12)] ring-1 ring-(--fl-pill-border) backdrop-blur-sm dark:text-zinc-100"
+          >
+            <FriendTechIcon
+              id={avatarTech.id}
+              category={avatarTech.category}
+              variant="official"
+              className="size-[11px]"
+            />
+          </span>
+        )}
+      </div>
       <div className="min-w-0 flex-1 whitespace-normal">
         <div className={cn('truncate text-sm leading-snug font-semibold', titleRightPadClass, interactive && 'cf-friends-name')}>
           {siteDisplayName}
