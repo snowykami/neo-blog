@@ -41,7 +41,8 @@ export function getNotificationTargetHref(item: NotificationDisplayInput): strin
     : getPostUrl({ post: { slug: item.subjectSlug, id: item.subjectId } })
   if (item.type === 'post.liked')
     return base
-  const commentId = item.targetType === 'comment' && item.targetId ? item.targetId : item.commentId
+  // commentId 记录本次新产生的评论/回复（或线程活动的根评论）；评论点赞无新评论，回退到被赞的 targetId
+  const commentId = item.commentId || (item.targetType === 'comment' ? item.targetId : 0)
   return withCommentAnchor(base, commentId ?? 0)
 }
 

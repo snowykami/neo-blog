@@ -5,7 +5,8 @@ import type { Comment } from '@/models/comment'
 import type { UserBrief } from '@/models/user'
 import { Loader2, MessageCircleHeartIcon } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { createComment, deleteComment, getComment, listComments } from '@/api/comment'
 import { notifySuccess } from '@/components/layout/topbar-island/island-feedback'
@@ -23,6 +24,7 @@ import { OrderSelector } from '../common/orderby-selector'
 import { SectionTitle } from '../layout/site-shell'
 import { CommentInput } from './comment-input'
 import { CommentItem } from './comment-item'
+import { takeCommentParamFromLocation } from './comment-locate'
 import './style.css'
 
 export function CommentSection({
@@ -63,17 +65,17 @@ export function CommentSection({
   const [initialLoading, setInitialLoading] = useState(true) // 首屏加载中
   const [loadingMore, setLoadingMore] = useState(false) // 加载更多中
   const [translatable, setTranslatable] = useState(false) // 后端已配置 AI 时可翻译评论
-  // 通知深链：?comment=<id> 定位到那条评论所在的线程，展开并高亮
-  const [focus, setFocus] = useState<{ rootId: number, commentId: number } | null>(null)
+  // 通知深链：?comment=<id> 定位到那条评论所在的线程，展开并触发高亮闪烁；seq 递增使同页再次点击同一通知也能重新定位闪烁
+  const [focus, setFocus] = useState<{ rootId: number, commentId: number, seq: number } | null>(null)
+  const [locateReq, setLocateReq] = useState<{ targetKey: string, commentId: number, seq: number } | null>(null)
+  const locateSeqRef = useRef(0)
   // 请求序号：排序或目标变化后，丢弃过期请求的结果
   const requestSeqRef = useRef(0)
   // 上次加载后本地删除的顶层评论数，非 0 时下一页的 offset 会错位
   const localDeletedRef = useRef(0)
   // 深链定位的线程根：它可能不在已加载的页里，列表（首屏、重新拉取）晚到时要合并进去，不能被覆盖掉
   const pinnedRootRef = useRef<Comment | null>(null)
-  // 深链里的评论 id：读到后立即从地址里去掉 ?comment=（之后刷新、分享、返回都不再重复定位），以这里记的为准
-  const deepLinkRef = useRef<{ target: string, commentId: number } | null>(null)
-  // 已经解析过的深链（含身份）：Activity 重新显示时不重复请求、不重复定位
+  // 已经解析过的深链（含点击序号与身份）：Activity 重新显示时不重复请求、不重复定位
   const resolvedLinkRef = useRef<string | null>(null)
   // 已加载列表对应的条件（目标、排序、身份），以及已加载到第几页：Activity 重新显示时条件没变，就保留已加载的内容只在后台刷新
   const loadedKeyRef = useRef<string | null>(null)
@@ -201,23 +203,43 @@ export function CommentSection({
     localDeletedRef.current += 1
   }, [onCountChange, t])
 
-  // 读取 ?comment= 深链：先查这条评论在哪个线程，再把线程根补进列表（它可能还没被翻到）。
-  // 参数读到后立即从地址里去掉，定位只做一次：之后加载更多、展开别的线程、收起目标线程都不会被拉回
+  const targetKey = `${targetType}:${targetId}`
+  const consumeUrlDeepLink = useCallback(() => {
+    if (typeof window === 'undefined' || !commentEnabled)
+      return
+    const fromUrl = takeCommentParamFromLocation()
+    if (fromUrl > 0) {
+      const seq = ++locateSeqRef.current
+      setLocateReq({ targetKey, commentId: fromUrl, seq })
+    }
+  }, [commentEnabled, targetKey])
+
+  useEffect(() => {
+    consumeUrlDeepLink()
+  }, [consumeUrlDeepLink])
+
   useEffect(() => {
     if (typeof window === 'undefined' || !commentEnabled)
       return
-    const targetKey = `${targetType}:${targetId}`
-    const fromUrl = takeCommentParam()
-    if (fromUrl > 0)
-      deepLinkRef.current = { target: targetKey, commentId: fromUrl }
-    const commentId = deepLinkRef.current?.target === targetKey ? deepLinkRef.current.commentId : 0
-    if (commentId <= 0) {
+    const onHashChange = () => consumeUrlDeepLink()
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [commentEnabled, consumeUrlDeepLink])
+
+  // 解析定位目标：先查这条评论在哪个线程，再把线程根补进列表（它可能还没被翻到）。
+  // 地址参数已在 consumeUrlDeepLink 中即时剥离：刷新、后退不会重复定位；同页再次点击通知会递增 seq 重新触发定位与闪烁
+  useEffect(() => {
+    if (typeof window === 'undefined' || !commentEnabled)
+      return
+    const activeReq = locateReq?.targetKey === targetKey ? locateReq : null
+    if (!activeReq || activeReq.commentId <= 0) {
       pinnedRootRef.current = null
       resolvedLinkRef.current = null
       setFocus(null)
       return
     }
-    const resolveKey = `${targetKey}:${commentId}:${viewerEpoch}:${targetLang}`
+    const { commentId, seq } = activeReq
+    const resolveKey = `${targetKey}:${commentId}:${seq}:${viewerEpoch}:${targetLang}`
     if (resolvedLinkRef.current === resolveKey)
       return
     pinnedRootRef.current = null
@@ -233,7 +255,7 @@ export function CommentSection({
         return
       }
       const rootId = target.rootId || target.id
-      setFocus({ rootId, commentId: target.id })
+      setFocus({ rootId, commentId: target.id, seq })
       const root = rootId === target.id ? target : (await getComment({ id: rootId, targetLang })).data
       if (cancelled || root.targetType !== targetType || root.targetId !== targetId)
         return
@@ -250,7 +272,7 @@ export function CommentSection({
     return () => {
       cancelled = true
     }
-  }, [commentEnabled, targetId, targetType, viewerEpoch, targetLang])
+  }, [commentEnabled, locateReq, targetId, targetKey, targetType, viewerEpoch, targetLang])
 
   const handleLoadMore = () => {
     if (!commentEnabled || loadingMore || initialLoading)
@@ -317,6 +339,9 @@ export function CommentSection({
 
   return (
     <div>
+      <Suspense fallback={null}>
+        <CommentDeepLinkBridge onDetect={consumeUrlDeepLink} />
+      </Suspense>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SectionTitle className="text-xl md:text-2xl">
           {t('comment')}
@@ -356,21 +381,24 @@ export function CommentSection({
       <div className="mt-2" key={viewerEpoch}>
         {initialLoading
           ? <CommentLoading />
-          : comments.map(comment => (
-              <CommentItem
-                key={comment.id}
-                comment={comment}
-                onCommentDelete={onCommentDelete}
-                activeInput={activeInput}
-                setActiveInputId={setActiveInput}
-                onCountChange={onCountChange}
-                ownerId={ownerId}
-                sectionUsers={sectionUsers}
-                translatable={translatable}
-                focusRootId={focus?.rootId}
-                focusCommentId={focus?.commentId}
-              />
-            ))}
+          : comments.map((comment) => {
+              const isFocusedThread = focus?.rootId === comment.id
+              return (
+                <CommentItem
+                  key={comment.id}
+                  comment={comment}
+                  onCommentDelete={onCommentDelete}
+                  activeInput={activeInput}
+                  setActiveInputId={setActiveInput}
+                  onCountChange={onCountChange}
+                  ownerId={ownerId}
+                  sectionUsers={sectionUsers}
+                  translatable={translatable}
+                  focusCommentId={isFocusedThread ? focus.commentId : undefined}
+                  focusSeq={isFocusedThread ? focus.seq : undefined}
+                />
+              )
+            })}
         {!initialLoading && (needLoadMore
           ? (
               <div className="flex justify-center my-4">
@@ -394,19 +422,15 @@ export function CommentSection({
   )
 }
 
-/**
- * 读出地址里的 ?comment= 并把它去掉。用原生 history.replaceState 且 state 传 null（Next 推荐的写法）：
- * Next 会把新地址同步进路由状态并保留内部的历史状态；传入现有的 history.state（带 __NA）会被当成 Next 自己的调用而跳过同步
- */
-function takeCommentParam(): number {
-  const url = new URL(window.location.href)
-  const raw = url.searchParams.get('comment')
-  if (raw === null)
-    return 0
-  url.searchParams.delete('comment')
-  window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
-  const id = Number(raw)
-  return Number.isInteger(id) && id > 0 ? id : 0
+// 将 useSearchParams 隔离在无占位 Suspense 叶节点中：支持在当前文章页直接点击顶栏灵动岛、搜索或同页链接的 ?comment= 时实时捕获
+function CommentDeepLinkBridge({ onDetect }: { onDetect: () => void }) {
+  const searchParams = useSearchParams()
+  const raw = searchParams.get('comment')
+  useEffect(() => {
+    if (raw !== null)
+      onDetect()
+  }, [raw, onDetect])
+  return null
 }
 
 /** 把深链定位的线程根放在列表最前面；列表里已经有它时保持原样 */

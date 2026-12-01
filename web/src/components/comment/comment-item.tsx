@@ -31,6 +31,7 @@ import { isLikeEnabled } from '@/utils/common/siteinfo'
 import { CommentAttachments } from './comment-attachments'
 import { CommentInput } from './comment-input'
 import { useCommentLimits } from './comment-limits'
+import { scrollAndFlashComment } from './comment-locate'
 import { CommentText } from './comment-text'
 
 export type ActiveInput = { id: number, type: 'reply' | 'edit' } | null
@@ -51,8 +52,8 @@ function CommentItemImpl({
   setActiveInputId,
   onCountChange,
   translatable = false,
-  focusRootId,
   focusCommentId,
+  focusSeq,
 }: {
   comment: Comment
   ownerId?: number // 不是评论的作者ID，而是文章的作者ID
@@ -62,9 +63,9 @@ function CommentItemImpl({
   setActiveInputId: (input: ActiveInput) => void
   onCountChange: (delta: number) => void // 评论区总数的变化
   translatable?: boolean // 后端已配置 AI，显示翻译按钮
-  // 通知深链：这条线程被定位时自动展开，focusCommentId 是具体的评论（根或某个回复）
-  focusRootId?: number
+  // 通知深链：仅目标所在的线程会收到 focusCommentId 与单调递增的 focusSeq
   focusCommentId?: number
+  focusSeq?: number
 }) {
   const locale = useLocale()
   const targetLang = toServiceLanguage(locale)
@@ -190,45 +191,73 @@ function CommentItemImpl({
     </div>
   )
 
-  // 通知深链落在这条线程上：直接展开整条线程，等回复加载完再滚到那条评论。
-  // 展开与滚动对每个目标只做一次（ref 记录，Activity 隐藏再显示也保留）：之后读者收起线程、加载更多、展开别的线程都不再被拉回
-  const focused = focusRootId === root.id
-  const autoExpandedRef = useRef<number | null>(null)
-  useEffect(() => {
-    if (!focused || !focusCommentId || autoExpandedRef.current === focusCommentId)
-      return
-    autoExpandedRef.current = focusCommentId
-    void loadThread()
-    setExpanded(true)
-    setShown(Infinity)
-  }, [focused, focusCommentId, loadThread])
+  // 通知深链落在这条线程上：按需展开整条线程，等回复加载完再滚到那条评论，并在进入视口后触发指示条 + 双脉冲高亮闪烁。
+  // 按点击序号 focusSeq 去重：收起线程、加载更多、Activity 隐藏再显示都不会被重复拉回；同页再次点击通知则会递增 focusSeq 重新定位闪烁
+  const focused = Boolean(focusCommentId && focusSeq)
+  const autoExpandedSeqRef = useRef(0)
+  const [threadSettledSeq, setThreadSettledSeq] = useState(0)
+  const [activeFlash, setActiveFlash] = useState<{ commentId: number, seq: number } | null>(null)
 
-  const scrolledRef = useRef<number | null>(null)
   useEffect(() => {
-    // 只由目标所在的线程负责滚动；目标是回复时等回复加载完
-    if (!focused || !focusCommentId || scrolledRef.current === focusCommentId)
+    if (!focused || !focusCommentId || !focusSeq || autoExpandedSeqRef.current === focusSeq)
       return
-    if (focusCommentId !== root.id && replies === null)
+    autoExpandedSeqRef.current = focusSeq
+    const needsReply = focusCommentId !== root.id
+    if (needsReply || threadCount > 0) {
+      setExpanded(true)
+      setShown(Infinity)
+      if (replies === null) {
+        void loadThread().finally(() => {
+          if (needsReply)
+            setThreadSettledSeq(focusSeq)
+        })
+      }
+    }
+  }, [focusCommentId, focusSeq, focused, loadThread, replies, root.id, threadCount])
+
+  const targetReady = Boolean(
+    focused
+    && focusCommentId
+    && focusSeq
+    && (focusCommentId === root.id || (expanded && shown === Infinity && (replies !== null || threadSettledSeq === focusSeq))),
+  )
+
+  const scrolledSeqRef = useRef(0)
+  useEffect(() => {
+    if (!targetReady || !focusCommentId || !focusSeq || scrolledSeqRef.current === focusSeq)
       return
-    // 回复已不可见（被删除、私密）时退回到线程根
-    const node = document.getElementById(`comment-${focusCommentId}`) ?? document.getElementById(`comment-${root.id}`)
-    if (!node)
-      return
-    // 等一帧，等线程展开后的布局稳定再滚动；滚动后才记为已完成，等待期间依赖变化会重新安排
-    const timer = window.setTimeout(() => {
-      scrolledRef.current = focusCommentId
-      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      node.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' })
-    }, 80)
-    return () => window.clearTimeout(timer)
-  }, [focusCommentId, focused, replies, root.id])
+    scrolledSeqRef.current = focusSeq
+    return scrollAndFlashComment({
+      getNode: () => {
+        // 回复已不可见（被删除、私密）时退回到线程根并高亮线程根
+        const targetEl = document.getElementById(`comment-${focusCommentId}`)
+        if (targetEl)
+          return { node: targetEl, commentId: focusCommentId }
+        const rootEl = document.getElementById(`comment-${root.id}`)
+        return rootEl ? { node: rootEl, commentId: root.id } : null
+      },
+      onFlash: commentId => setActiveFlash({ commentId, seq: focusSeq }),
+      onFinish: () => setActiveFlash(curr => (curr?.seq === focusSeq ? null : curr)),
+    })
+  }, [focusCommentId, focusSeq, root.id, targetReady])
 
   const visibleReplies = expanded && replies ? replies.slice(0, shown) : []
-  const highlighted = focusCommentId === root.id
+  const rootFlashing = activeFlash?.commentId === root.id
   return (
     // 不用 article：正文排版样式（article img 等）会作用到评论里的头像
     <div className="comment-root border-t border-dashed border-foreground/10 py-4 first:border-t-0">
-      <div id={`comment-${root.id}`} className={cn(highlighted && 'comment-highlight')}>
+      <div id={`comment-${root.id}`} className={cn('comment-locate-target', rootFlashing && 'comment-locate-active')}>
+        {rootFlashing && activeFlash && (
+          <span
+            key={activeFlash.seq}
+            aria-hidden
+            className="comment-locate-flash"
+            onAnimationEnd={(e) => {
+              if (!e.pseudoElement)
+                setActiveFlash(curr => (curr?.seq === activeFlash.seq ? null : curr))
+            }}
+          />
+        )}
         <CommentBody
           comment={root}
           variant="root"
@@ -259,9 +288,21 @@ function CommentItemImpl({
           {visibleReplies.map((reply) => {
             // 只有回复的是另一条回复时才显示 @某人（被回复的那条不可见时不显示）
             const target = reply.replyId === root.id ? undefined : byId.get(reply.replyId)
+            const replyFlashing = activeFlash?.commentId === reply.id
             return (
-              <div key={reply.id} id={`comment-${reply.id}`} className={cn(focusCommentId === reply.id && 'comment-highlight')}>
-                <div className="comment-reply">
+              <div key={reply.id}>
+                <div id={`comment-${reply.id}`} className={cn('comment-reply comment-locate-target', replyFlashing && 'comment-locate-active')}>
+                  {replyFlashing && activeFlash && (
+                    <span
+                      key={activeFlash.seq}
+                      aria-hidden
+                      className="comment-locate-flash comment-locate-flash--reply"
+                      onAnimationEnd={(e) => {
+                        if (!e.pseudoElement)
+                          setActiveFlash(curr => (curr?.seq === activeFlash.seq ? null : curr))
+                      }}
+                    />
+                  )}
                   <CommentBody
                     comment={reply}
                     variant="reply"

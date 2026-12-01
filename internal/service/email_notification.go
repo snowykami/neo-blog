@@ -453,7 +453,7 @@ func notificationDeepLink(n *model.Notification) string {
 		return url
 	}
 	commentID := n.CommentID
-	if n.TargetType == constant.TargetTypeComment && n.TargetID != 0 {
+	if commentID == 0 && n.TargetType == constant.TargetTypeComment && n.TargetID != 0 {
 		commentID = n.TargetID
 	}
 	if commentID == 0 {

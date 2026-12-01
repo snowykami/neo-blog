@@ -134,3 +134,32 @@ func TestNotificationAttachedSummary(t *testing.T) {
 		t.Fatalf("empty attached lines = %v", lines)
 	}
 }
+
+func TestNotificationDeepLink(t *testing.T) {
+	setupNotificationDB(t)
+	replied := &model.Notification{
+		Type:        constant.NotificationTypeCommentReplied,
+		SubjectType: constant.TargetTypePost,
+		SubjectID:   12,
+		SubjectSlug: "nextjs",
+		TargetType:  constant.TargetTypeComment,
+		TargetID:    10,
+		CommentID:   256,
+	}
+	if got := notificationDeepLink(replied); !strings.HasSuffix(got, "/p/nextjs?comment=256") {
+		t.Fatalf("replied url = %q, want suffix /p/nextjs?comment=256", got)
+	}
+
+	liked := &model.Notification{
+		Type:        constant.NotificationTypeCommentLiked,
+		SubjectType: constant.TargetTypePost,
+		SubjectID:   12,
+		SubjectSlug: "nextjs",
+		TargetType:  constant.TargetTypeComment,
+		TargetID:    88,
+		CommentID:   0,
+	}
+	if got := notificationDeepLink(liked); !strings.HasSuffix(got, "/p/nextjs?comment=88") {
+		t.Fatalf("liked url = %q, want suffix /p/nextjs?comment=88", got)
+	}
+}

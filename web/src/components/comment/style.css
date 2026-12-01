@@ -91,16 +91,97 @@
   opacity: 0.6;
 }
 
-/* 通知深链定位到的评论：短暂描边高亮，帮助从通知点进来的人立刻看到目标 */
-.comment-highlight {
-  animation: commentHighlight 2.4s var(--ease-out, ease-out);
+/* 通知/深链定位评论：滚入视口后以左侧竖条指示器 + 类 IM 消息定位的双脉冲柔光底色闪烁提示（全程绝对定位负外扩，0 布局位移） */
+.comment-locate-target {
+  position: relative;
+  scroll-margin-top: calc(var(--nav-h, 4rem) + 1.5rem);
+}
+.comment-locate-active {
+  isolation: isolate;
+}
+.comment-locate-flash {
+  position: absolute;
+  inset: -0.5rem -0.75rem;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 0.875rem;
+  background-color: color-mix(in oklab, var(--primary) 13%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary) 24%, transparent);
+  animation: commentLocateSurface 2.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.dark .comment-locate-flash {
+  background-color: color-mix(in oklab, var(--primary) 20%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary) 34%, transparent);
+}
+.comment-locate-flash--reply {
+  inset: -0.125rem -0.625rem;
   border-radius: 0.75rem;
 }
-@keyframes commentHighlight {
-  from {
-    background-color: color-mix(in oklab, var(--primary) 22%, transparent);
+.comment-locate-flash::before {
+  content: '';
+  position: absolute;
+  top: 0.5rem;
+  bottom: 0.5rem;
+  left: 0;
+  width: 3px;
+  border-radius: 9999px;
+  background-color: var(--primary);
+  box-shadow: 0 0 10px color-mix(in oklab, var(--primary) 45%, transparent);
+  transform-origin: center;
+  animation: commentLocateBar 2.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes commentLocateSurface {
+  0% {
+    opacity: 0;
   }
-  to {
-    background-color: transparent;
+  11% {
+    opacity: 1;
+  }
+  32% {
+    opacity: 0.3;
+  }
+  48% {
+    opacity: 0.96;
+  }
+  72% {
+    opacity: 0.48;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes commentLocateBar {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.35);
+  }
+  12% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+  74% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleY(0.6);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .comment-locate-flash {
+    animation: commentLocateReduced 2.4s ease-out both;
+  }
+  .comment-locate-flash::before {
+    animation: none;
+  }
+}
+@keyframes commentLocateReduced {
+  0%,
+  75% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
   }
 }
