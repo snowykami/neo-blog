@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { BUILD_PLACEHOLDER_PARAM } from '@/lib/cache-tags'
 
@@ -9,6 +10,15 @@ export function generateStaticParams() {
 
 // 404 页面没有可以校验的即时导航（notFound() 让页面本身不渲染），开发时不做校验
 export const instant = false
+
+// 覆盖根布局的 title 与 index, follow，避免 404 页面沿用首页标题并输出冲突的双 robots meta
+export const metadata: Metadata = {
+  title: '404',
+  robots: {
+    index: false,
+    follow: false,
+  },
+}
 
 // 未匹配的前台地址：根布局在 [locale] 段下，Next 不会自动给它渲染 not-found，这里兜住，按当前语言显示带站点外壳的 404
 export default function CatchAllNotFound() {

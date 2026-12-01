@@ -425,8 +425,8 @@ export default function BlogHome({ initialData }: { initialData?: BlogHomeInitia
       {page === 1 && !filter && <BlogMobileOwnerBanner />}
       {/* 列表标题与排序 */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-1.5 md:px-2">
-        <SectionTitle as="h1" className="flex min-w-0 flex-wrap items-center gap-x-2 text-lg md:text-xl">
-          <span className="min-w-0">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+          <SectionTitle as="h1" className="min-w-0 text-lg md:text-xl">
             {filter
               ? t.rich(filter.key as 'filtered_by_label', {
                   order,
@@ -434,8 +434,8 @@ export default function BlogHome({ initialData }: { initialData?: BlogHomeInitia
                   highlight: chunks => <span className="text-primary">{chunks}</span>,
                 })
               : t(order === 'latest' ? 'latest_posts' : 'hottest_posts')}
-          </span>
-          {/* 全部文章数：普通文章加置顶文章（置顶只在没有筛选时返回） */}
+          </SectionTitle>
+          {/* 全部文章数：放在 h1 外部，避免搜索引擎把数字拼入主标题文本 */}
           {totalPosts + pinnedPosts.length > 0 && (
             <span className="text-sm font-medium text-muted-foreground tabular-nums">{totalPosts + pinnedPosts.length}</span>
           )}
@@ -444,7 +444,7 @@ export default function BlogHome({ initialData }: { initialData?: BlogHomeInitia
               <XIcon />
             </Button>
           )}
-        </SectionTitle>
+        </div>
         {/* 排序切换 */}
         <ToggleGroup
           type="single"

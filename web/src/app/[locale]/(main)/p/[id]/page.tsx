@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import type { Article, WithContext } from 'schema-dts'
+import type { Article, BreadcrumbList, ListItem, WithContext } from 'schema-dts'
 import type { Post } from '@/models/post'
 import { getTranslations, setRequestLocale } from 'next-intl/server'
 import { getCachedSiteInfo } from '@/api/misc.server'
@@ -7,7 +7,7 @@ import { localeAlternates } from '@/i18n/alternates'
 import { localizePath, resolveRouteLocale, routing } from '@/i18n/routing'
 import { BUILD_PLACEHOLDER_PARAM } from '@/lib/cache-tags'
 import { buildContentMetaDescription, buildSeoRobots, normalizeTwitterHandle, resolveDefaultOgImage } from '@/lib/seo'
-import { getPostShareImageUrl, getPostUrl, getUserUrl } from '@/utils/common/route'
+import { getCategoryUrl, getPostShareImageUrl, getPostUrl, getUserUrl } from '@/utils/common/route'
 import { absoluteSiteUrl, safeMetadataBase } from '@/utils/common/siteinfo'
 import { formatDisplayName as formatFullName } from '@/utils/common/username'
 import { BlogPost } from './blog-post'
@@ -116,6 +116,7 @@ export default async function PostPage({ params }: Props) {
     || resolveDefaultOgImage(siteInfo)
     || localizePath(getPostShareImageUrl(post), canonicalLocale)
 
+  const canonicalUrl = absoluteSiteUrl(localizePath(getPostUrl({ post }), canonicalLocale), siteInfo.baseUrl)
   const jsonLd: WithContext<Article> = {
     '@context': 'https://schema.org',
     '@type': 'Article',
@@ -141,8 +142,36 @@ export default async function PostPage({ params }: Props) {
     // mainEntityOfPage 与规范地址保持一致
     'mainEntityOfPage': {
       '@type': 'WebPage',
-      '@id': absoluteSiteUrl(localizePath(getPostUrl({ post }), canonicalLocale), siteInfo.baseUrl),
+      '@id': canonicalUrl,
     },
+  }
+
+  const breadcrumbItems: ListItem[] = [
+    {
+      '@type': 'ListItem',
+      'position': 1,
+      'name': siteInfo?.metadata.name || 'Home',
+      'item': absoluteSiteUrl(localizePath('/', canonicalLocale), siteInfo.baseUrl),
+    },
+  ]
+  if (post.category?.slug && post.category?.name) {
+    breadcrumbItems.push({
+      '@type': 'ListItem',
+      'position': 2,
+      'name': post.category.name,
+      'item': absoluteSiteUrl(localizePath(getCategoryUrl(post.category), canonicalLocale), siteInfo.baseUrl),
+    })
+  }
+  breadcrumbItems.push({
+    '@type': 'ListItem',
+    'position': breadcrumbItems.length + 1,
+    'name': post.title,
+    'item': canonicalUrl,
+  })
+  const breadcrumbJsonLd: WithContext<BreadcrumbList> = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    'itemListElement': breadcrumbItems,
   }
 
   return (
@@ -154,6 +183,13 @@ export default async function PostPage({ params }: Props) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{
           __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c'),
+        }}
+      />
+      <script
+        id="breadcrumb-json-ld"
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, '\\u003c'),
         }}
       />
     </div>

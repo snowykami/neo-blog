@@ -243,14 +243,16 @@ function findFirstUnclosedQuoteIndex(chars: readonly string[], limit: number): n
  *   剥离标题前缀与重复首行标题，在 60–155 字符内的句末标点自然收尾，并确保不残留未闭合的半边左引号（如 `“`）
  */
 export function buildContentMetaDescription(input: ContentMetaDescriptionInput): string {
+  const minLen = input.minLength ?? 60
+  const maxLen = input.maxLength ?? 155
   const manual = stripInlineMarkdown(input.description ?? '').replace(/\s+/g, ' ').trim()
-  if (manual)
+  if (manual && Array.from(manual).length <= maxLen)
     return manual
 
   const rawExcerpt = input.excerpt?.trim() ?? ''
-  const preTruncatedExcerpt = rawExcerpt.endsWith('…')
+  const preTruncatedExcerpt = !manual && rawExcerpt.endsWith('…')
   const normalizedExcerpt = preTruncatedExcerpt ? rawExcerpt.slice(0, -1).trim() : rawExcerpt
-  const rawBody = normalizedExcerpt || (input.contentHtml ? extractCleanTextFromHtml(input.contentHtml) : '')
+  const rawBody = manual || normalizedExcerpt || (input.contentHtml ? extractCleanTextFromHtml(input.contentHtml) : '')
   if (!rawBody)
     return ''
 
@@ -261,14 +263,12 @@ export function buildContentMetaDescription(input: ContentMetaDescriptionInput):
     .trim()
 
   const cleanTitle = stripInlineMarkdown(input.title ?? '').replace(/\s+/g, ' ').trim()
-  if (cleanTitle && cleaned.startsWith(cleanTitle) && cleaned.length > cleanTitle.length) {
+  if (!manual && cleanTitle && cleaned.startsWith(cleanTitle) && cleaned.length > cleanTitle.length) {
     const rest = cleaned.slice(cleanTitle.length).replace(/^[:：—\-–|｜·•,，.。!！?？\s]+/u, '').trim()
     if (rest)
       cleaned = rest
   }
 
-  const minLen = input.minLength ?? 60
-  const maxLen = input.maxLength ?? 155
   const chars = Array.from(cleaned)
   const needsTruncate = chars.length > maxLen || preTruncatedExcerpt
   let effectiveUpper = Math.min(chars.length, maxLen)

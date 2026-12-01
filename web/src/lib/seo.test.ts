@@ -212,12 +212,21 @@ describe('seo helpers', () => {
   })
 
   it('extracts clean content meta descriptions without mid-quote or heading-prefix cuts', () => {
-    // 手写摘要优先保留
+    // 手写摘要在 155 字符以内时原样保留
     expect(buildContentMetaDescription({
       description: '**手写摘要**内容',
       excerpt: '正文内容很长很长',
       title: '标题',
     })).toBe('手写摘要内容')
+
+    // 手写或 AI 生成的超长摘要（>155 字符）同样在句末自然收口，避免搜索结果摘要被硬截断
+    const overlongManual = '博客功能越堆越多，首屏也越来越慢，于是对 NextJS 前端做了一轮性能优化。项目层面按页面领域下发 i18n 文案，把播放器歌词字体和渲染引擎改为按需加载，拆分了评论区与正文组件包体积。后端也同步配合升级了缓存失效机制与静态外壳校验，进一步降低了服务端渲染耗时，整体首屏传输体积减少超过一半并且交互延迟大幅下降。'
+    const clampedManual = buildContentMetaDescription({
+      description: overlongManual,
+      title: 'NextJS项目极致优化',
+    })
+    expect(Array.from(clampedManual).length).toBeLessThanOrEqual(155)
+    expect(clampedManual.endsWith('。')).toBe(true)
 
     // 剥离重复标题与 Markdown 标题前缀，并在 80–155 字区间内的句号处自然收尾，不断在半个左引号 “
     const body = `# 文章标题\n\n这是一段用于测试自动摘要提取质量的正文内容，我们需要确保当正文超过八十个字符时能够优先在完整的句号处自然收尾，而不是在后面一句话刚写出半个引号的时候硬生生截断。正如作者在后文写道：“这段话已经超过了第一百五十个字符的边界所以不应该留下一半左引号`

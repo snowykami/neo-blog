@@ -99,9 +99,9 @@ export default (phase: string): NextConfig => {
     // 这里兜住轮询失败、CDN 上存着的旧页面（如已改为私密的文章）
     expireTime: 3600,
     experimental: {
-      // 生产环境内联关键样式表至首屏 HTML <style>，消除移动端 4G 下 globals.css 外链样式表的额外 RTT 渲染阻塞延迟；
-      // 开发态关闭，避免每次路由切换重复读取并内联大段未压缩 CSS
-      inlineCss: !isDev,
+      // 不开启 inlineCss：Next 16.4 cacheComponents 下开启 inlineCss 会把整份 CSS 在 <style> 与多段 RSC Flight 脚本中重复内联 4–8 次
+      // （每页 HTML 膨胀约 1.1 MB、难以被浏览器缓存且易触发搜索引擎抓取截断）；外链 /_next/static/css/*.css 可走 HTTP/2 并行预加载与 immutable 强缓存
+      inlineCss: false,
       // 对跨页面高频引用的图标大包开启按需单文件解构（省约 20 KiB），避免 barrel 入口拖入未使用的图标模块。
       // 注意：请勿移除这些包名；前台组件必须保持具名导入（如 `import { Eye } from 'lucide-react'`），
       // 严禁在前台使用 `import * as Icons from 'lucide-react'`（全量图标包约 278 KiB，仅限后台图标选择器异步加载）
