@@ -19,10 +19,10 @@ export const HDR_BRIGHTNESS = {
   emphasis: 5,
   // 流光扫过时光带中心的亮度（比字本身更亮；聚光灯下取两者中较亮的）
   shimmer: 10,
-  // 聚光灯下的点题句（播放器页、悬浮小窗）：要的就是晃眼，约 4000 nits，超过目前任何显示器的峰值
-  spotlight: 20,
+  // 聚光灯下的点题句（播放器页、悬浮小窗）：比普通歌词亮一倍（约 1600 nits），突出高光同时避免过曝洗白彩色，且保留流光（shimmer: 10）的扫光层次
+  spotlight: 8,
   // 灵动岛单行条唱到点题句（不演出聚光灯，只换亮度）
-  stripSpotlight: 10,
+  stripSpotlight: 6,
   // 灵动岛的律动条与随拍染色层（只随节拍变不透明度）
   islandBeat: 4,
   // 播放器页的全屏粒子场景（WebGPU 输出，见 lib/hdr-canvas.ts；悬浮小窗与灵动岛的粒子不做 HDR）
