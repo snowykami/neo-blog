@@ -40,6 +40,13 @@ func (mc *MiscController) GetSiteInfo(ctx context.Context, c *app.RequestContext
 	resps.Ok(c, "", mc.service.GetSiteInfo())
 }
 
+// GetVisitorRegion 返回当前访客是否位于中国大陆（用于页脚备案等按地区展示的客户端条件渲染）
+func (mc *MiscController) GetVisitorRegion(ctx context.Context, c *app.RequestContext) {
+	// 结果与访客 IP 有关，只允许浏览器私有缓存，避免进公共 CDN 缓存
+	c.Response.Header.Set("Cache-Control", "private, max-age=600")
+	resps.Ok(c, "", mc.service.GetVisitorRegion(c.ClientIP()))
+}
+
 func (mc *MiscController) GetPublicConfig(ctx context.Context, c *app.RequestContext) {
 	result, svcerr := mc.service.GetPublicConfig(c.Query("keys"))
 	if svcerr != nil {

@@ -12,7 +12,8 @@ func registerMiscRoutes(group *route.RouterGroup) {
 	miscGroupWithAdmin := group.Group("/misc").Use(middleware.UseAuth(true)).Use(middleware.UseRole(constant.RoleAdmin))
 	miscGroup := group.Group("/misc").Use(middleware.UseAuth(false))
 	{
-		miscGroup.GET("/site-info", miscController.GetSiteInfo)         // 用于前端展示站点信息
+		miscGroup.GET("/site-info", miscController.GetSiteInfo)           // 用于前端展示站点信息
+		miscGroup.GET("/visitor-region", miscController.GetVisitorRegion) // 按访客 IP 返回粗粒度地区标记（中国大陆判断）
 		miscGroup.GET("/public-config", miscController.GetPublicConfig) // 用于公开的键值对
 		miscGroup.GET("/sitemap-data", miscController.GetSitemapData)   // 用于sitemap
 		miscGroup.GET("/rss-data", miscController.GetRssData)           // 用于rss

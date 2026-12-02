@@ -127,6 +127,11 @@ export interface SiteInfo {
   copyrightLink?: string
   footer: {
     text?: string
+    icp?: {
+      number?: string
+      url?: string
+      onlyCnMainland?: boolean
+    }
     links?: {
       text: string
       href: string
@@ -179,6 +184,11 @@ export const fallbackSiteInfo: SiteInfo = {
   copyrightLink: '',
   footer: {
     text: '',
+    icp: {
+      number: '',
+      url: 'https://beian.miit.gov.cn/',
+      onlyCnMainland: false,
+    },
     // 默认不展示额外链接，由后台「页脚链接」配置
     links: [],
   },

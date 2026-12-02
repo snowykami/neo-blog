@@ -219,3 +219,8 @@ type RssDataDto struct {
 	Enabled          bool             `json:"enabled"`
 	FullContent      bool             `json:"full_content"`
 }
+
+// VisitorRegionResp 访客归属地粗粒度判断（仅返回业务所需的最小布尔字段，不暴露 IP 或精确位置）
+type VisitorRegionResp struct {
+	IsChinaMainland bool `json:"is_china_mainland"`
+}

@@ -11,6 +11,26 @@ export async function getSiteInfo(): Promise<BaseResponse<SiteInfo>> {
   return res.data
 }
 
+export interface VisitorRegion {
+  isChinaMainland: boolean
+}
+
+let visitorRegionPromise: Promise<VisitorRegion> | null = null
+
+// 访客归属地粗粒度判断（单次页面会话内复用结果，失败时保守视为非大陆且清空缓存便于后续重试）
+export function getVisitorRegion(): Promise<VisitorRegion> {
+  if (!visitorRegionPromise) {
+    visitorRegionPromise = axiosClient
+      .get<BaseResponse<VisitorRegion>>('/misc/visitor-region')
+      .then(res => ({ isChinaMainland: Boolean(res.data?.data?.isChinaMainland) }))
+      .catch(() => {
+        visitorRegionPromise = null
+        return { isChinaMainland: false }
+      })
+  }
+  return visitorRegionPromise
+}
+
 export async function getPublicConfig<T extends Record<string, unknown>>(
   defaults: T,
 ): Promise<BaseResponse<T>> {

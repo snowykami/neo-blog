@@ -14,6 +14,7 @@ import (
 	"github.com/snowykami/neo-blog/internal/tools"
 	"github.com/snowykami/neo-blog/pkg/cache"
 	"github.com/snowykami/neo-blog/pkg/errs"
+	"github.com/snowykami/neo-blog/pkg/ipregion"
 	"golang.org/x/sync/singleflight"
 )
 
@@ -78,6 +79,13 @@ func (s *MiscService) GetSiteInfo() map[string]any {
 	info["email_verify_enabled"] = EmailVerifyEnabled()
 	info["email_available"] = tools.GetEmailConfig().Usable()
 	return info
+}
+
+// GetVisitorRegion 基于离线 ip2region 判断当前访客是否位于中国大陆（不落库、不暴露具体城市/IP）
+func (s *MiscService) GetVisitorRegion(ip string) *dto.VisitorRegionResp {
+	return &dto.VisitorRegionResp{
+		IsChinaMainland: ipregion.Lookup(ip).IsChinaMainland(),
+	}
 }
 
 // GetPublicConfig 读取白名单内允许匿名公开访问的配置项

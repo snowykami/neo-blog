@@ -28,6 +28,24 @@ func TestLookup(t *testing.T) {
 	}
 }
 
+func TestIsChinaMainland(t *testing.T) {
+	if !Lookup("222.178.10.1").IsChinaMainland() {
+		t.Error("expected Chongqing IP to be China mainland")
+	}
+	if Lookup("1.1.1.1").IsChinaMainland() {
+		t.Error("expected 1.1.1.1 not to be China mainland")
+	}
+	if Lookup("127.0.0.1").IsChinaMainland() {
+		t.Error("expected loopback IP not to be China mainland")
+	}
+	for _, province := range []string{"香港", "澳门", "台湾省"} {
+		r := Region{Country: "中国", CountryCode: "CN", Province: province}
+		if r.IsChinaMainland() {
+			t.Errorf("expected %s not to be China mainland", province)
+		}
+	}
+}
+
 func TestIPv6OnlineFallbackSingleflightCacheAndShortTimeout(t *testing.T) {
 	if v6OnlineHTTPClient.Timeout != 2500*time.Millisecond {
 		t.Fatalf("expected v6OnlineHTTPClient timeout 2500ms, got %v", v6OnlineHTTPClient.Timeout)

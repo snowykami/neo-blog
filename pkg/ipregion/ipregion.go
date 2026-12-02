@@ -38,6 +38,20 @@ func (r Region) isEmpty() bool {
 	return !r.Reserved && r.Country == "" && r.Province == "" && r.City == "" && r.ISP == "" && r.CountryCode == ""
 }
 
+// IsChinaMainland 归属地是否位于中国大陆（排除内网保留地址与港澳台；ip2region 将港澳台记为 CN，按省份单独区分）
+func (r Region) IsChinaMainland() bool {
+	if r.Reserved {
+		return false
+	}
+	if !strings.EqualFold(r.CountryCode, "CN") && r.Country != "中国" {
+		return false
+	}
+	if strings.HasPrefix(r.Province, "香港") || strings.HasPrefix(r.Province, "澳门") || strings.HasPrefix(r.Province, "台湾") {
+		return false
+	}
+	return true
+}
+
 // String 归属地展示文本：国内为「省份 城市 运营商」（直辖市省市相同只显示一次），国外为「国家 省/州 城市」
 func (r Region) String() string {
 	if r.Reserved {

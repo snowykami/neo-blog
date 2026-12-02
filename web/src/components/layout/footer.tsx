@@ -1,6 +1,7 @@
 'use client'
 import { useTranslations } from 'next-intl'
-import { useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { getVisitorRegion } from '@/api/misc'
 import { LocaleSwitcher } from '@/components/layout/locale-switcher'
 import { useSiteInfo } from '@/contexts/site-info-context'
 import { Link } from '@/i18n/navigation'
@@ -8,6 +9,7 @@ import { mainPath } from '@/utils/common/route'
 
 // 手机上链接上下各加 8px 内边距（行内的「Neo Blog」改为行内块，内边距才算进排版），热区到 36px，不易点偏（桌面端不变）
 const footerLinkClass = 'rounded-sm underline decoration-dashed underline-offset-4 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:inline-block max-sm:py-2'
+const DEFAULT_ICP_URL = 'https://beian.miit.gov.cn/'
 
 const subscribeNever = () => () => {}
 const currentYear = () => new Date().getFullYear()
@@ -18,10 +20,30 @@ export default function Footer() {
   const { siteInfo } = useSiteInfo()
   const year = useSyncExternalStore(subscribeNever, currentYear, serverYear)
   const routeT = useTranslations('Route')
+  const icpNumber = siteInfo?.footer?.icp?.number?.trim() ?? ''
+  const icpUrl = siteInfo?.footer?.icp?.url?.trim() || DEFAULT_ICP_URL
+  const icpOnlyCnMainland = Boolean(siteInfo?.footer?.icp?.onlyCnMainland)
+  // 方案 B2：仅大陆展示开启时，SSR 与首帧不输出备案号以保持整站静态缓存；客户端挂载后按 IP 归属地判定再渲染
+  const [isCnMainland, setIsCnMainland] = useState(false)
+
+  useEffect(() => {
+    if (!icpNumber || !icpOnlyCnMainland)
+      return
+    let active = true
+    void getVisitorRegion().then((region) => {
+      if (active)
+        setIsCnMainland(region.isChinaMainland)
+    })
+    return () => {
+      active = false
+    }
+  }, [icpNumber, icpOnlyCnMainland])
+
   if (!siteInfo)
     return null
   const footerText = siteInfo.footer?.text?.trim()
   const footerLinks = (siteInfo.footer?.links ?? []).filter(link => link.text && link.href)
+  const showIcp = Boolean(icpNumber) && (!icpOnlyCnMainland || isCnMainland)
   return (
     <footer className="mx-auto w-full max-w-[var(--page-w)] px-4 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] md:pb-10">
       {/* 虚线分隔，与正文区隔开 */}
@@ -43,6 +65,16 @@ export default function Footer() {
           {footerText && <span>{footerText}</span>}
         </div>
         <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+          {showIcp && (
+            <Link
+              href={icpUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={footerLinkClass}
+            >
+              {icpNumber}
+            </Link>
+          )}
           {footerLinks.map((link, index) => {
             const external = /^https?:\/\//.test(link.href)
             return (

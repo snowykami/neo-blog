@@ -80,6 +80,9 @@ var sections = []*Section{
 		{Key: "copyright", Type: TypeString, Label: "copyright", Placeholder: "CC BY-NC-SA 4.0", Default: "", siteInfoPath: path("copyright")},
 		{Key: "copyright_link", Type: TypeURL, Label: "copyright_link", Default: "", siteInfoPath: path("copyright_link")},
 		{Key: "footer_text", Type: TypeString, Label: "footer_text", Wide: true, Default: "", siteInfoPath: path("footer.text")},
+		{Key: "icp_number", Type: TypeString, Label: "icp_number", Description: "icp_number_desc", Placeholder: "京ICP备00000000号-1", Default: "", siteInfoPath: path("footer.icp.number")},
+		{Key: "icp_url", Type: TypeURL, Label: "icp_url", Placeholder: "https://beian.miit.gov.cn/", Default: "https://beian.miit.gov.cn/", siteInfoPath: path("footer.icp.url")},
+		{Key: "icp_only_cn_mainland", Type: TypeBool, Label: "icp_only_cn_mainland", Description: "icp_only_cn_mainland_desc", Default: false, siteInfoPath: path("footer.icp.only_cn_mainland")},
 		{Key: "footer_links", Type: TypeLinkList, Label: "footer_links", Default: []map[string]any{}, siteInfoPath: path("footer.links")},
 	}},
 
