@@ -473,4 +473,81 @@ describe('friend-card 技术栈展示与双端悬浮窗', () => {
       root.unmount()
     })
   })
+
+  it('长名称溢出时悬停启用跑马灯，离开恢复省略，且 .cf-friends-name 始终仅保留单份文本', async () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+
+    const cancelMock = vi.fn()
+    const animateMock = vi.fn(() => ({ cancel: cancelMock }))
+    const origAnimate = Element.prototype.animate
+    Element.prototype.animate = animateMock as unknown as typeof Element.prototype.animate
+
+    try {
+      await act(async () => {
+        root.render(
+          React.createElement(NextIntlClientProvider, {
+            locale: 'zh',
+            messages: zhMessages,
+            children: React.createElement(FriendCard, {
+              showActivityBadge: true,
+              item: {
+                name: 'Wcowin\'s Very Long Blog Title',
+                url: 'https://wcowin.work',
+                avatar: 'https://wcowin.work/avatar.png',
+                description: '知足且上进',
+                colorKey: 'lavender',
+                lastPostAt: '2026-11-19T00:00:00Z',
+                techStack: [{ id: 'zensical', name: 'Zensical', category: 'cms' }],
+              },
+            }),
+          }),
+        )
+      })
+
+      const link = container.querySelector('.cf-friends-link') as HTMLAnchorElement
+      const viewport = container.querySelector('[data-friend-title-marquee]') as HTMLElement
+      const titleEl = container.querySelector('.cf-friends-name') as HTMLElement
+      expect(viewport.getAttribute('data-friend-title-marquee')).toBe('idle')
+
+      // 模拟名称溢出：可视宽 100px，文本自然宽 220px
+      Object.defineProperty(viewport, 'clientWidth', { configurable: true, value: 100 })
+      Object.defineProperty(titleEl, 'scrollWidth', { configurable: true, value: 220 })
+
+      await act(async () => {
+        link.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+      })
+
+      expect(viewport.getAttribute('data-friend-title-marquee')).toBe('running')
+      // 爬虫读取 .cf-friends-name 仍为单份完整名称，不会被跑马灯副本污染
+      expect(container.querySelectorAll('.cf-friends-name').length).toBe(1)
+      expect(container.querySelector('.cf-friends-name')?.textContent).toBe('Wcowin\'s Very Long Blog Title')
+      expect(animateMock).toHaveBeenCalledTimes(2)
+
+      // 鼠标移出后取消动画并恢复省略态
+      await act(async () => {
+        link.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }))
+      })
+
+      expect(viewport.getAttribute('data-friend-title-marquee')).toBe('idle')
+      expect(cancelMock).toHaveBeenCalledTimes(2)
+
+      // 模拟未溢出（自然宽 80px <= 可视宽 100px）：悬停不启动跑马灯
+      animateMock.mockClear()
+      Object.defineProperty(container.querySelector('.cf-friends-name') as HTMLElement, 'scrollWidth', { configurable: true, value: 80 })
+      await act(async () => {
+        link.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+      })
+      expect(viewport.getAttribute('data-friend-title-marquee')).toBe('idle')
+      expect(animateMock).not.toHaveBeenCalled()
+
+      await act(async () => {
+        root.unmount()
+      })
+    }
+    finally {
+      Element.prototype.animate = origAnimate
+    }
+  })
 })

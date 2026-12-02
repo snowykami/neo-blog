@@ -10,7 +10,7 @@ import type {
 } from '@/models/friend'
 import { InfoIcon, RssIcon, XIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ImageAvatar } from '@/components/common/avatar'
 import { FriendTechIcon, getFriendTechVisualMeta } from '@/components/friends/friend-tech-icon'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -403,6 +403,118 @@ function FriendTechPopover({
   )
 }
 
+const TITLE_MARQUEE_GAP_PX = 28
+const TITLE_MARQUEE_SPEED_PX_S = 32
+const TITLE_MARQUEE_START_DELAY_MS = 300
+const TITLE_MARQUEE_LOOP_HOLD_MS = 1000
+const TITLE_MARQUEE_FADE = '10px'
+const TITLE_MASK_END = `linear-gradient(to right, black, black calc(100% - ${TITLE_MARQUEE_FADE}), transparent)`
+const TITLE_MASK_BOTH = `linear-gradient(to right, transparent, black ${TITLE_MARQUEE_FADE}, black calc(100% - ${TITLE_MARQUEE_FADE}), transparent)`
+
+/**
+ * 友链卡片标题：静止时零开销单行省略；悬停/聚焦且名称确实溢出时以跑马灯匀速循环滚动展示全名。
+ * `.cf-friends-name` 始终仅包裹单份完整名称，保证友链朋友圈爬虫读取结果不重复。
+ */
+function FriendCardTitle({
+  name,
+  active,
+  interactive,
+  rightPadClass,
+}: {
+  name: string
+  active: boolean
+  interactive: boolean
+  rightPadClass: string
+}) {
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const textRef = useRef<HTMLSpanElement>(null)
+  const trackRef = useRef<HTMLSpanElement>(null)
+  const [marqueeWidth, setMarqueeWidth] = useState(0)
+
+  useEffect(() => {
+    if (!active) {
+      setMarqueeWidth(0)
+      return
+    }
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      setMarqueeWidth(0)
+      return
+    }
+    const viewport = viewportRef.current
+    const text = textRef.current
+    if (!viewport || !text)
+      return
+    const contentWidth = text.scrollWidth
+    setMarqueeWidth(contentWidth > viewport.clientWidth + 1 ? contentWidth : 0)
+  }, [active, name, rightPadClass])
+
+  const scrolling = active && marqueeWidth > 0
+
+  useEffect(() => {
+    const viewport = viewportRef.current
+    const track = trackRef.current
+    if (!scrolling || !viewport || !track || typeof track.animate !== 'function')
+      return
+
+    const distance = marqueeWidth + TITLE_MARQUEE_GAP_PX
+    const travelMs = (distance / TITLE_MARQUEE_SPEED_PX_S) * 1000
+    const duration = travelMs + TITLE_MARQUEE_LOOP_HOLD_MS
+    const travelEnd = travelMs / duration
+    const timing: KeyframeAnimationOptions = {
+      delay: TITLE_MARQUEE_START_DELAY_MS,
+      duration,
+      iterations: Infinity,
+      easing: 'linear',
+    }
+
+    const animations = [
+      track.animate([
+        { offset: 0, transform: 'translateX(0)' },
+        { offset: travelEnd, transform: `translateX(${-distance}px)` },
+        { offset: 1, transform: `translateX(${-distance}px)` },
+      ], timing),
+      viewport.animate([
+        { offset: 0, maskImage: TITLE_MASK_BOTH, webkitMaskImage: TITLE_MASK_BOTH },
+        { offset: travelEnd, maskImage: TITLE_MASK_BOTH, webkitMaskImage: TITLE_MASK_BOTH },
+        { offset: Math.min(1, travelEnd + 0.001), maskImage: TITLE_MASK_END, webkitMaskImage: TITLE_MASK_END },
+        { offset: 1, maskImage: TITLE_MASK_END, webkitMaskImage: TITLE_MASK_END },
+      ], timing),
+    ]
+
+    return () => {
+      animations.forEach(a => a.cancel())
+    }
+  }, [marqueeWidth, scrolling])
+
+  return (
+    <div className={cn('min-w-0 text-sm leading-snug font-semibold', rightPadClass)}>
+      <div
+        ref={viewportRef}
+        data-friend-title-marquee={scrolling ? 'running' : 'idle'}
+        className="relative min-w-0 overflow-hidden whitespace-nowrap"
+        style={scrolling ? { maskImage: TITLE_MASK_END, WebkitMaskImage: TITLE_MASK_END } : undefined}
+      >
+        {scrolling
+          ? (
+              <span
+                ref={trackRef}
+                className="inline-flex will-change-transform"
+                style={{ gap: TITLE_MARQUEE_GAP_PX }}
+              >
+                <span ref={textRef} className={cn(interactive && 'cf-friends-name')}>{name}</span>
+                <span aria-hidden="true">{name}</span>
+              </span>
+            )
+          : (
+              <span ref={textRef} className={cn('block truncate', interactive && 'cf-friends-name')}>
+                {name}
+              </span>
+            )}
+      </div>
+    </div>
+  )
+}
+
 export function FriendCard({
   item,
   interactive = true,
@@ -449,6 +561,7 @@ export function FriendCard({
   }
 
   const siteDisplayName = item.name || t('preview_default_name')
+  const [titleHovered, setTitleHovered] = useState(false)
 
   const innerBody = (
     <>
@@ -487,9 +600,12 @@ export function FriendCard({
         )}
       </div>
       <div className="min-w-0 flex-1 whitespace-normal">
-        <div className={cn('truncate text-sm leading-snug font-semibold', titleRightPadClass, interactive && 'cf-friends-name')}>
-          {siteDisplayName}
-        </div>
+        <FriendCardTitle
+          name={siteDisplayName}
+          active={interactive && titleHovered}
+          interactive={interactive}
+          rightPadClass={titleRightPadClass}
+        />
         <div className="mt-0.5 line-clamp-2 pr-0.5 text-xs leading-snug wrap-anywhere text-(--fl-desc)">
           {item.description || t('no_description')}
         </div>
@@ -512,6 +628,10 @@ export function FriendCard({
               href={item.url}
               target="_blank"
               rel="noopener noreferrer"
+              onMouseEnter={() => setTitleHovered(true)}
+              onMouseLeave={() => setTitleHovered(false)}
+              onFocus={() => setTitleHovered(true)}
+              onBlur={() => setTitleHovered(false)}
               className="cf-friends-link flex h-full w-full min-w-0 items-center gap-3 rounded-xl px-3.5 py-2.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
             >
               {innerBody}
