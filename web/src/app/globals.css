@@ -366,18 +366,29 @@ html body[data-scroll-locked] {
   --removed-body-scroll-bar-size: 0px;
 }
 
-/* 减小滚动条宽度 */
+/* 减小滚动条尺寸（width 控制纵向、height 控制横向） */
 ::-webkit-scrollbar {
-  width: 8px; /* 可以根据需要调整宽度 */
+  width: 8px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
   background-color: rgba(100, 100, 100, 0.45);
+  border: 1px solid transparent;
+  background-clip: content-box;
   border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
   background-color: rgba(100, 100, 100, 0.75);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 /* 盘古之白：在中文与英文/数字之间自动加入间距，仅影响渲染，不修改文本（复制内容不变）
