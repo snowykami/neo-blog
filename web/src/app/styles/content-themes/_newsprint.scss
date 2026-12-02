@@ -1,0 +1,112 @@
+/* 报刊（Newsprint）：参考 Typora Newsprint——经典衬线专栏排版、报刊上下双线、优雅引用与三线表 */
+
+@use "shared" as *;
+
+.content-body[data-content-theme="newsprint"] {
+  --ct-font: var(--cf-song);
+  --ct-size: 1.05rem;
+  --ct-leading: 1.9;
+
+  > p:not([style*="text-align"]) {
+    text-align: justify;
+  }
+
+  > :is(h1, h2, h3, h4) {
+    font-family: var(--cf-song);
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    line-height: 1.35;
+  }
+
+  > h1 {
+    margin: 1.4em 0 1em;
+    padding: 0.45em 0;
+    border-top: 2px solid color-mix(in oklab, var(--foreground) 55%, transparent);
+    border-bottom: 1px solid color-mix(in oklab, var(--foreground) 35%, transparent);
+    font-size: 1.9em;
+    text-align: center;
+  }
+
+  > h2 {
+    margin-top: 1.8em;
+    padding-bottom: 0.25em;
+    border-bottom: 1px solid color-mix(in oklab, var(--foreground) 22%, transparent);
+    font-size: 1.45em;
+  }
+
+  > h3 {
+    font-size: 1.2em;
+    font-style: italic;
+  }
+
+  a#{$plain} {
+    color: inherit;
+    text-decoration-style: solid;
+    text-decoration-color: color-mix(in oklab, var(--foreground) 45%, transparent);
+    text-underline-offset: 3px;
+
+    &:hover {
+      color: var(--primary);
+      text-decoration-color: var(--primary);
+    }
+  }
+
+  blockquote#{$plain} {
+    margin-inline: 0.5em;
+    padding: 0.4em 1.25em;
+    color: color-mix(in oklab, var(--foreground) 72%, transparent);
+    font-style: italic;
+
+    &::before {
+      inset-block: 0.25em;
+      width: 2px;
+      border-radius: 0;
+      background: color-mix(in oklab, var(--foreground) 45%, transparent);
+    }
+  }
+
+  :not(pre) > code#{$plain} {
+    padding: 0.1em 0.35em;
+    border: 1px solid color-mix(in oklab, var(--foreground) 16%, transparent);
+    border-radius: 3px;
+    background: color-mix(in oklab, var(--foreground) 4%, transparent);
+    font-size: 0.85em;
+    font-weight: 400;
+
+    &::before,
+    &::after {
+      content: none;
+    }
+  }
+
+  table#{$plain} {
+    border-collapse: collapse;
+    border-top: 2px solid color-mix(in oklab, var(--foreground) 60%, transparent);
+    border-bottom: 2px solid color-mix(in oklab, var(--foreground) 60%, transparent);
+  }
+
+  :is(th, td)#{$plain} {
+    padding: 0.45em 0.85em;
+    border: 0;
+  }
+
+  th#{$plain} {
+    border-bottom: 1px solid color-mix(in oklab, var(--foreground) 35%, transparent);
+    font-weight: 700;
+  }
+
+  > hr {
+    height: auto;
+    margin: 2.25em 0;
+    border: 0;
+    background: none;
+    text-align: center;
+    line-height: 1;
+
+    &::before {
+      content: "§";
+      font-size: 1.2em;
+      color: color-mix(in oklab, var(--foreground) 45%, transparent);
+    }
+  }
+}

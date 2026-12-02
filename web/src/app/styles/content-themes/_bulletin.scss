@@ -1,0 +1,121 @@
+/* 公报（Bulletin）：站点主题色文书风格——仿宋正文首行缩进、主题色粗细双横线居中标题、黑体/楷体分层与规整细框表 */
+
+@use "shared" as *;
+
+.content-body[data-content-theme="bulletin"] {
+  --ct-font: var(--cf-fangsong);
+  --ct-size: 1.075rem;
+  --ct-leading: 1.92;
+
+  > p:not([style*="text-align"]) {
+    text-indent: 2em;
+    text-align: justify;
+  }
+
+  /* 居中主题色主标题 + 标志性粗细双横线（透明间距，兼容卡片/全屏页/编辑器任意底色） */
+  > h1 {
+    position: relative;
+    margin: 1.3em 0 1.25em;
+    padding-bottom: 0.65em;
+    border-bottom: 2.5px solid var(--primary);
+    font-family: var(--cf-sans);
+    font-size: 1.85em;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    line-height: 1.35;
+    text-align: center;
+    color: var(--primary);
+
+    &::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -6.5px;
+      height: 1px;
+      background: color-mix(in oklab, var(--primary) 65%, transparent);
+    }
+  }
+
+  /* 二级标题：稳重黑体 + 左侧主题色短竖标 */
+  > h2 {
+    margin-top: 1.7em;
+    margin-bottom: 0.7em;
+    padding-left: 0.65em;
+    border-left: 3.5px solid var(--primary);
+    font-family: var(--cf-sans);
+    font-size: 1.32em;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    line-height: 1.4;
+  }
+
+  /* 三级标题：楷体过渡（黑体 → 楷体 → 仿宋经典三层） */
+  > h3 {
+    margin-top: 1.4em;
+    margin-bottom: 0.55em;
+    font-family: var(--cf-kai);
+    font-size: 1.18em;
+    font-weight: 600;
+    line-height: 1.45;
+  }
+
+  > h4 {
+    font-family: var(--cf-fangsong);
+    font-size: 1.06em;
+    font-weight: 700;
+  }
+
+  blockquote#{$plain} {
+    padding: 0.75em 1.15em;
+    border: 1px solid color-mix(in oklab, var(--primary) 26%, var(--border));
+    border-radius: 0.375rem;
+    background: color-mix(in oklab, var(--primary) 4.5%, transparent);
+    font-family: var(--cf-kai);
+    color: color-mix(in oklab, var(--foreground) 80%, transparent);
+
+    &::before {
+      display: none;
+    }
+  }
+
+  :not(pre) > code#{$plain} {
+    padding: 0.1em 0.4em;
+    border: 1px solid color-mix(in oklab, var(--primary) 22%, transparent);
+    border-radius: 3px;
+    background: color-mix(in oklab, var(--primary) 6%, transparent);
+    color: var(--primary);
+    font-size: 0.85em;
+    font-weight: 400;
+
+    &::before,
+    &::after {
+      content: none;
+    }
+  }
+
+  table#{$plain} {
+    border-collapse: collapse;
+    border-top: 2px solid color-mix(in oklab, var(--primary) 75%, transparent);
+    border-bottom: 2px solid color-mix(in oklab, var(--primary) 75%, transparent);
+  }
+
+  :is(th, td)#{$plain} {
+    padding: 0.45em 0.85em;
+    border: 1px solid color-mix(in oklab, var(--primary) 20%, var(--border));
+  }
+
+  th#{$plain} {
+    background: color-mix(in oklab, var(--primary) 9%, transparent);
+    font-family: var(--cf-sans);
+    font-weight: 600;
+  }
+
+  > hr {
+    height: 1px;
+    margin: 2em 0;
+    border: 0;
+    background: color-mix(in oklab, var(--primary) 55%, transparent);
+    box-shadow: 0 3px 0 0 color-mix(in oklab, var(--primary) 25%, transparent);
+  }
+}

@@ -1,0 +1,85 @@
+/* 飞书（Lark）：参考 Typora Lark——清爽现代云文档排版、轻边框行内代码芯片、卡片式高亮引用与规整表格 */
+
+@use "shared" as *;
+
+.content-body[data-content-theme="lark"] {
+  --ct-size: 0.985rem;
+  --ct-leading: 1.75;
+
+  > :is(h1, h2, h3, h4) {
+    margin-top: 1.55em;
+    margin-bottom: 0.65em;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  > h1 {
+    font-size: 1.85em;
+  }
+
+  > h2 {
+    padding-bottom: 0.25em;
+    border-bottom: 1px solid color-mix(in oklab, var(--foreground) 9%, transparent);
+    font-size: 1.4em;
+  }
+
+  > h3 {
+    font-size: 1.18em;
+    color: color-mix(in oklab, var(--primary) 72%, var(--foreground));
+  }
+
+  a#{$plain} {
+    color: var(--primary);
+    text-decoration-line: none;
+
+    &:hover {
+      text-decoration-line: underline;
+      text-decoration-style: solid;
+      text-underline-offset: 3px;
+    }
+  }
+
+  blockquote#{$plain} {
+    padding: 0.75em 1.05em;
+    border: 1px solid color-mix(in oklab, var(--primary) 18%, var(--border));
+    border-radius: 0.5rem;
+    background: color-mix(in oklab, var(--primary) 4.5%, transparent);
+    color: color-mix(in oklab, var(--foreground) 80%, transparent);
+
+    &::before {
+      inset-block: 0.65em;
+      left: 0.4rem;
+      width: 3px;
+      border-radius: 9999px;
+      background: color-mix(in oklab, var(--primary) 75%, transparent);
+    }
+  }
+
+  :not(pre) > code#{$plain} {
+    padding: 0.12em 0.4em;
+    border: 1px solid color-mix(in oklab, var(--foreground) 12%, transparent);
+    border-radius: 4px;
+    background: color-mix(in oklab, var(--foreground) 4.5%, transparent);
+    font-size: 0.85em;
+    font-weight: 400;
+
+    &::before,
+    &::after {
+      content: none;
+    }
+  }
+
+  table#{$plain} {
+    border-collapse: collapse;
+  }
+
+  :is(th, td)#{$plain} {
+    padding: 0.45em 0.8em;
+    border: 1px solid color-mix(in oklab, var(--foreground) 12%, transparent);
+  }
+
+  th#{$plain} {
+    background: color-mix(in oklab, var(--primary) 8%, transparent);
+    font-weight: 600;
+  }
+}

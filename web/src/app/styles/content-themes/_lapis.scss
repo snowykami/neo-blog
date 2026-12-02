@@ -1,0 +1,124 @@
+/* 青金石（Lapis）：参考 Typora Lapis——居中大标题、主色实心胶囊二级标题、柔和主色引用块与精致表格 */
+
+@use "shared" as *;
+
+.content-body[data-content-theme="lapis"] {
+  --ct-size: 1rem;
+  --ct-leading: 1.82;
+
+  > :is(h1, h2, h3, h4, h5, h6) {
+    margin-top: 1.65em;
+    margin-bottom: 0.75em;
+    font-weight: 700;
+    line-height: 1.38;
+    letter-spacing: 0.015em;
+  }
+
+  > h1 {
+    font-size: 1.85em;
+    text-align: center;
+    color: var(--primary);
+
+    &::after {
+      content: "";
+      display: block;
+      width: 3rem;
+      height: 3px;
+      margin: 0.45em auto 0;
+      border-radius: 9999px;
+      background: color-mix(in oklab, var(--primary) 75%, transparent);
+    }
+  }
+
+  > h2 {
+    width: fit-content;
+    max-width: 100%;
+    padding: 0.16em 0.72em;
+    border-radius: 0.45rem;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font-size: 1.28em;
+    line-height: 1.45;
+  }
+
+  > h3 {
+    padding-left: 0.6em;
+    border-left: 3px solid var(--primary);
+    font-size: 1.15em;
+  }
+
+  > h4 {
+    font-size: 1.02em;
+    color: var(--primary);
+  }
+
+  a#{$plain} {
+    text-decoration-style: solid;
+    text-decoration-color: color-mix(in oklab, var(--primary) 55%, transparent);
+    text-underline-offset: 3px;
+  }
+
+  blockquote#{$plain} {
+    padding: 0.75em 1.1em;
+    border-radius: 0.5rem;
+    background: color-mix(in oklab, var(--primary) 6%, transparent);
+    color: color-mix(in oklab, var(--foreground) 78%, transparent);
+
+    &::before {
+      inset-block: 0;
+      width: 4px;
+      border-radius: 0.5rem 0 0 0.5rem;
+      background: var(--primary);
+    }
+  }
+
+  :not(pre) > code#{$plain} {
+    padding: 0.15em 0.42em;
+    border-radius: 0.35rem;
+    background: color-mix(in oklab, var(--primary) 11%, transparent);
+    color: var(--primary);
+    font-size: 0.86em;
+    font-weight: 500;
+
+    &::before,
+    &::after {
+      content: none;
+    }
+  }
+
+  > ul:not([data-type="taskList"]) > li::marker {
+    color: var(--primary);
+  }
+
+  table#{$plain} {
+    border-collapse: collapse;
+  }
+
+  :is(th, td)#{$plain} {
+    padding: 0.45em 0.85em;
+    border: 1px solid color-mix(in oklab, var(--primary) 18%, var(--border));
+  }
+
+  th#{$plain} {
+    background: color-mix(in oklab, var(--primary) 12%, transparent);
+    color: var(--foreground);
+    font-weight: 600;
+  }
+
+  tr:nth-child(2n) > td#{$plain} {
+    background: color-mix(in oklab, var(--primary) 3.5%, transparent);
+  }
+
+  > hr {
+    height: 1px;
+    margin: 2em 0;
+    border: 0;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in oklab, var(--primary) 45%, transparent) 25%,
+      color-mix(in oklab, var(--primary) 45%, transparent) 75%,
+      transparent
+    );
+  }
+}

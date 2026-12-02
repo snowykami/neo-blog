@@ -1,0 +1,4 @@
+/* 文章页与独立页面按需加载的内容基础样式：仅含色板、字体变量与基础排版；具体主题样式由 ContentThemeStyles 按当前主题按需注入 */
+@use "../tailwindcolor";
+@use "fonts";
+@use "base";

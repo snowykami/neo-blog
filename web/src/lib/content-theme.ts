@@ -6,7 +6,23 @@
  */
 
 /** 内容主题，与后端 config.ContentThemes 一致；第一项为默认主题 */
-export const CONTENT_THEMES = ['default', 'github', 'book', 'academic', 'journal'] as const
+export const CONTENT_THEMES = [
+  'default',
+  'github',
+  'book',
+  'academic',
+  'journal',
+  'lapis',
+  'pie',
+  'newsprint',
+  'vue',
+  'lark',
+  'mint',
+  'ursine',
+  'geek',
+  'han',
+  'bulletin',
+] as const
 export type ContentTheme = (typeof CONTENT_THEMES)[number]
 
 export function isContentTheme(value: unknown): value is ContentTheme {
@@ -55,6 +71,16 @@ const THEME_FONTS: Record<ContentTheme, ContentFont[]> = {
   book: ['song'],
   academic: ['song'],
   journal: ['kai'],
+  lapis: [],
+  pie: [],
+  newsprint: ['song'],
+  vue: [],
+  lark: [],
+  mint: [],
+  ursine: [],
+  geek: [],
+  han: ['song'],
+  bulletin: ['fangsong', 'kai'],
 }
 
 /** 局部字体在正文 HTML 中的写法：<span data-font="kai"> */

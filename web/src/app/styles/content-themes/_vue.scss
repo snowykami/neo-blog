@@ -1,0 +1,106 @@
+/* Vue 文档（Vue）：参考 Typora Vue——清新技术文档质感、轻巧 # 锚点前缀、主色左线引用与行内高亮代码 */
+
+@use "shared" as *;
+
+.content-body[data-content-theme="vue"] {
+  --ct-size: 1rem;
+  --ct-leading: 1.78;
+
+  > :is(h1, h2, h3, h4) {
+    margin-top: 1.65em;
+    margin-bottom: 0.75em;
+    font-weight: 600;
+    line-height: 1.38;
+  }
+
+  > h1 {
+    font-size: 1.9em;
+  }
+
+  > h2 {
+    padding-bottom: 0.3em;
+    border-bottom: 1px solid color-mix(in oklab, var(--foreground) 12%, transparent);
+    font-size: 1.45em;
+
+    &::before {
+      content: "#";
+      margin-right: 0.35em;
+      color: color-mix(in oklab, var(--primary) 75%, transparent);
+      font-weight: 500;
+    }
+  }
+
+  > h3 {
+    font-size: 1.22em;
+
+    &::before {
+      content: "##";
+      margin-right: 0.35em;
+      color: color-mix(in oklab, var(--primary) 55%, transparent);
+      font-size: 0.82em;
+      font-weight: 500;
+    }
+  }
+
+  a#{$plain} {
+    color: var(--primary);
+    font-weight: 500;
+    text-decoration-line: none;
+
+    &:hover {
+      text-decoration-line: underline;
+      text-decoration-style: solid;
+      text-underline-offset: 3px;
+    }
+  }
+
+  blockquote#{$plain} {
+    padding: 0.75em 1.1em;
+    border-radius: 0 0.5rem 0.5rem 0;
+    background: color-mix(in oklab, var(--primary) 5%, transparent);
+    color: color-mix(in oklab, var(--foreground) 76%, transparent);
+
+    &::before {
+      inset-block: 0;
+      width: 4px;
+      border-radius: 2px;
+      background: var(--primary);
+    }
+  }
+
+  :not(pre) > code#{$plain} {
+    padding: 0.16em 0.42em;
+    border-radius: 4px;
+    background: color-mix(in oklab, var(--primary) 9%, transparent);
+    color: var(--primary);
+    font-size: 0.86em;
+    font-weight: 500;
+
+    &::before,
+    &::after {
+      content: none;
+    }
+  }
+
+  > ul:not([data-type="taskList"]) > li::marker {
+    color: var(--primary);
+  }
+
+  table#{$plain} {
+    border-collapse: collapse;
+  }
+
+  :is(th, td)#{$plain} {
+    padding: 0.45em 0.85em;
+    border: 1px solid color-mix(in oklab, var(--foreground) 12%, transparent);
+  }
+
+  th#{$plain} {
+    background: color-mix(in oklab, var(--foreground) 4%, transparent);
+    font-weight: 600;
+  }
+
+  tr:nth-child(2n) > td#{$plain} {
+    background: color-mix(in oklab, var(--foreground) 2.5%, transparent);
+  }
+}

@@ -1,0 +1,82 @@
+/* Bear 笔记（Ursine）：参考 Typora Ursine——清爽笔记层级、精致细框行内代码、主色下划线链接与极简引用 */
+
+@use "shared" as *;
+
+.content-body[data-content-theme="ursine"] {
+  --ct-size: 1rem;
+  --ct-leading: 1.8;
+
+  > :is(h1, h2, h3, h4) {
+    margin-top: 1.6em;
+    margin-bottom: 0.7em;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.36;
+  }
+
+  > h1 {
+    font-size: 1.9em;
+  }
+
+  > h2 {
+    font-size: 1.44em;
+    padding-left: 0.6em;
+    border-left: 3px solid color-mix(in oklab, var(--primary) 65%, transparent);
+  }
+
+  > h3 {
+    font-size: 1.2em;
+    color: color-mix(in oklab, var(--foreground) 88%, var(--primary));
+  }
+
+  a#{$plain} {
+    color: inherit;
+    font-weight: 500;
+    text-decoration-line: underline;
+    text-decoration-style: solid;
+    text-decoration-thickness: 1.5px;
+    text-decoration-color: var(--primary);
+    text-underline-offset: 3px;
+
+    &:hover {
+      color: var(--primary);
+    }
+  }
+
+  blockquote#{$plain} {
+    padding: 0.3em 1.1em;
+    color: color-mix(in oklab, var(--foreground) 72%, transparent);
+
+    &::before {
+      inset-block: 0.15em;
+      width: 2.5px;
+      border-radius: 9999px;
+      background: color-mix(in oklab, var(--primary) 65%, transparent);
+    }
+  }
+
+  :not(pre) > code#{$plain} {
+    padding: 0.12em 0.38em;
+    border: 1px solid color-mix(in oklab, var(--foreground) 14%, transparent);
+    border-radius: 4px;
+    background: color-mix(in oklab, var(--foreground) 4%, transparent);
+    font-size: 0.85em;
+    font-weight: 400;
+
+    &::before,
+    &::after {
+      content: none;
+    }
+  }
+
+  > ul:not([data-type="taskList"]) > li::marker {
+    color: color-mix(in oklab, var(--primary) 75%, transparent);
+  }
+
+  > hr {
+    height: 1px;
+    margin: 2em 0;
+    border: 0;
+    background: color-mix(in oklab, var(--foreground) 12%, transparent);
+  }
+}

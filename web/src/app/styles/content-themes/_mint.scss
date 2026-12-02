@@ -1,0 +1,93 @@
+/* 薄荷（Mint）：参考 Typora Mint——清透轻盈排版、渐变柔色标题底线、圆润引用卡片与淡色胶囊代码 */
+
+@use "shared" as *;
+
+.content-body[data-content-theme="mint"] {
+  --ct-size: 1rem;
+  --ct-leading: 1.85;
+
+  > :is(h1, h2, h3, h4) {
+    margin-top: 1.65em;
+    margin-bottom: 0.75em;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  > h1 {
+    font-size: 1.85em;
+    text-align: center;
+
+    &::after {
+      content: "";
+      display: block;
+      width: 2.75rem;
+      height: 3px;
+      margin: 0.45em auto 0;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, color-mix(in oklab, var(--primary) 40%, transparent), var(--primary), color-mix(in oklab, var(--primary) 40%, transparent));
+    }
+  }
+
+  > h2 {
+    padding-bottom: 0.3em;
+    border-bottom: 2px solid color-mix(in oklab, var(--primary) 26%, transparent);
+    font-size: 1.42em;
+    color: color-mix(in oklab, var(--primary) 80%, var(--foreground));
+  }
+
+  > h3 {
+    font-size: 1.18em;
+
+    &::before {
+      content: "●";
+      margin-right: 0.45em;
+      font-size: 0.55em;
+      vertical-align: 0.25em;
+      color: var(--primary);
+    }
+  }
+
+  blockquote#{$plain} {
+    padding: 0.85em 1.15em;
+    border-radius: 0.75rem;
+    background: linear-gradient(
+      135deg,
+      color-mix(in oklab, var(--primary) 7%, transparent),
+      color-mix(in oklab, var(--primary) 2.5%, transparent)
+    );
+    color: color-mix(in oklab, var(--foreground) 78%, transparent);
+
+    &::before {
+      inset-block: 0.6em;
+      left: 0.35rem;
+      width: 3px;
+      border-radius: 9999px;
+      background: color-mix(in oklab, var(--primary) 70%, transparent);
+    }
+  }
+
+  :not(pre) > code#{$plain} {
+    padding: 0.14em 0.48em;
+    border-radius: 9999px;
+    background: color-mix(in oklab, var(--primary) 10%, transparent);
+    color: var(--primary);
+    font-size: 0.85em;
+    font-weight: 500;
+
+    &::before,
+    &::after {
+      content: none;
+    }
+  }
+
+  > ul:not([data-type="taskList"]) > li::marker {
+    color: var(--primary);
+  }
+
+  > hr {
+    height: 1px;
+    margin: 2em 0;
+    border: 0;
+    background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--primary) 40%, transparent), transparent);
+  }
+}

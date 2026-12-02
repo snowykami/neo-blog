@@ -1,0 +1,92 @@
+/* 汉字标准（Han）：参考 Typora Han——面向中文长文精排的宋体书卷版式、典籍双竖线引用、着重号强调与三线表 */
+
+@use "shared" as *;
+
+.content-body[data-content-theme="han"] {
+  --ct-font: var(--cf-song);
+  --ct-size: 1.06rem;
+  --ct-leading: 1.95;
+
+  > p:not([style*="text-align"]) {
+    text-align: justify;
+  }
+
+  > :is(h1, h2, h3, h4) {
+    font-family: var(--cf-song);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.4;
+  }
+
+  > h1 {
+    margin: 1.5em 0 1em;
+    font-size: 1.9em;
+    text-align: center;
+  }
+
+  > h2 {
+    margin-top: 1.85em;
+    padding-bottom: 0.28em;
+    border-bottom: 1px solid color-mix(in oklab, var(--foreground) 16%, transparent);
+    font-size: 1.45em;
+
+    &::before {
+      content: "▎";
+      margin-right: 0.2em;
+      color: var(--primary);
+      font-weight: 400;
+    }
+  }
+
+  > h3 {
+    font-size: 1.2em;
+  }
+
+  em#{$plain} {
+    font-style: normal;
+    text-emphasis: dot;
+    text-emphasis-position: under;
+    text-emphasis-color: color-mix(in oklab, var(--primary) 80%, var(--foreground));
+  }
+
+  blockquote#{$plain} {
+    padding: 0.35em 1.2em;
+    border-left: 3px double color-mix(in oklab, var(--primary) 55%, var(--foreground));
+    color: color-mix(in oklab, var(--foreground) 75%, transparent);
+
+    &::before {
+      display: none;
+    }
+  }
+
+  table#{$plain} {
+    border-collapse: collapse;
+    border-top: 1.5px solid color-mix(in oklab, var(--foreground) 55%, transparent);
+    border-bottom: 1.5px solid color-mix(in oklab, var(--foreground) 55%, transparent);
+  }
+
+  :is(th, td)#{$plain} {
+    padding: 0.45em 0.85em;
+    border: 0;
+  }
+
+  th#{$plain} {
+    border-bottom: 1px solid color-mix(in oklab, var(--foreground) 28%, transparent);
+    font-weight: 700;
+  }
+
+  > hr {
+    height: auto;
+    margin: 2.25em 0;
+    border: 0;
+    background: none;
+    text-align: center;
+    line-height: 1;
+
+    &::before {
+      content: "·　·　·";
+      font-size: 1.25em;
+      color: color-mix(in oklab, var(--foreground) 45%, transparent);
+    }
+  }
+}

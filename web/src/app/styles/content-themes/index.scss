@@ -4,11 +4,19 @@
  * 代码块固定使用 github-dark 深色容器，各主题共用
  * ========================================================================= */
 
-// 正文文字颜色/高亮使用 --color-*-500 / --color-*-200 色板变量，仅在富文本正文与编辑器入口按需引入，避免首页等列表页解析全部色板变量
-@use "../tailwindcolor";
-@use "fonts";
-@use "base";
+// 编辑器入口全量引入所有主题，切换主题时 0ms 即时预览；前台文章页与独立页面使用 core.scss + ContentThemeStyles 按当前主题按需加载
+@use "core";
 @use "github";
 @use "book";
 @use "academic";
 @use "journal";
+@use "lapis";
+@use "pie";
+@use "newsprint";
+@use "vue";
+@use "lark";
+@use "mint";
+@use "ursine";
+@use "geek";
+@use "han";
+@use "bulletin";
