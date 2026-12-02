@@ -41,7 +41,7 @@ export async function PostContinuation({ neighbors }: { neighbors: PostNeighbors
                 <ChevronLeft className="size-3.5 transition-transform group-hover:-translate-x-0.5" aria-hidden />
                 {t('prev_post')}
               </span>
-              <span className="line-clamp-2 text-sm font-semibold text-foreground/90 transition-colors group-hover:text-primary md:text-base">
+              <span className="pangu-autospace line-clamp-2 text-sm font-semibold text-foreground/90 transition-colors group-hover:text-primary md:text-base">
                 {prev.title || t('untitled')}
               </span>
             </HoverPrefetchLink>
@@ -58,7 +58,7 @@ export async function PostContinuation({ neighbors }: { neighbors: PostNeighbors
                 {t('next_post')}
                 <ChevronRight className="size-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden />
               </span>
-              <span className="line-clamp-2 text-sm font-semibold text-foreground/90 transition-colors group-hover:text-primary md:text-base">
+              <span className="pangu-autospace line-clamp-2 text-sm font-semibold text-foreground/90 transition-colors group-hover:text-primary md:text-base">
                 {next.title || t('untitled')}
               </span>
             </HoverPrefetchLink>
@@ -90,12 +90,12 @@ export async function PostContinuation({ neighbors }: { neighbors: PostNeighbors
                     <div className="space-y-1">
                       <h3
                         title={title}
-                        className="relative truncate pl-3 text-sm leading-5 font-semibold text-foreground/90 transition-colors duration-150 before:pointer-events-none before:absolute before:top-[3px] before:left-0 before:h-3.5 before:w-1 before:rounded-full before:bg-primary group-hover:text-primary"
+                        className="pangu-autospace relative truncate pl-3 text-sm leading-5 font-semibold text-foreground/90 transition-colors duration-150 before:pointer-events-none before:absolute before:top-[3px] before:left-0 before:h-3.5 before:w-1 before:rounded-full before:bg-primary group-hover:text-primary"
                       >
                         {title}
                       </h3>
                       {summary && (
-                        <p className="line-clamp-1 text-xs text-muted-foreground">
+                        <p className="pangu-autospace line-clamp-1 text-xs text-muted-foreground">
                           {summary}
                         </p>
                       )}

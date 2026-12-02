@@ -119,10 +119,10 @@ export async function PageView({ page, isDraft = false, locale }: { page: PageMo
             />
           </div>
         )}
-        <h1 className="relative mb-3 pl-4 text-2xl font-bold text-foreground/90 [text-wrap:balance] before:absolute before:top-[0.4375rem] before:left-0 before:h-4.5 before:w-1 before:rounded-full before:bg-primary sm:text-3xl sm:before:top-2 sm:before:h-5 md:pl-5 md:text-[2.125rem] md:leading-[2.65rem] md:before:top-[0.6375rem] md:before:h-5.5">
+        <h1 className="pangu-autospace relative mb-3 pl-4 text-2xl font-bold text-foreground/90 [text-wrap:balance] before:absolute before:top-[0.4375rem] before:left-0 before:h-4.5 before:w-1 before:rounded-full before:bg-primary sm:text-3xl sm:before:top-2 sm:before:h-5 md:pl-5 md:text-[2.125rem] md:leading-[2.65rem] md:before:top-[0.6375rem] md:before:h-5.5">
           {page.title}
         </h1>
-        {page.description && <p className="mb-5 text-foreground/75">{page.description}</p>}
+        {page.description && <p className="pangu-autospace mb-5 text-foreground/75">{page.description}</p>}
         <div className="mb-6 border-b border-dashed border-foreground/10" />
         {/* 先自动匹配再净化，与文章正文保持一致 */}
         <article

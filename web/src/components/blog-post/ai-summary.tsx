@@ -16,7 +16,7 @@ export function AISummary({ text, label, className }: { text: string, label: str
         <SparklesIcon className="ai-summary-sparkle size-4 shrink-0" aria-hidden />
         {label}
       </div>
-      <p className="leading-relaxed text-foreground/85">
+      <p className="pangu-autospace leading-relaxed text-foreground/85">
         {renderInlineMarkdown(nodes)}
       </p>
     </div>

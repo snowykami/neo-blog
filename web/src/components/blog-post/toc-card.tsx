@@ -83,7 +83,7 @@ export function TocCard({
           navClassName,
         )}
       >
-        <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5 text-sm">
+        <ul className="pangu-autospace grid grid-cols-[minmax(0,1fr)] gap-0.5 text-sm">
           {headings.map((heading, index) => {
             const isTop = heading.level === minLevel
             if (isTop)

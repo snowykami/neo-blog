@@ -546,7 +546,7 @@ function CommentBody({
           </div>
           {/* 只有附件的评论没有正文，回复时仍显示 @某人 */}
           {(hasText || replyToUser) && (
-            <p lang={translated?.targetLang} className={cn('mt-1 mb-0.5 break-words whitespace-pre-wrap text-foreground/85', !isRoot && 'text-[0.95em]')}>
+            <p lang={translated?.targetLang} className={cn('pangu-autospace mt-1 mb-0.5 break-words whitespace-pre-wrap text-foreground/85', !isRoot && 'text-[0.95em]')}>
               <CommentText
                 key={translated ? `tr:${translated.targetLang}` : 'orig'}
                 content={translated ? translated.content : comment.content}

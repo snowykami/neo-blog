@@ -1,5 +1,6 @@
+import type { ContentMeta } from './use-content-editor'
 import { describe, expect, it } from 'vitest'
-import { fitsKeepalive, remoteDraftDiverged, waitForSaveSettled } from './use-content-editor'
+import { EMPTY_BACKGROUND, fitsKeepalive, formatMetaPangu, remoteDraftDiverged, waitForSaveSettled } from './use-content-editor'
 
 describe('remoteDraftDiverged', () => {
   it('版本号相同时不合并', () => {
@@ -45,5 +46,44 @@ describe('waitForSaveSettled', () => {
       return false
     })
     expect(calls).toBe(1)
+  })
+})
+
+describe('formatMetaPangu', () => {
+  const baseMeta: ContentMeta = {
+    title: '',
+    description: '',
+    slug: '',
+    cover: '',
+    background: EMPTY_BACKGROUND,
+    contentTheme: '',
+    isPrivate: false,
+    category: null,
+    labels: [],
+    showInNav: false,
+    openInNewTab: false,
+    navOrder: 0,
+    icon: '',
+    layout: 'reading',
+    fullscreen: false,
+  }
+
+  it('格式化标题与摘要中的中英文/数字间距，并保护摘要中的行内代码与链接', () => {
+    const formatted = formatMetaPangu({
+      ...baseMeta,
+      title: '基于Next.js 16的博客架构',
+      description: '使用`Next.js16`和React 19构建，详见[Next.js文档](https://example.com/Next16)。',
+    })
+    expect(formatted).not.toBeNull()
+    expect(formatted?.title).toBe('基于 Next.js 16 的博客架构')
+    expect(formatted?.description).toBe('使用`Next.js16`和 React 19 构建，详见 [Next.js 文档](https://example.com/Next16)。')
+  })
+
+  it('标题和摘要都无需改动时返回 null', () => {
+    expect(formatMetaPangu({
+      ...baseMeta,
+      title: '基于 Next.js 16 的博客架构',
+      description: '已经包含正确的 123 间距。',
+    })).toBeNull()
   })
 })

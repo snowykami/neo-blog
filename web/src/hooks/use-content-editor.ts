@@ -29,7 +29,7 @@ import { useEditSession } from '@/hooks/use-edit-session'
 import { useUnsavedChangesWarning } from '@/hooks/use-editor-helpers'
 import { useErrorMessageT, useOperationT } from '@/hooks/use-translations'
 import { createContentExtensions } from '@/lib/tiptap-extensions'
-import { formatEditorPangu } from '@/lib/tiptap-pangu'
+import { formatEditorPangu, formatPanguRichText, formatPanguText } from '@/lib/tiptap-pangu'
 import { mergeRemoteContent } from '@/lib/tiptap-remote-sync'
 import { MAX_FILE_SIZE, MAX_VIDEO_FILE_SIZE } from '@/lib/tiptap-utils'
 import { compressImage, DEFAULT_COMPRESS_LEVEL } from '@/utils/client/image-compress'
@@ -266,6 +266,18 @@ const pageAdapter: ContentAdapter = {
 }
 
 const ADAPTERS: Record<ContentKind, ContentAdapter> = { post: postAdapter, page: pageAdapter }
+
+/**
+ * 对元信息中的标题与摘要执行盘古之白排版（标题为纯文本，摘要保留行内代码/Markdown 链接等语法）；
+ * 无变化时返回 null，避免触发不必要的状态更新与保存。
+ */
+export function formatMetaPangu(meta: ContentMeta): ContentMeta | null {
+  const title = meta.title ? formatPanguText(meta.title) : meta.title
+  const description = meta.description ? formatPanguRichText(meta.description) : meta.description
+  if (title === meta.title && description === meta.description)
+    return null
+  return { ...meta, title, description }
+}
 
 /** 只保留与已保存值不同的字段（分类、标签按 id 比较） */
 function diffMeta(next: ContentMeta, saved: ContentMeta): Partial<ContentMeta> | null {
@@ -606,11 +618,19 @@ export function useContentEditor(kind: ContentKind, routeId: string, initialDoc?
   const isDirtyRef = useRef(isDirty)
   isDirtyRef.current = isDirty
 
-  /** 在当前正文文档上执行单步可 Ctrl+Z 撤销的盘古之白排版；无变更或只读/锁定时返回 false */
+  /** 在当前正文文档及标题/摘要上执行盘古之白排版（正文单步可 Ctrl+Z 撤销）；无变更或只读/锁定时返回 false */
   const formatPangu = useCallback((): boolean => {
     if (!editor || editor.isDestroyed || editorStaleRef.current || readOnlyRef.current || aiBusyRef.current)
       return false
-    return formatEditorPangu(editor)
+    const bodyChanged = formatEditorPangu(editor)
+    const nextMeta = formatMetaPangu(metaRef.current)
+    if (nextMeta) {
+      // 同步刷新 metaRef，确保紧随其后的手动保存 / 发布立即读到排版后的标题与摘要
+      metaRef.current = nextMeta
+      setMetaState(nextMeta)
+      scheduleAutosaveRef.current()
+    }
+    return bodyChanged || nextMeta !== null
   }, [editor])
 
   // 草稿冲突时合并最新草稿（定义见下方），保存失败后调用

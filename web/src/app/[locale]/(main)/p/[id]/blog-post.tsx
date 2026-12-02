@@ -109,7 +109,7 @@ function PostArticle({
       )}
 
       {/* 标题：左侧主色竖条与内容左边界、正文引用块竖条严格同轴对齐 */}
-      <h1 className="relative mb-3 pl-4 text-2xl font-bold text-foreground/90 [text-wrap:balance] before:absolute before:top-[0.4375rem] before:left-0 before:h-4.5 before:w-1 before:rounded-full before:bg-primary sm:text-3xl sm:before:top-2 sm:before:h-5 md:pl-5 md:text-[2.125rem] md:leading-[2.65rem] md:before:top-[0.6375rem] md:before:h-5.5">
+      <h1 className="pangu-autospace relative mb-3 pl-4 text-2xl font-bold text-foreground/90 [text-wrap:balance] before:absolute before:top-[0.4375rem] before:left-0 before:h-4.5 before:w-1 before:rounded-full before:bg-primary sm:text-3xl sm:before:top-2 sm:before:h-5 md:pl-5 md:text-[2.125rem] md:leading-[2.65rem] md:before:top-[0.6375rem] md:before:h-5.5">
         {post.title}
       </h1>
 
@@ -139,7 +139,7 @@ function PostArticle({
       {/* 摘要：AI 生成的摘要采用纯服务端直出卡片 + 轻流光点缀，手写描述保持原样式 */}
       {post.description && (post.descriptionByAi
         ? <AISummary text={post.description} label={labels.aiSummary} className="mb-6" />
-        : <p className="mb-6 text-foreground/75">{post.description}</p>)}
+        : <p className="pangu-autospace mb-6 text-foreground/75">{post.description}</p>)}
 
       {/* 文章内容 - 网页字体、当前正文主题与 KaTeX 公式样式按需提升至 head；正文多媒体、代码高亮与组件岛受客户端文章 LRU 托管，滑出最近窗口且隐藏时主动卸载释放内存 */}
       <ContentFontLinks fonts={contentWebFonts(theme, html)} />
