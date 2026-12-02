@@ -412,6 +412,27 @@ const TITLE_MASK_END = `linear-gradient(to right, black, black calc(100% - ${TIT
 const TITLE_MASK_BOTH = `linear-gradient(to right, transparent, black ${TITLE_MARQUEE_FADE}, black calc(100% - ${TITLE_MARQUEE_FADE}), transparent)`
 
 /**
+ * 精确测量单行文本自然宽度：优先用 Range.getBoundingClientRect() 获取亚像素浮点宽度，
+ * 避免对 `truncate`（overflow: hidden + text-overflow: ellipsis）元素直接读整数 scrollWidth 时因取整或省略号吞字漏判；
+ * 在 jsdom 等不支持 Range 布局测量的测试环境中自动回退到 scrollWidth。
+ */
+function measureSingleLineTextWidth(textEl: HTMLElement): number {
+  if (typeof document !== 'undefined' && typeof document.createRange === 'function') {
+    try {
+      const range = document.createRange()
+      range.selectNodeContents(textEl)
+      const rangeWidth = range.getBoundingClientRect().width
+      if (rangeWidth > 0)
+        return rangeWidth
+    }
+    catch {
+      // 忽略极端 DOM 状态，回退至 scrollWidth
+    }
+  }
+  return textEl.scrollWidth
+}
+
+/**
  * 友链卡片标题：静止时零开销单行省略；悬停/聚焦且名称确实溢出时以跑马灯匀速循环滚动展示全名。
  * `.cf-friends-name` 始终仅包裹单份完整名称，保证友链朋友圈爬虫读取结果不重复。
  */
@@ -444,8 +465,10 @@ function FriendCardTitle({
     const text = textRef.current
     if (!viewport || !text)
       return
-    const contentWidth = text.scrollWidth
-    setMarqueeWidth(contentWidth > viewport.clientWidth + 1 ? contentWidth : 0)
+    const viewportRectWidth = viewport.getBoundingClientRect().width
+    const viewportWidth = viewportRectWidth > 0 ? viewportRectWidth : viewport.clientWidth
+    const contentWidth = measureSingleLineTextWidth(text)
+    setMarqueeWidth(contentWidth > viewportWidth + 0.5 ? Math.ceil(contentWidth) : 0)
   }, [active, name, rightPadClass])
 
   const scrolling = active && marqueeWidth > 0
@@ -615,6 +638,8 @@ export function FriendCard({
 
   return (
     <div
+      onMouseEnter={interactive ? () => setTitleHovered(true) : undefined}
+      onMouseLeave={interactive ? () => setTitleHovered(false) : undefined}
       className={cn(
         'friend-card-adaptive group/fcard relative h-[80px] min-w-0 overflow-hidden rounded-xl text-left transition-[transform,background-color,box-shadow] duration-150',
         interactive && 'hover:-translate-y-0.5',
@@ -628,8 +653,6 @@ export function FriendCard({
               href={item.url}
               target="_blank"
               rel="noopener noreferrer"
-              onMouseEnter={() => setTitleHovered(true)}
-              onMouseLeave={() => setTitleHovered(false)}
               onFocus={() => setTitleHovered(true)}
               onBlur={() => setTitleHovered(false)}
               className="cf-friends-link flex h-full w-full min-w-0 items-center gap-3 rounded-xl px-3.5 py-2.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
