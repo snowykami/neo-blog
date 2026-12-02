@@ -321,6 +321,7 @@ var models = []any{
 	&model.ErrorIssue{},
 	&model.FriendGroup{},
 	&model.FriendLink{},
+	&model.FriendFeedItem{},
 	&model.InteractionEvent{},
 	&model.Label{},
 	&model.Like{},
@@ -400,6 +401,10 @@ func createQueryIndexesWithDB(tx *gorm.DB) error {
 		"CREATE INDEX IF NOT EXISTS idx_notifications_user_unread ON notifications (user_id, read_at, id)",
 		// 友链：按分组与审核状态查询公开列表并按权重排序
 		"CREATE INDEX IF NOT EXISTS idx_friend_links_group_status_sort ON friend_links (group_id, status, sort_order, id)",
+		// 朋友圈：全局游标分页、按友链裁剪配额与到期清理
+		"CREATE INDEX IF NOT EXISTS idx_friend_feed_items_pub_id ON friend_feed_items (published_at DESC, id DESC)",
+		"CREATE INDEX IF NOT EXISTS idx_friend_feed_items_link_pub ON friend_feed_items (friend_link_id, published_at DESC, id DESC)",
+		"CREATE INDEX IF NOT EXISTS idx_friend_feed_items_expires ON friend_feed_items (expires_at)",
 	}
 	for _, sql := range indexes {
 		if err := tx.Exec(sql).Error; err != nil {

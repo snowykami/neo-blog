@@ -98,9 +98,13 @@ type FriendLinkAdminDto struct {
 	ID             uint             `json:"id"`
 	UserID         uint             `json:"user_id"`
 	GroupID        uint             `json:"group_id"`
-	SortOrder      int              `json:"sort_order"`
-	LatencyMs      int              `json:"latency_ms"`
-	FailCount      int              `json:"fail_count"`
+	SortOrder         int              `json:"sort_order"`
+	LatencyMs         int              `json:"latency_ms"`
+	FailCount         int              `json:"fail_count"`
+	FeedEnabled       bool             `json:"feed_enabled"`
+	FeedLastFetchedAt *time.Time       `json:"feed_last_fetched_at"`
+	FeedLastError     string           `json:"feed_last_error"`
+	FeedFailCount     int              `json:"feed_fail_count"`
 }
 
 // FriendSiteCardDto 本站友链名片信息（供博友一键复制）
@@ -192,6 +196,7 @@ type AdminListFriendLinksResp struct {
 // AdminUpsertFriendLinkReq 管理员直接新增或完整编辑友链请求
 type AdminUpsertFriendLinkReq struct {
 	SortOrder   *int   `json:"sort_order,omitempty"`
+	FeedEnabled *bool  `json:"feed_enabled,omitempty"`
 	Name        string `json:"name"`
 	URL         string `json:"url"`
 	Avatar      string `json:"avatar"`

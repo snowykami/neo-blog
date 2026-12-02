@@ -57,6 +57,10 @@ export const SCOPES = {
   '(main)/links': [
     'Friends',
   ],
+  '(main)/moments': [
+    'Friends',
+    'Moments',
+  ],
   '(main)/notification-settings': [
     'NotificationSettings',
   ],
@@ -371,6 +375,7 @@ export const SCOPE_PARENT: Record<keyof typeof SCOPES, keyof typeof SCOPES | nul
   '(main)/c/[slug]': '(main)/c',
   '(main)/l': '(main)',
   '(main)/links': '(main)',
+  '(main)/moments': '(main)',
   '(main)/notification-settings': '(main)',
   '(main)/notifications': '(main)',
   '(main)/p/[id]': '(main)',

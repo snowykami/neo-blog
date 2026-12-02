@@ -62,6 +62,7 @@ import { useAuth } from '@/contexts/auth-context'
 import { useSiteInfo } from '@/contexts/site-info-context'
 import { useDebouncedValue } from '@/hooks/use-debounce'
 import { useErrorMessageT, useOperationT } from '@/hooks/use-translations'
+import { Link } from '@/i18n/navigation'
 import copyToClipboard from '@/lib/clipboard'
 import { cn } from '@/lib/utils'
 import {
@@ -76,6 +77,7 @@ import {
   sortFriendLinksInGroup,
 } from '@/models/friend'
 import { isAdmin } from '@/utils/common/permission'
+import { mainPath } from '@/utils/common/route'
 
 type CopyFormat = 'text' | 'json' | 'yaml' | 'html'
 const COPY_FORMATS: CopyFormat[] = ['text', 'json', 'yaml', 'html']
@@ -706,6 +708,12 @@ export function FriendsDirectory({ initialData, referenceUtcYear }: { initialDat
               </button>
             </div>
           )}
+          <Button variant="outline" size="sm" asChild>
+            <Link href={mainPath.moments}>
+              <RssIcon className="size-4" />
+              {t('to_moments')}
+            </Link>
+          </Button>
           {allLinks.length > 0 && (
             <Button type="button" variant="outline" size="sm" onClick={handleRandomVisit}>
               <ShuffleIcon className="size-4" />

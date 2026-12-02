@@ -245,11 +245,36 @@ type FriendLink struct {
 	HealthStatus   string `gorm:"type:varchar(16);not null;default:'unknown'"`
 	BacklinkStatus string `gorm:"type:varchar(16);not null;default:'unchecked'"`
 	TechStack      string `gorm:"type:text;not null;default:'[]'"`
-	ID             uint   `gorm:"primarykey"`
-	GroupID        uint   `gorm:"not null;index"`
-	SortOrder      int    `gorm:"not null;default:0"`
-	LatencyMs      int    `gorm:"not null;default:0"`
-	FailCount      int    `gorm:"not null;default:0"`
+	ID                uint       `gorm:"primarykey"`
+	GroupID           uint       `gorm:"not null;index"`
+	SortOrder         int        `gorm:"not null;default:0"`
+	LatencyMs         int        `gorm:"not null;default:0"`
+	FailCount         int        `gorm:"not null;default:0"`
+	// 朋友圈 RSS 抓取控制与条件请求缓存（纯增量列，AutoMigrate 自动补齐）
+	FeedEnabled       bool       `gorm:"not null;default:true"`
+	FeedETag          string     `gorm:"type:varchar(256);not null;default:''"`
+	FeedLastModified  string     `gorm:"type:varchar(128);not null;default:''"`
+	FeedLastFetchedAt *time.Time
+	FeedLastError     string     `gorm:"type:varchar(256);not null;default:''"`
+	FeedFailCount     int        `gorm:"not null;default:0"`
+}
+
+// FriendFeedItem 朋友圈（友链 RSS 聚合）文章缓存表：到期或超限直接硬删除，不做软删除
+type FriendFeedItem struct {
+	ID           uint      `gorm:"primarykey"`
+	FriendLinkID uint      `gorm:"not null;index;uniqueIndex:idx_ffi_link_guid,priority:1"`
+	GuidHash     string    `gorm:"type:char(32);not null;uniqueIndex:idx_ffi_link_guid,priority:2"`
+	Title        string    `gorm:"type:varchar(256);not null"`
+	Link         string    `gorm:"type:varchar(1024);not null"`
+	Summary      string    `gorm:"type:text;not null;default:''"`
+	Author       string    `gorm:"type:varchar(128);not null;default:''"`
+	Cover        string    `gorm:"type:varchar(1024);not null;default:''"`
+	PublishedAt  time.Time `gorm:"not null;index"`
+	ExpiresAt    time.Time `gorm:"not null;index"`
+	FetchedAt    time.Time `gorm:"not null"`
+	Hidden       bool      `gorm:"not null;default:false;index"`
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
 }
 
 // IsSafeInternalAvatarPath 校验是否为安全的站内头像相对路径（严格防 // 与 /\ 开放重定向、路径穿越及控制字符）
@@ -382,9 +407,13 @@ func (l *FriendLink) ToAdminDto() dto.FriendLinkAdminDto {
 		FailCount:      l.FailCount,
 		BacklinkStatus: l.BacklinkStatus,
 		TechStack:      ParseFriendTechStack(l.TechStack),
-		LastCheckedAt:  l.LastCheckedAt,
-		LastPostAt:     l.LastPostAt,
-		CreatedAt:      l.CreatedAt,
-		UpdatedAt:      l.UpdatedAt,
+		LastCheckedAt:     l.LastCheckedAt,
+		LastPostAt:        l.LastPostAt,
+		FeedEnabled:       l.FeedEnabled,
+		FeedLastFetchedAt: l.FeedLastFetchedAt,
+		FeedLastError:     l.FeedLastError,
+		FeedFailCount:     l.FeedFailCount,
+		CreatedAt:         l.CreatedAt,
+		UpdatedAt:         l.UpdatedAt,
 	}
 }

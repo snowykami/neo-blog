@@ -120,6 +120,7 @@ import {
   splitFriendBacklinkAliasesInput,
 } from '@/models/friend'
 import { isAdmin } from '@/utils/common/permission'
+import { FriendMomentsPanel } from './friend-moments-panel'
 
 const PAGE_SIZE = 20
 
@@ -156,7 +157,7 @@ interface AdminSettingsFormValues {
   aliasHostsText: string
 }
 
-type MainTabKey = 'links' | 'sort' | 'groups' | 'settings'
+type MainTabKey = 'links' | 'sort' | 'groups' | 'moments' | 'settings'
 
 function extractExactHostname(raw?: string | null): string {
   const trimmed = raw?.trim() ?? ''
@@ -1138,6 +1139,9 @@ export function FriendManage() {
             <span>{t('tab_groups')}</span>
             <span className="text-xs text-muted-foreground tabular-nums">{groups.length}</span>
           </TabsTrigger>
+          <TabsTrigger value="moments" className="flex-none px-3">
+            <span>{t('tab_moments')}</span>
+          </TabsTrigger>
           <TabsTrigger value="settings" className="flex-none px-3">
             <span>{t('tab_settings')}</span>
           </TabsTrigger>
@@ -2090,6 +2094,10 @@ export function FriendManage() {
                       </form>
                     </Form>
                   )}
+        </TabsContent>
+
+        <TabsContent value="moments" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+          <FriendMomentsPanel />
         </TabsContent>
       </Tabs>
 

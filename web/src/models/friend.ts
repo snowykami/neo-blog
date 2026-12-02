@@ -230,6 +230,10 @@ export interface FriendLinkAdmin {
   healthStatus: FriendHealthStatus
   latencyMs: number
   failCount: number
+  feedEnabled?: boolean
+  feedLastFetchedAt?: string | null
+  feedLastError?: string
+  feedFailCount?: number
   backlinkStatus: FriendBacklinkStatus
   techStack?: FriendTechItem[]
   lastCheckedAt: string | null
@@ -264,6 +268,7 @@ export interface AdminUpsertFriendLinkPayload {
   rssUrl: string
   backlinkUrl: string
   sortOrder?: number
+  feedEnabled?: boolean
   status: FriendStatus
   reviewNote: string
 }
@@ -680,4 +685,106 @@ export function sortFriendLinksInGroup<T extends { id: number, sortOrder: number
       return secB - secA
     return (a.sortOrder - b.sortOrder) || (a.id - b.id)
   })
+}
+
+// ============================================================================
+// 朋友圈（友链 RSS Feed 聚合）模型
+// ============================================================================
+
+export interface FriendFeedFriend {
+  id: number
+  name: string
+  url: string
+  avatarUrl: string
+  colorKey: FriendColorKey
+  groupId: number
+  groupName: string
+  groupPresetKey: FriendGroupPresetKey
+}
+
+export interface FriendFeedItem {
+  id: number
+  title: string
+  link: string
+  summary: string
+  author: string
+  cover: string
+  publishedAt: string
+  friend: FriendFeedFriend
+}
+
+export interface FriendFeedGroup {
+  id: number
+  presetKey: FriendGroupPresetKey
+  name: string
+  slug: string
+  itemCount: number
+}
+
+export interface FriendFeedActiveFriend {
+  id: number
+  name: string
+  url: string
+  avatarUrl: string
+  colorKey: FriendColorKey
+  itemCount: number
+  latestPostAt: string | null
+}
+
+export interface FriendFeedStats {
+  totalItems: number
+  activeFriends: number
+  updated7d: number
+  lastSyncedAt: string | null
+}
+
+export interface FriendFeedPublicData {
+  enabled: boolean
+  retentionDays: number
+  maxArticleAgeDays: number
+  stats: FriendFeedStats
+  groups: FriendFeedGroup[]
+  activeFriends: FriendFeedActiveFriend[]
+  items: FriendFeedItem[]
+  nextCursor: string
+  hasMore: boolean
+}
+
+export interface FriendFeedSettings {
+  enabled: boolean
+  retentionDays: number
+  maxArticleAgeDays: number
+  maxPerLink: number
+  syncIntervalHours: number
+}
+
+export interface FriendFeedAdminItem {
+  id: number
+  friendLinkId: number
+  title: string
+  link: string
+  summary: string
+  author: string
+  cover: string
+  publishedAt: string
+  expiresAt: string
+  fetchedAt: string
+  hidden: boolean
+  friend: FriendFeedFriend
+}
+
+export interface FriendFeedAdminListData {
+  items: FriendFeedAdminItem[]
+  total: number
+  page: number
+  size: number
+}
+
+export interface FriendFeedSyncSummary {
+  totalLinks: number
+  syncedLinks: number
+  notModified: number
+  failedLinks: number
+  upsertedItems: number
+  purgedItems: number
 }

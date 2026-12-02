@@ -739,6 +739,7 @@ func (s *FriendService) CreateMyFriendLink(ctx context.Context, req *dto.UpsertM
 		HealthStatus:   model.FriendHealthUnknown,
 		BacklinkStatus: model.FriendBacklinkUnchecked,
 		TechStack:      "[]",
+		FeedEnabled:    true,
 	}
 	if err := repo.Friend.CreateLink(link); err != nil {
 		return nil, errs.Internal("failed_to_create_target", err).WithResource("friend_link")
@@ -844,6 +845,14 @@ func (s *FriendService) UpdateMyFriendLink(ctx context.Context, id uint, req *dt
 	link.Avatar = cleanAvatar
 	link.Description = cleanDesc
 	link.ColorKey = colorKey
+	rssChanged := cleanRSS != link.RSSURL
+	if rssChanged {
+		link.FeedETag = ""
+		link.FeedLastModified = ""
+		link.FeedLastFetchedAt = nil
+		link.FeedLastError = ""
+		link.FeedFailCount = 0
+	}
 	link.RSSURL = cleanRSS
 	link.BacklinkURL = cleanBacklink
 	link.Status = status
@@ -851,6 +860,10 @@ func (s *FriendService) UpdateMyFriendLink(ctx context.Context, id uint, req *dt
 
 	if err := repo.Friend.SaveLink(link); err != nil {
 		return nil, errs.Internal("failed_to_update_target", err).WithResource("friend_link")
+	}
+	if rssChanged {
+		_, _ = repo.FriendFeed.DeleteByLinkID(ctx, link.ID)
+		invalidateFriendMomentsCaches()
 	}
 	if status == model.FriendStatusApproved && link.LastPostAt != nil {
 		upsertLinkGroupActivityZSet(link.GroupID, link.ID, *link.LastPostAt)
@@ -1439,6 +1452,10 @@ func (s *FriendService) AdminCreateLink(ctx context.Context, req *dto.AdminUpser
 		}
 		sortOrder = nextOrder
 	}
+	feedEnabled := true
+	if req.FeedEnabled != nil {
+		feedEnabled = *req.FeedEnabled
+	}
 	// 管理员后台直接创建的友链默认设为站长托管（UserID=nil），后续可随时按需转移给已注册用户管理
 	link := &model.FriendLink{
 		UserID:         nil,
@@ -1457,6 +1474,7 @@ func (s *FriendService) AdminCreateLink(ctx context.Context, req *dto.AdminUpser
 		HealthStatus:   model.FriendHealthUnknown,
 		BacklinkStatus: model.FriendBacklinkUnchecked,
 		TechStack:      "[]",
+		FeedEnabled:    feedEnabled,
 	}
 	if err := repo.Friend.CreateLink(link); err != nil {
 		return nil, errs.Internal("failed_to_create_target", err).WithResource("friend_link")
@@ -1535,13 +1553,28 @@ func (s *FriendService) AdminUpdateLink(ctx context.Context, id uint, req *dto.A
 	link.Avatar = cleanAvatar
 	link.Description = cleanDesc
 	link.ColorKey = colorKey
+	rssChanged := cleanRSS != link.RSSURL
+	if rssChanged {
+		link.FeedETag = ""
+		link.FeedLastModified = ""
+		link.FeedLastFetchedAt = nil
+		link.FeedLastError = ""
+		link.FeedFailCount = 0
+	}
 	link.RSSURL = cleanRSS
+	if req.FeedEnabled != nil {
+		link.FeedEnabled = *req.FeedEnabled
+	}
 	link.BacklinkURL = cleanBacklink
 	link.Status = nextStatus
 	link.ReviewNote = clipRunes(req.ReviewNote, friendReviewNoteMaxRunes)
 
 	if err := repo.Friend.SaveLink(link); err != nil {
 		return nil, errs.Internal("failed_to_update_target", err).WithResource("friend_link")
+	}
+	if rssChanged {
+		_, _ = repo.FriendFeed.DeleteByLinkID(ctx, link.ID)
+		invalidateFriendMomentsCaches()
 	}
 	if link.Status == model.FriendStatusApproved && link.LastPostAt != nil {
 		upsertLinkGroupActivityZSet(link.GroupID, link.ID, *link.LastPostAt)

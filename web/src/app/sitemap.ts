@@ -48,6 +48,9 @@ async function buildSitemapEntries(): Promise<{ enabled: boolean, entries: Metad
     ...(sitemapData.friendsEnabled !== false
       ? [[mainPath.friends, latestDate(sitemapData.friendsUpdatedAt)] as [string, Date | undefined]]
       : []),
+    ...(sitemapData.momentsEnabled !== false
+      ? [[mainPath.moments, latestDate(sitemapData.momentsUpdatedAt)] as [string, Date | undefined]]
+      : []),
     ...posts.map(post => [getPostUrl({ post }), latestDate(post.updatedAt, post.createdAt)] as [string, Date | undefined]),
     // 公开的独立页面（不含外链跳转页）
     ...(sitemapData.pages ?? []).map(page => [getPageUrl(page), latestDate(page.updatedAt)] as [string, Date | undefined]),

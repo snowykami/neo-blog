@@ -42,6 +42,7 @@ export const mainPath = {
   label: '/l',
   category: '/c',
   friends: '/links',
+  moments: '/moments',
   random: '/random',
   privacy: '/privacy',
   notifications: '/notifications',

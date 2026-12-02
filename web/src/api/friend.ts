@@ -7,6 +7,10 @@ import type {
   AdminUpsertFriendLinkPayload,
   FriendAdminSettings,
   FriendAutofillResult,
+  FriendFeedAdminListData,
+  FriendFeedPublicData,
+  FriendFeedSettings,
+  FriendFeedSyncSummary,
   FriendGroupAdmin,
   FriendLinkAdmin,
   FriendLinkMine,
@@ -152,5 +156,87 @@ export async function adminProbeFriendLink(id: number): Promise<BaseResponse<Fri
 
 export async function adminProbeAllFriendLinks(): Promise<BaseResponse<null>> {
   const res = await axiosClient.post<BaseResponse<null>>('/admin/friends/probe')
+  return res.data
+}
+
+// ============================================================================
+// 朋友圈（友链 RSS Feed 聚合）接口
+// ============================================================================
+
+export async function getPublicFriendFeed(params?: {
+  cursor?: string
+  size?: number
+  groupId?: number
+  linkId?: number
+  q?: string
+}): Promise<BaseResponse<FriendFeedPublicData>> {
+  const query: Record<string, string | number> = {}
+  if (params?.cursor)
+    query.cursor = params.cursor
+  if (params?.size)
+    query.size = params.size
+  if (params?.groupId)
+    query.group_id = params.groupId
+  if (params?.linkId)
+    query.link_id = params.linkId
+  if (params?.q?.trim())
+    query.q = params.q.trim()
+  const res = await axiosClient.get<BaseResponse<FriendFeedPublicData>>('/friends/feed', {
+    params: Object.keys(query).length > 0 ? query : undefined,
+  })
+  return res.data
+}
+
+export async function adminGetFriendFeedSettings(): Promise<BaseResponse<FriendFeedSettings>> {
+  const res = await axiosClient.get<BaseResponse<FriendFeedSettings>>('/admin/friends/feed/settings')
+  return res.data
+}
+
+export async function adminUpdateFriendFeedSettings(payload: FriendFeedSettings): Promise<BaseResponse<FriendFeedSettings>> {
+  const res = await axiosClient.put<BaseResponse<FriendFeedSettings>>('/admin/friends/feed/settings', payload)
+  return res.data
+}
+
+export async function adminListFriendFeedItems(params?: {
+  page?: number
+  size?: number
+  linkId?: number
+  hidden?: 'all' | 'hidden' | 'visible'
+  q?: string
+}): Promise<BaseResponse<FriendFeedAdminListData>> {
+  const query: Record<string, string | number> = {}
+  if (params?.page)
+    query.page = params.page
+  if (params?.size)
+    query.size = params.size
+  if (params?.linkId)
+    query.link_id = params.linkId
+  if (params?.hidden && params.hidden !== 'all')
+    query.hidden = params.hidden
+  if (params?.q?.trim())
+    query.q = params.q.trim()
+  const res = await axiosClient.get<BaseResponse<FriendFeedAdminListData>>('/admin/friends/feed/items', {
+    params: Object.keys(query).length > 0 ? query : undefined,
+  })
+  return res.data
+}
+
+export async function adminSetFriendFeedItemHidden(id: number, hidden: boolean): Promise<BaseResponse<null>> {
+  const res = await axiosClient.patch<BaseResponse<null>>(`/admin/friends/feed/items/${id}`, { hidden })
+  return res.data
+}
+
+export async function adminDeleteFriendFeedItem(id: number): Promise<BaseResponse<null>> {
+  const res = await axiosClient.delete<BaseResponse<null>>(`/admin/friends/feed/items/${id}`)
+  return res.data
+}
+
+export async function adminSyncSingleFriendFeed(linkId: number): Promise<BaseResponse<FriendFeedSyncSummary>> {
+  const res = await axiosClient.post<BaseResponse<FriendFeedSyncSummary>>(`/admin/friends/links/${linkId}/feed/sync`)
+  return res.data
+}
+
+export async function adminSyncAllFriendFeeds(): Promise<BaseResponse<null>> {
+  const res = await axiosClient.post<BaseResponse<null>>('/admin/friends/feed/sync')
   return res.data
 }

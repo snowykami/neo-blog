@@ -121,6 +121,8 @@ func (s *MiscService) GetSitemapData(ctx context.Context) (map[string]any, *errs
 			"sitemap_locale_mode": config.String("seo_sitemap_locale_mode"),
 			"friends_enabled":     false,
 			"friends_updated_at":  nil,
+			"moments_enabled":     false,
+			"moments_updated_at":  nil,
 			"archives":            []string{},
 			"pages":               []map[string]any{},
 			"labels":              []map[string]any{},
@@ -151,12 +153,23 @@ func (s *MiscService) GetSitemapData(ctx context.Context) (map[string]any, *errs
 			archives = append(archives, archive)
 		}
 
+		momentsSettings := GetFriendMomentsSettings()
+		var momentsUpdatedAt *time.Time
+		if momentsSettings.Enabled {
+			now := time.Now().UTC()
+			if ts, mErr := repo.FriendFeed.LatestPublicPublishedAt(context.WithoutCancel(ctx), now, now.AddDate(0, 0, -momentsSettings.MaxArticleAgeDays)); mErr == nil {
+				momentsUpdatedAt = ts
+			}
+		}
+
 		payload := map[string]any{
 			"base_url":            tools.GetBaseUrl(),
 			"sitemap_enabled":     true,
 			"sitemap_locale_mode": config.String("seo_sitemap_locale_mode"),
 			"friends_enabled":     true,
 			"friends_updated_at":  raw.FriendsUpdatedAt,
+			"moments_enabled":     momentsSettings.Enabled,
+			"moments_updated_at":  momentsUpdatedAt,
 			"archives":            archives,
 			"pages": func() []map[string]any {
 				m := make([]map[string]any, 0, len(raw.Pages))

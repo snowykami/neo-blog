@@ -408,3 +408,132 @@ func (f *FriendController) AdminProbeAll(ctx context.Context, c *app.RequestCont
 	}
 	resps.Ok(c, resps.Success, nil)
 }
+
+// ---------- 朋友圈（友链 RSS Feed 聚合） ----------
+
+func parseOptionalPositiveUint(raw string) (uint, bool) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return 0, true
+	}
+	v, err := strconv.ParseUint(s, 10, 64)
+	if err != nil || v == 0 {
+		return 0, false
+	}
+	return uint(v), true
+}
+
+func parseOptionalPositiveInt(raw string, fallback int) (int, bool) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return fallback, true
+	}
+	v, err := strconv.Atoi(s)
+	if err != nil || v <= 0 {
+		return 0, false
+	}
+	return v, true
+}
+
+func (f *FriendController) ListPublicFeed(ctx context.Context, c *app.RequestContext) {
+	setPublicFriendCORSHeaders(c)
+	cursor := c.Query("cursor")
+	size, okSize := parseOptionalPositiveInt(c.Query("size"), 20)
+	groupID, okGroup := parseOptionalPositiveUint(c.Query("group_id"))
+	linkID, okLink := parseOptionalPositiveUint(c.Query("link_id"))
+	if !okSize || !okGroup || !okLink {
+		resps.BadRequest(c, resps.ErrParamInvalid)
+		return
+	}
+	keyword := c.Query("q")
+
+	resp, svcerr := f.service.ListPublicFriendFeed(ctx, cursor, size, groupID, linkID, keyword)
+	if svcerr != nil {
+		resps.Error(c, svcerr)
+		return
+	}
+	resps.Ok(c, resps.Success, resp)
+}
+
+func (f *FriendController) AdminGetFeedSettings(ctx context.Context, c *app.RequestContext) {
+	resp, svcerr := f.service.AdminGetFriendMomentsSettings(ctx)
+	if svcerr != nil {
+		resps.Error(c, svcerr)
+		return
+	}
+	resps.Ok(c, resps.Success, resp)
+}
+
+func (f *FriendController) AdminUpdateFeedSettings(ctx context.Context, c *app.RequestContext) {
+	req := &dto.FriendFeedSettingsUpdateReq{}
+	if err := c.BindAndValidate(req); err != nil {
+		resps.BadRequest(c, resps.ErrParamInvalid)
+		return
+	}
+	resp, svcerr := f.service.UpdateFriendMomentsSettings(ctx, req)
+	if svcerr != nil {
+		resps.Error(c, svcerr)
+		return
+	}
+	resps.Ok(c, resps.Success, resp)
+}
+
+func (f *FriendController) AdminListFeedItems(ctx context.Context, c *app.RequestContext) {
+	page, okPage := parseOptionalPositiveInt(c.Query("page"), 1)
+	size, okSize := parseOptionalPositiveInt(c.Query("size"), 20)
+	linkID, okLink := parseOptionalPositiveUint(c.Query("link_id"))
+	if !okPage || !okSize || !okLink {
+		resps.BadRequest(c, resps.ErrParamInvalid)
+		return
+	}
+	hidden := c.Query("hidden")
+	keyword := c.Query("q")
+
+	resp, svcerr := f.service.AdminListFriendFeedItems(ctx, page, size, linkID, hidden, keyword)
+	if svcerr != nil {
+		resps.Error(c, svcerr)
+		return
+	}
+	resps.Ok(c, resps.Success, resp)
+}
+
+func (f *FriendController) AdminSetFeedItemHidden(ctx context.Context, c *app.RequestContext) {
+	id := ctxutils.GetIDParam(c).Uint
+	req := &dto.FriendFeedItemHiddenReq{}
+	if err := c.BindAndValidate(req); err != nil {
+		resps.BadRequest(c, resps.ErrParamInvalid)
+		return
+	}
+	if svcerr := f.service.AdminSetFriendFeedItemHidden(ctx, id, req.Hidden); svcerr != nil {
+		resps.Error(c, svcerr)
+		return
+	}
+	resps.Ok(c, resps.Success, nil)
+}
+
+func (f *FriendController) AdminDeleteFeedItem(ctx context.Context, c *app.RequestContext) {
+	id := ctxutils.GetIDParam(c).Uint
+	if svcerr := f.service.AdminDeleteFriendFeedItem(ctx, id); svcerr != nil {
+		resps.Error(c, svcerr)
+		return
+	}
+	resps.Ok(c, resps.Success, nil)
+}
+
+func (f *FriendController) AdminSyncSingleFeed(ctx context.Context, c *app.RequestContext) {
+	id := ctxutils.GetIDParam(c).Uint
+	resp, svcerr := f.service.AdminSyncSingleFriendFeed(ctx, id)
+	if svcerr != nil {
+		resps.Error(c, svcerr)
+		return
+	}
+	resps.Ok(c, resps.Success, resp)
+}
+
+func (f *FriendController) AdminSyncAllFeeds(ctx context.Context, c *app.RequestContext) {
+	if svcerr := f.service.AdminSyncAllFriendFeeds(ctx); svcerr != nil {
+		resps.Error(c, svcerr)
+		return
+	}
+	resps.Ok(c, resps.Success, nil)
+}

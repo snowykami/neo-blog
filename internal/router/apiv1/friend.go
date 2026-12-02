@@ -15,6 +15,8 @@ func registerFriendRoutes(group *route.RouterGroup) {
 	{
 		publicGroup.OPTIONS("", friendController.OptionsPublic)
 		publicGroup.GET("", middleware.UseAuth(false, constant.ScopeFriendsRead), friendController.ListPublic)
+		publicGroup.OPTIONS("/feed", friendController.OptionsPublic)
+		publicGroup.GET("/feed", middleware.UseAuth(false, constant.ScopeFriendsRead), friendController.ListPublicFeed)
 		publicGroup.OPTIONS("/avatar/:id/:hash", friendController.OptionsPublic)
 		publicGroup.HEAD("/avatar/:id/:hash", middleware.UseAuth(false, constant.ScopeFriendsRead), friendController.GetAvatar)
 		publicGroup.GET("/avatar/:id/:hash", middleware.UseAuth(false, constant.ScopeFriendsRead), friendController.GetAvatar)
@@ -53,5 +55,14 @@ func registerFriendRoutes(group *route.RouterGroup) {
 		adminGroup.DELETE("/links/:id", friendController.AdminDeleteLink)
 		adminGroup.POST("/links/:id/probe", friendController.AdminProbeLink)
 		adminGroup.POST("/probe", friendController.AdminProbeAll)
+
+		// 朋友圈（友链 RSS 聚合）配置、条目管理与手动同步
+		adminGroup.GET("/feed/settings", friendController.AdminGetFeedSettings)
+		adminGroup.PUT("/feed/settings", friendController.AdminUpdateFeedSettings)
+		adminGroup.GET("/feed/items", friendController.AdminListFeedItems)
+		adminGroup.PATCH("/feed/items/:id", friendController.AdminSetFeedItemHidden)
+		adminGroup.DELETE("/feed/items/:id", friendController.AdminDeleteFeedItem)
+		adminGroup.POST("/links/:id/feed/sync", friendController.AdminSyncSingleFeed)
+		adminGroup.POST("/feed/sync", friendController.AdminSyncAllFeeds)
 	}
 }

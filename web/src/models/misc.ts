@@ -8,6 +8,8 @@ export interface SitemapData {
   sitemapLocaleMode?: SeoSitemapLocaleMode
   friendsEnabled?: boolean
   friendsUpdatedAt?: string | null
+  momentsEnabled?: boolean
+  momentsUpdatedAt?: string | null
   posts: {
     createdAt: string
     updatedAt: string

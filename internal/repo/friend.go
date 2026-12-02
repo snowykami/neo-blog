@@ -1,6 +1,7 @@
 package repo
 
 import (
+	"context"
 	"strings"
 
 	"github.com/snowykami/neo-blog/internal/model"
@@ -213,7 +214,8 @@ func (r *friendRepo) ListActiveSiteURLs(excludeID uint) ([]string, error) {
 }
 
 func (r *friendRepo) CreateLink(link *model.FriendLink) error {
-	err := GetDB().Create(link).Error
+	// 使用 Select("*") 避免 FeedEnabled=false 等布尔零值被 GORM default:true 跳过
+	err := GetDB().Select("*").Create(link).Error
 	if err == nil {
 		TouchCacheTags(CacheTagFriends)
 	}
@@ -291,6 +293,7 @@ func (r *friendRepo) BackfillEmptyBacklinkURL(id uint, expectedURL string, disco
 func (r *friendRepo) DeleteLink(id uint) error {
 	err := GetDB().Delete(&model.FriendLink{}, id).Error
 	if err == nil {
+		_, _ = FriendFeed.DeleteByLinkID(context.Background(), id)
 		TouchCacheTags(CacheTagFriends)
 	}
 	return err

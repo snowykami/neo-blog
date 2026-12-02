@@ -40,6 +40,7 @@ export const SCOPE_DIRS = [
   '(main)/c/[slug]',
   '(main)/l',
   '(main)/links',
+  '(main)/moments',
   '(main)/notification-settings',
   '(main)/notifications',
   '(main)/p/[id]',
