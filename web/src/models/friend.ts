@@ -627,17 +627,18 @@ export function formatFriendPostDate(raw?: string | null): string | null {
 }
 
 /**
- * 将友链最新文章时间格式化为紧凑角标：当年显示 MM-DD（如 11-27），往年显示 YYYY-MM（如 2025-03）
+ * 将友链最新文章时间格式化为紧凑角标：与基准年份相同显示 MM-DD（如 11-27），其余显示 YYYY-MM（如 2025-03）。
+ * 不在函数内隐式调用 `new Date()`，避免 Next.js 16 静态预渲染期间在 Client Component 中触发 unstable time 报错。
  */
 export function formatFriendCompactPostDate(
   raw?: string | null,
-  referenceUtcYear: number = new Date().getUTCFullYear(),
+  referenceUtcYear?: number,
 ): string | null {
   const full = formatFriendPostDate(raw)
   if (!full)
     return null
   const year = Number(full.slice(0, 4))
-  if (year === referenceUtcYear)
+  if (referenceUtcYear !== undefined && year === referenceUtcYear)
     return full.slice(5)
   return full.slice(0, 7)
 }

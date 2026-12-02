@@ -136,7 +136,7 @@ function formatSiteSnippet(format: CopyFormat, card: { name: string, url: string
   }
 }
 
-export function FriendsDirectory({ initialData }: { initialData: PublicFriendsData }) {
+export function FriendsDirectory({ initialData, referenceUtcYear }: { initialData: PublicFriendsData, referenceUtcYear?: number }) {
   const t = useTranslations('Friends')
   const operationT = useOperationT()
   const errorMessageT = useErrorMessageT()
@@ -802,6 +802,7 @@ export function FriendsDirectory({ initialData }: { initialData: PublicFriendsDa
                                 key={link.id}
                                 item={link}
                                 showActivityBadge={sortMode === 'activity'}
+                                referenceUtcYear={referenceUtcYear}
                               />
                             ))}
                           </div>

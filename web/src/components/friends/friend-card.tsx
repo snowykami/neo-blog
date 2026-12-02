@@ -542,11 +542,14 @@ export function FriendCard({
   item,
   interactive = true,
   showActivityBadge = false,
+  referenceUtcYear,
   className,
 }: {
   item: FriendCardItem
   interactive?: boolean
   showActivityBadge?: boolean
+  /** 用于判断紧凑日期是否省略年份（MM-DD vs YYYY-MM）；由服务端缓存传入可避免 SSR 预渲染调用 new Date() */
+  referenceUtcYear?: number
   className?: string
 }) {
   const t = useTranslations('Friends')
@@ -557,13 +560,25 @@ export function FriendCard({
     '--fl-c': String(palette.c),
   } as CSSProperties
 
+  // 未显式传入基准年份时，仅在客户端挂载后读取当前 UTC 年份，避免 Next.js 16 静态预渲染报错
+  const [clientUtcYear, setClientUtcYear] = useState<number | undefined>(undefined)
+  useEffect(() => {
+    if (referenceUtcYear !== undefined)
+      return
+    setClientUtcYear(new Date().getUTCFullYear())
+  }, [referenceUtcYear])
+  const effectiveUtcYear = referenceUtcYear ?? clientUtcYear
+
   const primaryAvatar = item.avatarUrl || item.avatar || undefined
   const backupAvatar = item.avatarUrl && item.avatarUrl !== item.avatar ? item.avatar : undefined
   const techStack = useMemo(() => normalizeTechStack(item.techStack), [item.techStack])
   const avatarTech = useMemo(() => pickFriendAvatarTech(techStack), [techStack])
   const hasTechStack = techStack.length > 0
   const lastPostDate = useMemo(() => formatFriendPostDate(item.lastPostAt), [item.lastPostAt])
-  const compactPostDate = useMemo(() => formatFriendCompactPostDate(item.lastPostAt), [item.lastPostAt])
+  const compactPostDate = useMemo(
+    () => formatFriendCompactPostDate(item.lastPostAt, effectiveUtcYear),
+    [item.lastPostAt, effectiveUtcYear],
+  )
   const hasInfoPopover = hasTechStack || Boolean(lastPostDate)
   const hasSignal = Boolean(item.healthStatus && item.healthStatus !== 'unknown')
   const showPinnedDateBadge = Boolean(showActivityBadge && compactPostDate)
