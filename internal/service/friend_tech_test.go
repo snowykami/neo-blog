@@ -158,6 +158,76 @@ func TestDetectFriendTechStackCategoriesAndImplication(t *testing.T) {
 			t.Fatalf("expected hugo on WAF-prose blog post, got %v", gotHugo)
 		}
 	})
+
+	t.Run("extended modern frameworks, doc generators & leak fixes", func(t *testing.T) {
+		// 1. Rspress (React docs) -> rspress + react
+		rspressHTML := `<!DOCTYPE html><html><head><meta name="generator" content="Rspress v2.0.14"><script src="/static/js/lib-react.16df9465e5.js"></script></head></html>`
+		if got := techIDs(DetectFriendTechStackWithHost("luna-devops.liteyuki.org", nil, rspressHTML, false)); !slices.Equal(got, []string{"rspress", "react"}) {
+			t.Fatalf("rspress got %v", got)
+		}
+
+		// 2. Zensical / MkDocs
+		zensicalHTML := `<!DOCTYPE html><html><head><meta name="generator" content="zensical-0.1.4"></head></html>`
+		if got := techIDs(DetectFriendTechStackWithHost("wcowin.work", nil, zensicalHTML, false)); !slices.Equal(got, []string{"zensical"}) {
+			t.Fatalf("zensical got %v", got)
+		}
+
+		// 3. Fumadocs / Nextra / Starlight / Clarity
+		fumaHTML := `<html data-fd-layout="docs"><div id="nd-docs-layout"></div></html>`
+		if got := techIDs(DetectFriendTechStackWithHost("docs.example.com", nil, fumaHTML, false)); !slices.Equal(got, []string{"fumadocs", "react"}) {
+			t.Fatalf("fumadocs got %v", got)
+		}
+		nextraHTML := `<div class="nextra-nav-container"></div>`
+		if got := techIDs(DetectFriendTechStackWithHost("docs.example.com", nil, nextraHTML, false)); !slices.Equal(got, []string{"nextra", "nextjs", "react"}) {
+			t.Fatalf("nextra got %v", got)
+		}
+		starlightHTML := `<div class="sl-markdown-content"></div>`
+		if got := techIDs(DetectFriendTechStackWithHost("docs.example.com", nil, starlightHTML, false)); !slices.Equal(got, []string{"astro", "starlight"}) {
+			t.Fatalf("starlight got %v", got)
+		}
+		clarityHTML := `<html><head><meta name="generator" content="Clarity 3.8.1"></head></html>`
+		if got := techIDs(DetectFriendTechStackWithHost("blog.zhilu.site", nil, clarityHTML, false)); !slices.Equal(got, []string{"clarity", "nuxt", "vue"}) {
+			t.Fatalf("clarity got %v", got)
+		}
+
+		// 4. Misskey & Uptime Kuma (with Vite bundle suppressed when higher-level app detected)
+		misskeyHTML := `<html><head><meta name="application-name" content="Misskey"><script src="/assets/index-AbCd1234.js"></script></head></html>`
+		if got := techIDs(DetectFriendTechStackWithHost("lab.liteyuki.org", nil, misskeyHTML, false)); !slices.Equal(got, []string{"misskey"}) {
+			t.Fatalf("misskey got %v", got)
+		}
+		kumaHTML := `<html><head><link rel="manifest" href="/api/status-page/cdn/manifest.json"><script src="/assets/index-Jx5YQFgc.js"></script></head></html>`
+		if got := techIDs(DetectFriendTechStackWithHost("status.sfkm.me", nil, kumaHTML, false)); !slices.Equal(got, []string{"uptime-kuma"}) {
+			t.Fatalf("uptime-kuma got %v", got)
+		}
+
+		// 5. Next.js static export (data-next-head), MixSpace Shiro inline banner, Vite + vendor-vue SPA
+		nextHeadHTML := `<html><head><meta charset="utf-8" data-next-head=""></head></html>`
+		if got := techIDs(DetectFriendTechStackWithHost("naiwenel.com", nil, nextHeadHTML, false)); !slices.Equal(got, []string{"nextjs", "react"}) {
+			t.Fatalf("data-next-head got %v", got)
+		}
+		shiroHTML := `<html><body><script>console.info("%c Mix Space %c https://github.com/mx-space","color:#fff")</script></body></html>`
+		if got := techIDs(DetectFriendTechStackWithHost("blog.trfox.top", nil, shiroHTML, false)); !slices.Equal(got, []string{"mix-space"}) {
+			t.Fatalf("shiro banner got %v", got)
+		}
+		viteVueHTML := `<html><head><script type="module" src="/assets/index-DhWdUn7d.js"></script><script type="module" src="/assets/vendor-vue-BOW22Ynf.js"></script></head></html>`
+		if got := techIDs(DetectFriendTechStackWithHost("met6.top", nil, viteVueHTML, false)); !slices.Equal(got, []string{"vue", "vite"}) {
+			t.Fatalf("vite+vue got %v", got)
+		}
+
+		// 6. Meta refresh extraction edge cases
+		if got := extractMetaRefreshURL(`<!DOCTYPE html><meta http-equiv="refresh" content="0;url=/zh/">`); got != "/zh/" {
+			t.Fatalf("meta refresh /zh/ got %q", got)
+		}
+		if got := extractMetaRefreshURL(`<meta http-equiv="REFRESH" content="3; URL='https://blog.example.com/en/'">`); got != "https://blog.example.com/en/" {
+			t.Fatalf("meta refresh quoted got %q", got)
+		}
+		if got := extractMetaRefreshURL(`<meta http-equiv="refresh" content="30;url=/slow/">`); got != "" {
+			t.Fatalf("slow meta refresh should be ignored, got %q", got)
+		}
+		if got := extractMetaRefreshURL(`<html><body><meta http-equiv="refresh" content="0;url=/in-body/"></body></html>`); got != "" {
+			t.Fatalf("meta refresh inside body should be ignored, got %q", got)
+		}
+	})
 }
 
 func TestFriendTechStackWAFProtectionAndProbePersistence(t *testing.T) {

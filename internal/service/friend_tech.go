@@ -45,7 +45,7 @@ var friendTechCatalog = map[string]friendTechDef{
 	"litespeed": {ID: "litespeed", Name: "LiteSpeed", Category: model.FriendTechCategoryServer, Priority: 36},
 	"envoy":     {ID: "envoy", Name: "Envoy", Category: model.FriendTechCategoryServer, Priority: 37},
 
-	// 博客 / CMS 软件（category = cms）
+	// 博客 / CMS / 文档与自托管应用（category = cms）
 	"neo-blog":    {ID: "neo-blog", Name: "neo-blog", Category: model.FriendTechCategoryCMS, Priority: 50},
 	"hexo":        {ID: "hexo", Name: "Hexo", Category: model.FriendTechCategoryCMS, Priority: 51},
 	"hugo":        {ID: "hugo", Name: "Hugo", Category: model.FriendTechCategoryCMS, Priority: 52},
@@ -61,14 +61,34 @@ var friendTechCatalog = map[string]friendTechDef{
 	"gridea":      {ID: "gridea", Name: "Gridea", Category: model.FriendTechCategoryCMS, Priority: 62},
 	"docusaurus":  {ID: "docusaurus", Name: "Docusaurus", Category: model.FriendTechCategoryCMS, Priority: 63},
 	"notion-next": {ID: "notion-next", Name: "NotionNext", Category: model.FriendTechCategoryCMS, Priority: 64},
+	"rspress":     {ID: "rspress", Name: "Rspress", Category: model.FriendTechCategoryCMS, Priority: 65},
+	"fumadocs":    {ID: "fumadocs", Name: "Fumadocs", Category: model.FriendTechCategoryCMS, Priority: 66},
+	"nextra":      {ID: "nextra", Name: "Nextra", Category: model.FriendTechCategoryCMS, Priority: 67},
+	"mintlify":    {ID: "mintlify", Name: "Mintlify", Category: model.FriendTechCategoryCMS, Priority: 68},
+	"starlight":   {ID: "starlight", Name: "Starlight", Category: model.FriendTechCategoryCMS, Priority: 69},
+	"zensical":    {ID: "zensical", Name: "Zensical", Category: model.FriendTechCategoryCMS, Priority: 70},
+	"mkdocs":      {ID: "mkdocs", Name: "MkDocs", Category: model.FriendTechCategoryCMS, Priority: 71},
+	"docsify":     {ID: "docsify", Name: "Docsify", Category: model.FriendTechCategoryCMS, Priority: 72},
+	"valaxy":      {ID: "valaxy", Name: "Valaxy", Category: model.FriendTechCategoryCMS, Priority: 73},
+	"zola":        {ID: "zola", Name: "Zola", Category: model.FriendTechCategoryCMS, Priority: 74},
+	"eleventy":    {ID: "eleventy", Name: "Eleventy", Category: model.FriendTechCategoryCMS, Priority: 75},
+	"vanblog":     {ID: "vanblog", Name: "VanBlog", Category: model.FriendTechCategoryCMS, Priority: 76},
+	"clarity":     {ID: "clarity", Name: "Clarity", Category: model.FriendTechCategoryCMS, Priority: 77},
+	"misskey":     {ID: "misskey", Name: "Misskey", Category: model.FriendTechCategoryCMS, Priority: 78},
+	"uptime-kuma": {ID: "uptime-kuma", Name: "Uptime Kuma", Category: model.FriendTechCategoryCMS, Priority: 79},
 
-	// 前端框架（category = framework）
+	// 前端框架与构建工具（category = framework）
 	"nextjs":    {ID: "nextjs", Name: "Next.js", Category: model.FriendTechCategoryFramework, Priority: 80},
 	"nuxt":      {ID: "nuxt", Name: "Nuxt", Category: model.FriendTechCategoryFramework, Priority: 81},
 	"sveltekit": {ID: "sveltekit", Name: "SvelteKit", Category: model.FriendTechCategoryFramework, Priority: 82},
-	"react":     {ID: "react", Name: "React", Category: model.FriendTechCategoryFramework, Priority: 83},
-	"vue":       {ID: "vue", Name: "Vue", Category: model.FriendTechCategoryFramework, Priority: 84},
-	"jquery":    {ID: "jquery", Name: "jQuery", Category: model.FriendTechCategoryFramework, Priority: 85},
+	"remix":     {ID: "remix", Name: "Remix", Category: model.FriendTechCategoryFramework, Priority: 83},
+	"gatsby":    {ID: "gatsby", Name: "Gatsby", Category: model.FriendTechCategoryFramework, Priority: 84},
+	"solidjs":   {ID: "solidjs", Name: "SolidJS", Category: model.FriendTechCategoryFramework, Priority: 85},
+	"angular":   {ID: "angular", Name: "Angular", Category: model.FriendTechCategoryFramework, Priority: 86},
+	"react":     {ID: "react", Name: "React", Category: model.FriendTechCategoryFramework, Priority: 87},
+	"vue":       {ID: "vue", Name: "Vue", Category: model.FriendTechCategoryFramework, Priority: 88},
+	"vite":      {ID: "vite", Name: "Vite", Category: model.FriendTechCategoryFramework, Priority: 89},
+	"jquery":    {ID: "jquery", Name: "jQuery", Category: model.FriendTechCategoryFramework, Priority: 90},
 }
 
 // friendTechProbeHeaderAllowlist 拨测时保留用于技术栈指纹识别的响应头白名单（避免保留无关长头）
@@ -469,6 +489,64 @@ func matchesJQueryAssetPath(pathLower string) bool {
 	return false
 }
 
+func matchesDocsifyAssetPath(pathLower string) bool {
+	if !strings.Contains(pathLower, "docsify") || !strings.HasSuffix(pathLower, ".js") {
+		return false
+	}
+	base := pathLower
+	if slash := strings.LastIndexByte(base, '/'); slash >= 0 {
+		base = base[slash+1:]
+	}
+	return base == "docsify.js" || base == "docsify.min.js" || strings.HasPrefix(base, "docsify@")
+}
+
+// matchesViteAssetPath 识别典型的 Vite / Rolldown SPA 产物路径（如 /assets/index-DhWdUn7d.js、/assets/rolldown-runtime-xxx.js、/@vite/client）
+func matchesViteAssetPath(pathLower string) bool {
+	if pathLower == "/@vite/client" || strings.HasPrefix(pathLower, "/@vite/") {
+		return true
+	}
+	if !strings.HasSuffix(pathLower, ".js") && !strings.HasSuffix(pathLower, ".mjs") {
+		return false
+	}
+	if !strings.Contains(pathLower, "/assets/") {
+		return false
+	}
+	base := pathLower
+	if slash := strings.LastIndexByte(base, '/'); slash >= 0 {
+		base = base[slash+1:]
+	}
+	if strings.HasPrefix(base, "rolldown-runtime-") {
+		return true
+	}
+	if strings.HasPrefix(base, "index-") {
+		// Vite 默认 8 位 base64url/hex 哈希：index-<hash>.js
+		trimmed := strings.TrimSuffix(strings.TrimSuffix(base, ".mjs"), ".js")
+		hash := strings.TrimPrefix(trimmed, "index-")
+		if len(hash) >= 6 && len(hash) <= 16 {
+			return true
+		}
+	}
+	return false
+}
+
+func matchesVendorFrameworkAsset(pathLower, pkg string) bool {
+	if !strings.HasSuffix(pathLower, ".js") && !strings.HasSuffix(pathLower, ".mjs") {
+		return false
+	}
+	base := pathLower
+	if slash := strings.LastIndexByte(base, '/'); slash >= 0 {
+		base = base[slash+1:]
+	}
+	switch pkg {
+	case "react":
+		return strings.HasPrefix(base, "lib-react.") || strings.HasPrefix(base, "vendor-react-") || strings.HasPrefix(base, "vendor-react.")
+	case "vue":
+		return strings.HasPrefix(base, "lib-vue.") || strings.HasPrefix(base, "vendor-vue-") || strings.HasPrefix(base, "vendor-vue.")
+	default:
+		return false
+	}
+}
+
 func matchesExplicitFrameworkAsset(pathLower, pkg string) bool {
 	if !strings.HasSuffix(pathLower, ".js") && !strings.HasSuffix(pathLower, ".mjs") {
 		return false
@@ -656,6 +734,45 @@ func matchGeneratorMeta(genLower string, add func(string)) {
 	if strings.Contains(genLower, "notionnext") || strings.Contains(genLower, "notion-next") {
 		add("notion-next")
 	}
+	if containsWordToken(genLower, "rspress") {
+		add("rspress")
+	}
+	if containsWordToken(genLower, "fumadocs") {
+		add("fumadocs")
+	}
+	if containsWordToken(genLower, "nextra") {
+		add("nextra")
+	}
+	if containsWordToken(genLower, "mintlify") {
+		add("mintlify")
+	}
+	if containsWordToken(genLower, "starlight") {
+		add("starlight")
+	}
+	if containsWordToken(genLower, "zensical") {
+		add("zensical")
+	}
+	if containsWordToken(genLower, "mkdocs") {
+		add("mkdocs")
+	}
+	if containsWordToken(genLower, "valaxy") {
+		add("valaxy")
+	}
+	if containsWordToken(genLower, "zola") {
+		add("zola")
+	}
+	if containsWordToken(genLower, "eleventy") {
+		add("eleventy")
+	}
+	if containsWordToken(genLower, "vanblog") {
+		add("vanblog")
+	}
+	if strings.HasPrefix(genLower, "clarity ") || strings.HasPrefix(genLower, "clarity/") {
+		add("clarity")
+	}
+	if containsWordToken(genLower, "gatsby") {
+		add("gatsby")
+	}
 	if strings.Contains(genLower, "next.js") {
 		add("nextjs")
 	}
@@ -674,9 +791,12 @@ func inspectAssetURLForTech(rawURL, siteHost, tag string, add func(string)) {
 	}
 	pathLower := parsed.pathLower
 
-	// 1. <img> / <source> 以及 neo-blog 文件接口必须限定为相对路径或完全同主机，严防友链页展示其他博友头像（含本站头像）造成跨站假阳性
+	// 1. <img> / <source> 以及 neo-blog / uptime-kuma 接口必须限定为相对路径或完全同主机，严防友链页展示其他博友头像造成跨站假阳性
 	if parsed.isExactHost && (pathLower == "/api/site-icon" || strings.HasPrefix(pathLower, "/api/v1/file/f/")) {
 		add("neo-blog")
+	}
+	if parsed.isExactHost && strings.HasPrefix(pathLower, "/api/status-page/") && strings.HasSuffix(pathLower, "/manifest.json") {
+		add("uptime-kuma")
 	}
 	if tag == "img" || tag == "source" {
 		if !parsed.isExactHost {
@@ -720,12 +840,29 @@ func inspectAssetURLForTech(rawURL, siteHost, tag string, add func(string)) {
 		if strings.Contains(pathLower, "/media/gridea-search/") {
 			add("gridea")
 		}
+		if strings.Contains(pathLower, "/mintlify-assets/") {
+			add("mintlify")
+		}
+		if tag == "script" {
+			if matchesViteAssetPath(pathLower) {
+				add("vite")
+			}
+			if matchesVendorFrameworkAsset(pathLower, "react") {
+				add("react")
+			}
+			if matchesVendorFrameworkAsset(pathLower, "vue") {
+				add("vue")
+			}
+		}
 	}
 
-	// 3. 显式前端运行时脚本包（如公共 CDN 上的 jquery.min.js / vue.global.prod.js）在 <script src> 上允许跨源识别
+	// 3. 显式前端运行时脚本包（如公共 CDN 上的 jquery.min.js / vue.global.prod.js / docsify.min.js）在 <script src> 上允许跨源识别
 	if tag == "script" {
 		if matchesJQueryAssetPath(pathLower) {
 			add("jquery")
+		}
+		if matchesDocsifyAssetPath(pathLower) {
+			add("docsify")
 		}
 		if matchesExplicitFrameworkAsset(pathLower, "react") {
 			add("react")
@@ -740,7 +877,7 @@ func finalizeTechList(hitSet map[string]struct{}) []model.FriendTechItem {
 	if len(hitSet) == 0 {
 		return []model.FriendTechItem{}
 	}
-	// 框架蕴含推导（Next.js / Docusaurus -> React；Nuxt / VitePress / VuePress -> Vue）
+	// 框架蕴含推导（Next.js / Docusaurus / Rspress / Fumadocs / Mintlify / Remix / Gatsby -> React；Nuxt / VitePress / VuePress / Valaxy / Clarity -> Vue）
 	if _, ok := hitSet["nextjs"]; ok {
 		hitSet["react"] = struct{}{}
 	}
@@ -751,6 +888,32 @@ func finalizeTechList(hitSet map[string]struct{}) []model.FriendTechItem {
 		hitSet["nextjs"] = struct{}{}
 		hitSet["react"] = struct{}{}
 	}
+	if _, ok := hitSet["nextra"]; ok {
+		hitSet["nextjs"] = struct{}{}
+		hitSet["react"] = struct{}{}
+	}
+	if _, ok := hitSet["rspress"]; ok {
+		hitSet["react"] = struct{}{}
+	}
+	if _, ok := hitSet["fumadocs"]; ok {
+		hitSet["react"] = struct{}{}
+	}
+	if _, ok := hitSet["mintlify"]; ok {
+		hitSet["react"] = struct{}{}
+	}
+	if _, ok := hitSet["remix"]; ok {
+		hitSet["react"] = struct{}{}
+	}
+	if _, ok := hitSet["gatsby"]; ok {
+		hitSet["react"] = struct{}{}
+	}
+	if _, ok := hitSet["starlight"]; ok {
+		hitSet["astro"] = struct{}{}
+	}
+	if _, ok := hitSet["clarity"]; ok {
+		hitSet["nuxt"] = struct{}{}
+		hitSet["vue"] = struct{}{}
+	}
 	if _, ok := hitSet["nuxt"]; ok {
 		hitSet["vue"] = struct{}{}
 	}
@@ -759,6 +922,18 @@ func finalizeTechList(hitSet map[string]struct{}) []model.FriendTechItem {
 	}
 	if _, ok := hitSet["vuepress"]; ok {
 		hitSet["vue"] = struct{}{}
+	}
+	if _, ok := hitSet["valaxy"]; ok {
+		hitSet["vue"] = struct{}{}
+	}
+	// Vite 仅作为纯 SPA 兜底构建标识；若已识别到基于 Vite 的高层框架/应用则不重复展示
+	if _, hasVite := hitSet["vite"]; hasVite {
+		for _, higher := range []string{"vitepress", "astro", "nuxt", "sveltekit", "valaxy", "rspress", "misskey", "uptime-kuma", "clarity"} {
+			if _, ok := hitSet[higher]; ok {
+				delete(hitSet, "vite")
+				break
+			}
+		}
 	}
 
 	defs := make([]friendTechDef, 0, len(hitSet))
@@ -857,6 +1032,9 @@ func DetectFriendTechStackWithHost(siteHost string, headers http.Header, rawHTML
 			if strings.Contains(commentLower, "hexo injector") {
 				add("hexo")
 			}
+			if strings.Contains(commentLower, "thank you for using misskey") {
+				add("misskey")
+			}
 
 		case html.StartTagToken, html.SelfClosingTagToken:
 			tn, hasAttr := z.TagName()
@@ -879,6 +1057,8 @@ func DetectFriendTechStackWithHost(siteHost string, headers http.Header, rawHTML
 
 				if strings.HasPrefix(key, "data-astro-") {
 					add("astro")
+				} else if key == "data-next-head" {
+					add("nextjs")
 				} else if key == "data-reactroot" || key == "data-reactid" {
 					add("react")
 				} else if isVueScopedAttr(key) || (key == "data-server-rendered" && val == "true") {
@@ -887,6 +1067,12 @@ func DetectFriendTechStackWithHost(siteHost string, headers http.Header, rawHTML
 					add("sveltekit")
 				} else if key == "data-ghost" {
 					add("ghost")
+				} else if strings.HasPrefix(key, "data-fd-") {
+					add("fumadocs")
+				} else if strings.HasPrefix(key, "data-rspress") {
+					add("rspress")
+				} else if key == "ng-version" {
+					add("angular")
 				}
 
 				switch key {
@@ -928,8 +1114,16 @@ func DetectFriendTechStackWithHost(siteHost string, headers http.Header, rawHTML
 				inScript = srcVal == "" && isExecutableInlineScriptType(scriptType)
 			}
 
-			if tag == "meta" && metaName == "generator" && metaContent != "" {
-				matchGeneratorMeta(metaContent, add)
+			if tag == "meta" && metaContent != "" {
+				if metaName == "generator" {
+					matchGeneratorMeta(metaContent, add)
+				} else if metaName == "application-name" {
+					if metaContent == "misskey" || strings.HasPrefix(metaContent, "misskey ") {
+						add("misskey")
+					} else if metaContent == "uptime kuma" {
+						add("uptime-kuma")
+					}
+				}
 			}
 			if idVal != "" {
 				switch idVal {
@@ -947,19 +1141,37 @@ func DetectFriendTechStackWithHost(siteHost string, headers http.Header, rawHTML
 					add("docusaurus")
 				case "notion-next":
 					add("notion-next")
+				case "__rspress_root":
+					add("rspress")
+				case "___gatsby":
+					add("gatsby")
+				case "nd-docs-layout":
+					add("fumadocs")
 				case "VPContent":
 					hasVPContent = true
 				}
 			}
-			if classVal != "" && strings.Contains(classVal, "friend-card-adaptive") {
-				add("neo-blog")
+			if classVal != "" {
+				if strings.Contains(classVal, "friend-card-adaptive") {
+					add("neo-blog")
+				}
+				if strings.Contains(classVal, "nextra-nav-container") || strings.Contains(classVal, "nextra-sidebar-container") {
+					add("nextra")
+				}
+				if strings.Contains(classVal, "sl-markdown-content") {
+					add("starlight")
+				}
+				if strings.Contains(classVal, "rspress-doc") {
+					add("rspress")
+				}
 			}
 			if tag == "link" {
 				if linkRel == "https://api.w.org/" {
 					add("wordpress")
 				} else if linkHref != "" && (strings.Contains(linkRel, "stylesheet") ||
 					strings.Contains(linkRel, "preload") ||
-					strings.Contains(linkRel, "icon")) {
+					strings.Contains(linkRel, "icon") ||
+					linkRel == "manifest") {
 					inspectAssetURLForTech(linkHref, siteHost, "link", add)
 				}
 			}
@@ -989,6 +1201,22 @@ func DetectFriendTechStackWithHost(siteHost string, headers http.Header, rawHTML
 			}
 			if strings.Contains(scriptBody, "window.__INITIAL_DATA__") && strings.Contains(scriptBody, "mx-space") {
 				add("mix-space")
+			}
+			lowerScript := strings.ToLower(scriptBody)
+			if strings.Contains(lowerScript, "github.com/mx-space") && (strings.Contains(lowerScript, "mix space") || strings.Contains(lowerScript, "shiro")) {
+				add("mix-space")
+			}
+			if strings.Contains(scriptBody, "window.__remixContext") || strings.Contains(scriptBody, "__remixManifest") {
+				add("remix")
+			}
+			if strings.Contains(scriptBody, "window.$docsify") {
+				add("docsify")
+			}
+			if strings.Contains(scriptBody, "window.__VANBLOG__") {
+				add("vanblog")
+			}
+			if strings.Contains(scriptBody, "_$HY") {
+				add("solidjs")
 			}
 		}
 	}

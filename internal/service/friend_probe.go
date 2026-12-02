@@ -104,6 +104,7 @@ func fetchFriendHTMLWithTimingURLOpts(ctx context.Context, rawURL string, timeou
 	start := time.Now()
 	current := parsed
 	maxRedirects := GetFriendProbeSettings().EffectiveMaxRedirects()
+	followedMetaRefresh := false
 	for hop := 0; hop <= maxRedirects; hop++ {
 		req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, current.String(), nil)
 		if err != nil {
@@ -173,6 +174,22 @@ func fetchFriendHTMLWithTimingURLOpts(ctx context.Context, rawURL string, timeou
 			}
 		}
 
+		// 支持多语言站点根路径常见的短页 <meta http-equiv="refresh" content="0;url=/zh/">（仅限同域家族单跳且完整过 SSRF 校验）
+		if status == http.StatusOK && !isWAF && !followedMetaRefresh && hop < maxRedirects && len(decoded) > 0 && len(decoded) <= 4096 {
+			if refreshTarget := extractMetaRefreshURL(decoded); refreshTarget != "" {
+				if nextRaw, parseErr := current.Parse(refreshTarget); parseErr == nil {
+					if _, nextNorm, normErr := NormalizeFriendOutboundURL(nextRaw.String()); normErr == nil && nextNorm != nil &&
+						nextNorm.String() != current.String() &&
+						sameFriendSiteFamily(current.Hostname(), nextNorm.Hostname()) &&
+						(allowURL == nil || allowURL(nextNorm)) {
+						followedMetaRefresh = true
+						current = nextNorm
+						continue
+					}
+				}
+			}
+		}
+
 		// 若读取正文流中途出错且未拿到任何有效字节，置空 RawHTML 以防止上层误判为空页面覆盖历史特征
 		if readErr != nil && len(strings.TrimSpace(decoded)) == 0 {
 			decoded = ""
@@ -190,6 +207,63 @@ func fetchFriendHTMLWithTimingURLOpts(ctx context.Context, rawURL string, timeou
 		}
 	}
 	return friendFetchOutcome{}
+}
+
+// extractMetaRefreshURL 解析短跳转页中的 <meta http-equiv="refresh" content="0;url=...">，仅接受延迟 <= 5s 的跳转目标
+func extractMetaRefreshURL(rawHTML string) string {
+	z := html.NewTokenizer(strings.NewReader(rawHTML))
+	for {
+		tt := z.Next()
+		if tt == html.ErrorToken {
+			return ""
+		}
+		if tt != html.StartTagToken && tt != html.SelfClosingTagToken {
+			continue
+		}
+		tn, hasAttr := z.TagName()
+		tag := string(tn)
+		if tag == "body" {
+			return ""
+		}
+		if tag != "meta" || !hasAttr {
+			continue
+		}
+		var httpEquiv, content string
+		for {
+			k, v, more := z.TagAttr()
+			switch string(k) {
+			case "http-equiv":
+				httpEquiv = strings.ToLower(strings.TrimSpace(string(v)))
+			case "content":
+				content = strings.TrimSpace(string(v))
+			}
+			if !more {
+				break
+			}
+		}
+		if httpEquiv != "refresh" || content == "" {
+			continue
+		}
+		semi := strings.IndexByte(content, ';')
+		if semi < 0 {
+			continue
+		}
+		delayStr := strings.TrimSpace(content[:semi])
+		if delayStr != "" {
+			delay, err := strconv.Atoi(delayStr)
+			if err != nil || delay < 0 || delay > 5 {
+				continue
+			}
+		}
+		rest := strings.TrimSpace(content[semi+1:])
+		if len(rest) >= 4 && strings.EqualFold(rest[:4], "url=") {
+			target := strings.TrimSpace(rest[4:])
+			target = strings.Trim(target, `"'`)
+			if target != "" {
+				return target
+			}
+		}
+	}
 }
 
 func extractPlainSnippetFromHTML(rawHTML string, maxRunes int) string {

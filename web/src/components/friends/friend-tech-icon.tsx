@@ -269,6 +269,142 @@ export function FriendTechIcon({ id, category, className, variant = 'default' }:
           <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm.256 2.313c2.47.005 5.116 2.008 5.898 2.962l.244.3c1.64 1.994 3.569 4.34 3.569 6.966 0 3.719-2.98 5.808-6.158 7.508-1.433.766-2.98 1.508-4.748 1.508-4.543 0-8.366-3.569-8.366-8.112 0-.706.17-1.425.342-2.15.122-.515.244-1.033.307-1.549.548-4.539 2.967-6.795 8.422-7.408a4.29 4.29 0 01.49-.026Z" />
         </svg>
       )
+    case 'rspress':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>
+          <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H14a5.5 5.5 0 0 1 1.6 10.76L20 21h-4.4l-3.9-6.6H8.2V21H4V5.5Zm4.2 1.7v4h5.3a2 2 0 1 0 0-4H8.2Z" fill="#FF8B00" />
+        </svg>
+      )
+    case 'fumadocs':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>
+          <circle cx="12" cy="12" r="10" fill="currentColor" />
+          <circle cx="12" cy="12" r="5" fill="#fff" className="dark:fill-zinc-900" />
+        </svg>
+      )
+    case 'nextra':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>
+          <rect x="2" y="2" width="20" height="20" rx="5" fill="currentColor" />
+          <path d="M7.5 16.5v-9h2.2l4.6 5.9V7.5h2.2v9h-2.2l-4.6-5.9v5.9H7.5Z" className="fill-white dark:fill-zinc-900" />
+        </svg>
+      )
+    case 'mintlify':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>
+          <path d="M20 4C11.5 4 5.5 8.8 4 20c9.5-.8 16-6.2 16-16Z" fill="#18E299" />
+          <path d="M5.5 18.5C9.5 14 13.5 10.5 18.5 6.5" stroke="#0D9373" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      )
+    case 'starlight':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>
+          <path d="M12 2l2.6 6.9L22 12l-7.4 3.1L12 22l-2.6-6.9L2 12l7.4-3.1L12 2Z" fill="#A855F7" />
+        </svg>
+      )
+    case 'zensical':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>
+          <rect x="2" y="2" width="20" height="20" rx="5" fill="#4051B5" />
+          <path d="M7 8h10l-7.2 8H17" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      )
+    case 'mkdocs':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>
+          <path d="M3 5.5A1.5 1.5 0 0 1 4.5 4h15A1.5 1.5 0 0 1 21 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5v-13Z" fill="#526CFE" />
+          <path d="M6.5 16V8h2.2l2.3 3.4L13.3 8h2.2v8h-2.1v-4.6L11 14.8l-2.4-3.4V16H6.5Zm10.7 0-1.6-2.2h1.1V8h1.8v5.8h1.1L17.2 16Z" fill="#fff" />
+        </svg>
+      )
+    case 'docsify':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>
+          <path d="M4 5.5C4 4.1 5.1 3 6.5 3H12c5 0 8 3.6 8 9s-3 9-8 9H6.5C5.1 21 4 19.9 4 18.5v-13Z" fill="#42B983" />
+          <path d="M8.5 8h3.3c2.4 0 4 1.6 4 4s-1.6 4-4 4H8.5V8Z" fill="#fff" />
+        </svg>
+      )
+    case 'valaxy':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>
+          <path d="M3 5l9 15 9-15h-4.2L12 13.4 7.2 5H3Z" fill="#6366F1" />
+          <path d="M8.8 5 12 10.6 15.2 5H8.8Z" fill="#EC4899" />
+        </svg>
+      )
+    case 'zola':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>
+          <rect x="2.5" y="2.5" width="19" height="19" rx="4" fill="#1F2937" className="dark:fill-zinc-100" />
+          <path d="M7.5 8h9l-9 8h9" stroke="#F59E0B" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      )
+    case 'eleventy':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>
+          <rect x="2" y="3" width="20" height="18" rx="3.5" fill="currentColor" />
+          <path d="M6.8 16V8.5h1.8V16H6.8Zm4.2 0V8.5h1.8V16H11Zm4.4-5.4h2.8v1.5h-1v3.9h-1.8v-3.9h-.8v-1.5h.8V8.5h1.8v2.1Z" className="fill-white dark:fill-zinc-900" />
+        </svg>
+      )
+    case 'vanblog':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>
+          <circle cx="12" cy="12" r="10" fill="#1677FF" />
+          <path d="M7 8.5 12 17l5-8.5h-2.5L12 13l-2.5-4.5H7Z" fill="#fff" />
+        </svg>
+      )
+    case 'clarity':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>
+          <circle cx="12" cy="12" r="9.5" stroke="#0EA5E9" strokeWidth="2.4" />
+          <path d="M15.6 8.8A4.8 4.8 0 1 0 15.6 15.2" stroke="#0EA5E9" strokeWidth="2.4" strokeLinecap="round" />
+        </svg>
+      )
+    case 'misskey':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>
+          <path d="M3.5 18.5V7.2c0-1.5 1.8-2.3 2.9-1.2l5.6 5.4 5.6-5.4c1.1-1.1 2.9-.3 2.9 1.2v11.3c0 1.1-.9 2-2 2s-2-.9-2-2v-6.2l-3.1 3a2 2 0 0 1-2.8 0l-3.1-3v6.2c0 1.1-.9 2-2 2s-2-.9-2-2Z" fill="#86B300" />
+        </svg>
+      )
+    case 'uptime-kuma':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>
+          <circle cx="12" cy="12" r="10" fill="#5CDD8B" />
+          <path d="M7.5 12.5 10.6 15.6 16.8 9" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      )
+    case 'remix':
+      return (
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>
+          <path d="M18.3 15.2c.2 2.4.2 3.8.2 5.3h-4.7c0-1.1 0-2-.1-3.5-.1-2-.9-2.8-2.7-2.8H4.5v-3.7h6.6c2.2 0 3.3-.7 3.3-2.3 0-1.4-1-2.2-3.3-2.2H4.5V2.5h7.6c4.7 0 7.1 2.1 7.1 5.6 0 2.6-1.5 4.4-3.7 4.9 1.7.4 2.6 1.3 2.8 2.2ZM4.5 20.5v-3.8h5.2v3.8H4.5Z" />
+        </svg>
+      )
+    case 'gatsby':
+      return (
+        <svg viewBox="0 0 24 24" fill="#663399" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>
+          <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm-6.9 9.8 7.1 7.1a7.2 7.2 0 0 1-7.1-7.1Zm9.1 6.7L5.5 9.8a7.2 7.2 0 0 1 12.4-2.3l-1.5 1.3a5.3 5.3 0 0 0-8.6.7l7.5 7.5a5.3 5.3 0 0 0 2.5-3.4H13v-1.8h6.8a7.2 7.2 0 0 1-5.6 6.7Z" />
+        </svg>
+      )
+    case 'solidjs':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>
+          <path d="M21 7.5 15.5 4 5 7.5l5.5 3.5L21 7.5Z" fill="#76B3E1" />
+          <path d="M19 12.5 13.5 9 3 12.5 8.5 16 19 12.5Z" fill="#4F88C6" />
+          <path d="M19 16.5 13.5 13 3 16.5 8.5 20 19 16.5Z" fill="#2C4F7C" />
+        </svg>
+      )
+    case 'angular':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>
+          <path d="M12 2 3 5.2l1.4 11.7L12 22l7.6-5.1L21 5.2 12 2Z" fill="#DD0031" />
+          <path d="M12 5.4 7.3 16h1.9l.9-2.4h3.8l.9 2.4h1.9L12 5.4Zm1.2 6.5h-2.4L12 8.7l1.2 3.2Z" fill="#fff" />
+        </svg>
+      )
+    case 'vite':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={cn('size-3.5 shrink-0', className)}>
+          <path d="M21.5 4.8 12.6 20.8a.7.7 0 0 1-1.2 0L2.5 4.8a.7.7 0 0 1 .7-1l8.8 1.6 8.8-1.6a.7.7 0 0 1 .7 1Z" fill="#646CFF" />
+          <path d="M16.2 3.2 9.9 4.5l-.4 6.7 2.8-.6-.8 3.9 5.5-7.4-2.8.5 2-4.4Z" fill="#FFCA28" />
+        </svg>
+      )
     default:
       switch (category) {
         case 'cdn':
