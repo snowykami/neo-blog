@@ -748,6 +748,14 @@ type SafeFetchResult struct {
 
 // SafeFetch 获取外部 URL，最多读取 maxBytes 字节；allowedTypes 非空时只接受这些 Content-Type 前缀
 func SafeFetch(ctx context.Context, rawURL string, maxBytes int64, allowedTypes ...string) (*SafeFetchResult, error) {
+	return SafeFetchWithClient(ctx, SafeHTTPClient, rawURL, maxBytes, allowedTypes...)
+}
+
+// SafeFetchWithClient 使用自定义安全客户端获取外部 URL（便于调用方追加重定向域名白名单等额外约束）
+func SafeFetchWithClient(ctx context.Context, client *http.Client, rawURL string, maxBytes int64, allowedTypes ...string) (*SafeFetchResult, error) {
+	if client == nil {
+		client = SafeHTTPClient
+	}
 	u, err := url.Parse(strings.TrimSpace(rawURL))
 	if err != nil {
 		return nil, fmt.Errorf("invalid url: %w", err)
@@ -763,7 +771,7 @@ func SafeFetch(ctx context.Context, rawURL string, maxBytes int64, allowedTypes 
 		return nil, err
 	}
 	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; neo-blog-agent/1.0)")
-	resp, err := SafeHTTPClient.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		if errors.Is(err, ErrBlockedAddress) {
 			return nil, errors.New("this address is not allowed (private or reserved network)")

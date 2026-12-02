@@ -78,7 +78,7 @@ export async function getLoginUser(): Promise<BaseResponse<User>> {
 }
 
 export async function getUserByUsername(username: string): Promise<BaseResponse<User>> {
-  const res = await axiosClient.get(`/user/username/${username}`)
+  const res = await axiosClient.get(`/user/username/${encodeURIComponent(username)}`)
   return res.data
 }
 

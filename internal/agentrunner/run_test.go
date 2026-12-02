@@ -123,3 +123,17 @@ func TestPrompts(t *testing.T) {
 		t.Fatalf("html text = %q", got)
 	}
 }
+
+func TestDomainAllowed(t *testing.T) {
+	allowed := []string{"Example.com.", "docs.go.dev"}
+	for _, host := range []string{"example.com", "sub.example.com", "EXAMPLE.COM.", "docs.go.dev", "a.docs.go.dev"} {
+		if !domainAllowed(host, allowed) {
+			t.Fatalf("expected %q to be allowed", host)
+		}
+	}
+	for _, host := range []string{"evil-example.com", "example.com.evil.net", "go.dev", ""} {
+		if domainAllowed(host, allowed) {
+			t.Fatalf("expected %q to be rejected", host)
+		}
+	}
+}

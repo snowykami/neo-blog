@@ -657,10 +657,9 @@ final class IslandStore {
         onInterceptCommandForTest?(OutgoingCommand(action: "open_player_page", focusToken: token))
 
         if targetId == nil, !origin.isEmpty {
-            let base = origin.hasSuffix("/") ? String(origin.dropLast()) : origin
             let suffix = isAutonomousMode ? "/music?island_handoff=1" : "/music"
-            if networkServicesEnabled, let url = URL(string: "\(base)\(suffix)") {
-                NSWorkspace.shared.open(url)
+            if networkServicesEnabled, let safeOrigin = StandaloneSongResolver.normalizeBlogOrigin(origin) {
+                BrowserTabActivator.openSafeWebURL("\(safeOrigin)\(suffix)")
             }
             return
         }
@@ -691,6 +690,20 @@ final class IslandStore {
     // MARK: - 本地浏览器 WebSocket 桥接与跨机 AWDL 回调装配
 
     private func setupBridge() {
+        bridgeServer.isOriginAllowed = { [weak self] normalizedOrigin in
+            guard let self else { return false }
+            // 本机开发回环地址始终放行
+            if Self.isLoopbackOrigin(normalizedOrigin) {
+                return true
+            }
+            // 尚未绑定公网站点时允许首次连接；已绑定公网站点后仅放行同源站点，阻断第三方网页 CSWSH
+            let bound = self.library.boundOrigin
+            if bound.isEmpty || Self.isLoopbackOrigin(bound) {
+                return true
+            }
+            return Self.isSameOrigin(bound, normalizedOrigin)
+        }
+
         bridgeServer.onClientsChanged = { [weak self] metas in
             guard let self else { return }
             let realOrigins = metas.map(\.origin).filter { $0 != "connecting" && !$0.isEmpty }
@@ -971,23 +984,34 @@ final class IslandStore {
         peerLivePosMs: Double? = nil
     ) {
         guard let probe = decodeJSON(EnvelopeProbe.self, from: data, label: "envelope") else { return }
+        // 严禁直接信任非显式 HTTP(S) 或未在允许白名单内的 probe.origin（防止注入 file:// / smb:// 或伪造恶意钓鱼站点）
+        let sanitizedProbeOrigin: String? = probe.origin.flatMap { raw in
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            let lower = trimmed.lowercased()
+            guard lower.hasPrefix("http://") || lower.hasPrefix("https://"),
+                  let normalized = StandaloneSongResolver.normalizeBlogOrigin(trimmed) else { return nil }
+            if !fromPeer, let checker = bridgeServer.isOriginAllowed, !checker(normalized) {
+                return nil
+            }
+            return normalized
+        }
         if !fromPeer {
-            bridgeServer.updateClientInfo(id: clientId, tabId: probe.tab_id, origin: probe.origin)
+            bridgeServer.updateClientInfo(id: clientId, tabId: probe.tab_id, origin: sanitizedProbeOrigin)
         }
 
         var session = webSessions.session(
             for: clientId,
-            defaultOrigin: probe.origin ?? meta.origin,
+            defaultOrigin: sanitizedProbeOrigin ?? meta.origin,
             defaultTabId: probe.tab_id ?? meta.tabId
         )
         if !fromPeer {
-            if let origin = probe.origin, !origin.isEmpty {
+            if let origin = sanitizedProbeOrigin, !origin.isEmpty {
                 session.origin = origin
                 library.learnOriginFromSession(origin)
             }
             if let tabId = probe.tab_id, !tabId.isEmpty { session.tabId = tabId }
             if let ua = probe.user_agent, !ua.isEmpty { session.userAgent = ua }
-        } else if let remoteOrigin = probe.origin, !remoteOrigin.isEmpty {
+        } else if let remoteOrigin = sanitizedProbeOrigin, !remoteOrigin.isEmpty {
             library.learnOriginFromSession(remoteOrigin)
         }
 

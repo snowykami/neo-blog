@@ -5,7 +5,7 @@ import getAuthHeaders from '@/utils/server/auth-headers'
 import axiosClient from './client'
 
 const fetchPageForEditServer = cache(async (id: string): Promise<BaseResponse<PageModel>> => {
-  const res = await axiosClient.get(`/page/p/${id}/draft`, {
+  const res = await axiosClient.get(`/page/p/${encodeURIComponent(id)}/draft`, {
     headers: await getAuthHeaders(),
   })
   return res.data

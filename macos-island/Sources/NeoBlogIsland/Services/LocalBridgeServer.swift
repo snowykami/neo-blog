@@ -26,6 +26,8 @@ final class LocalBridgeServer {
     var onRawJSONMessage: ((UUID, ClientMeta, Data) -> Void)?
     var onClientDisconnected: ((UUID, ClientMeta) -> Void)?
     var onClientsChanged: (([ClientMeta]) -> Void)?
+    /// 握手阶段校验浏览器 Origin 是否允许接入（防范任意第三方网页 CSWSH 劫持）
+    var isOriginAllowed: ((String) -> Bool)?
 
     func start(preferredPorts: [UInt16] = [29170, 29171, 29172, 29173, 29174]) {
         tryPort(ports: preferredPorts, index: 0)
@@ -87,15 +89,31 @@ final class LocalBridgeServer {
         wsOptions.autoReplyPing = true
         // 单条完整消息上限设为 16MB，彻底容纳超长逐字 TTML + AI 标注 + 节拍脉冲列与大歌单
         wsOptions.maximumMessageSize = 16 * 1024 * 1024
-        wsOptions.setClientRequestHandler(.main) { subprotocols, additionalHeaders in
+        wsOptions.setClientRequestHandler(.main) { [weak self] subprotocols, additionalHeaders in
             let origin = additionalHeaders
                 .first(where: { $0.name.caseInsensitiveCompare("Origin") == .orderedSame })?
                 .value
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
 
-            let validScheme = origin.hasPrefix("http://") || origin.hasPrefix("https://")
-            let isSelfPort = origin == "http://127.0.0.1:\(portNum)" || origin == "http://localhost:\(portNum)"
-            guard validScheme && !isSelfPort else {
+            // 必须显式包含 http:// 或 https:// 前缀，严防 Origin: null 被 normalizeBlogOrigin 自动补全为 https://null
+            let lowerOrigin = origin.lowercased()
+            guard lowerOrigin.hasPrefix("http://") || lowerOrigin.hasPrefix("https://"),
+                  let comps = URLComponents(string: origin),
+                  comps.user == nil, comps.password == nil,
+                  comps.query == nil, comps.fragment == nil,
+                  (comps.path.isEmpty || comps.path == "/"),
+                  let normalized = StandaloneSongResolver.normalizeBlogOrigin(origin) else {
+                return NWProtocolWebSocket.Response(status: .reject, subprotocol: nil)
+            }
+            let isSelfPort = normalized == "http://127.0.0.1:\(portNum)" || normalized == "http://localhost:\(portNum)"
+            guard !isSelfPort else {
+                return NWProtocolWebSocket.Response(status: .reject, subprotocol: nil)
+            }
+            let allowed = MainActor.assumeIsolated { () -> Bool in
+                guard let self else { return false }
+                return self.isOriginAllowed?(normalized) ?? true
+            }
+            guard allowed else {
                 return NWProtocolWebSocket.Response(status: .reject, subprotocol: nil)
             }
             return NWProtocolWebSocket.Response(status: .accept, subprotocol: subprotocols.first)

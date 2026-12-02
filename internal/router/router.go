@@ -2,7 +2,9 @@ package router
 
 import (
 	"context"
+	"net"
 	"net/http"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -70,6 +72,8 @@ func init() {
 		// 客户端断开长连接（通知 SSE、编辑事件流）时立即取消请求 ctx，避免僵尸流长期占用连接名额
 		server.WithSenseClientDisconnection(true),
 	)
+	// 收紧可信反向代理网段：Hertz 默认信任 0.0.0.0/0 与 ::/0，且内置 ClientIPWithOption 仅取第一条 X-Forwarded-For 头
+	h.SetClientIPFunc(buildClientIPFunc(parseTrustedProxyCIDRs(utils.Env.Get(constant.EnvKeyTrustedProxies, ""))))
 	// 用 logrus.WithContext(ctx) 写的日志自动带上请求 ID
 	logrus.AddHook(ctxutils.RequestIDLogHook{})
 	// 请求 ID 与访问日志注册在最外层：panic 时也能记下 recovery 写出的 500，recovery 与错误报告拿到的 ctx 已带请求 ID
@@ -141,4 +145,127 @@ func shutdownDelay() time.Duration {
 		def = 0
 	}
 	return time.Duration(utils.Env.GetAsInt(constant.EnvKeyShutdownDelaySeconds, int(def/time.Second))) * time.Second
+}
+
+// defaultTrustedProxyCIDRs 默认仅信任回环与 RFC1918/ULA 私网反代（兼容本机 Nginx、Docker、K8s Ingress / Next.js），
+// 防止公网直连或链路左侧伪造 X-Forwarded-For 绕过全站 IP 限流；可通过 TRUSTED_PROXIES 覆盖（设为 none 可完全禁用代理头）
+var defaultTrustedProxyCIDRs = []string{
+	"127.0.0.1/32",
+	"::1/128",
+	"10.0.0.0/8",
+	"172.16.0.0/12",
+	"192.168.0.0/16",
+	"fc00::/7",
+}
+
+func parseTrustedProxyCIDRs(raw string) []*net.IPNet {
+	trimmed := strings.TrimSpace(raw)
+	if strings.EqualFold(trimmed, "none") {
+		return nil
+	}
+	entries := defaultTrustedProxyCIDRs
+	if trimmed != "" {
+		entries = strings.Split(trimmed, ",")
+	}
+	out := make([]*net.IPNet, 0, len(entries))
+	for _, item := range entries {
+		s := strings.TrimSpace(item)
+		if s == "" {
+			continue
+		}
+		if strings.Contains(s, "/") {
+			if _, ipNet, err := net.ParseCIDR(s); err == nil && ipNet != nil {
+				out = append(out, ipNet)
+				continue
+			}
+			logrus.Warnf("router: ignoring invalid TRUSTED_PROXIES CIDR %q", s)
+			continue
+		}
+		if ip := net.ParseIP(s); ip != nil {
+			if ip4 := ip.To4(); ip4 != nil {
+				out = append(out, &net.IPNet{IP: ip4, Mask: net.CIDRMask(32, 32)})
+			} else {
+				out = append(out, &net.IPNet{IP: ip, Mask: net.CIDRMask(128, 128)})
+			}
+			continue
+		}
+		logrus.Warnf("router: ignoring invalid TRUSTED_PROXIES IP %q", s)
+	}
+	return out
+}
+
+func isTrustedProxyIP(ip net.IP, trustedCIDRs []*net.IPNet) bool {
+	if ip == nil {
+		return false
+	}
+	for _, cidr := range trustedCIDRs {
+		if cidr.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
+func remoteAddrIP(c *app.RequestContext) string {
+	addr := c.RemoteAddr()
+	if addr == nil {
+		return ""
+	}
+	raw := strings.TrimSpace(addr.String())
+	if host, _, err := net.SplitHostPort(raw); err == nil {
+		return strings.Trim(host, "[]")
+	}
+	return strings.Trim(raw, "[]")
+}
+
+// resolveClientIP 解析真实客户端 IP：
+// 1. 仅当直连 remote 命中 trustedCIDRs 时才解析代理头，否则直接返回 remote；
+// 2. 拼接全部 X-Forwarded-For 头（防止上游追加同名头时只读第一条被绕过），从右向左取首个非可信代理 IP；
+// 3. 若无有效 X-Forwarded-For 再回退 X-Real-IP。
+func resolveClientIP(remote string, xffHeaders []string, xri string, trustedCIDRs []*net.IPNet) string {
+	remoteIP := net.ParseIP(remote)
+	if len(trustedCIDRs) == 0 || !isTrustedProxyIP(remoteIP, trustedCIDRs) {
+		return remote
+	}
+	if len(xffHeaders) > 0 {
+		var parts []string
+		for _, h := range xffHeaders {
+			for _, seg := range strings.Split(h, ",") {
+				if trimmed := strings.TrimSpace(seg); trimmed != "" {
+					parts = append(parts, trimmed)
+				}
+			}
+		}
+		for i := len(parts) - 1; i >= 0; i-- {
+			ip := net.ParseIP(strings.Trim(parts[i], "[]"))
+			if ip == nil {
+				return remote
+			}
+			if !isTrustedProxyIP(ip, trustedCIDRs) {
+				return ip.String()
+			}
+		}
+		if len(parts) > 0 {
+			if ip := net.ParseIP(strings.Trim(parts[0], "[]")); ip != nil {
+				return ip.String()
+			}
+		}
+	}
+	if trimmed := strings.TrimSpace(xri); trimmed != "" {
+		if ip := net.ParseIP(strings.Trim(trimmed, "[]")); ip != nil {
+			return ip.String()
+		}
+	}
+	return remote
+}
+
+func buildClientIPFunc(trustedCIDRs []*net.IPNet) app.ClientIP {
+	return func(c *app.RequestContext) string {
+		return resolveClientIP(
+			remoteAddrIP(c),
+			c.Request.Header.GetAll("X-Forwarded-For"),
+			c.Request.Header.Get("X-Real-IP"),
+			trustedCIDRs,
+		)
+	}
 }

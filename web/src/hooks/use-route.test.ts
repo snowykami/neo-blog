@@ -12,11 +12,16 @@ describe('readRedirectBack', () => {
     expect(readRedirectBack(paramsOf(`redirect_back=${encodeURIComponent(`/en${oauthTarget}`)}`))).toBe(oauthTarget)
   })
 
-  it('拦截外部绝对地址、协议相对地址与反斜杠绕过，统一回退到首页', () => {
+  it('拦截外部绝对地址、协议相对地址、语言前缀绕过与控制字符绕过，统一回退到首页', () => {
     for (const malicious of [
       'https://evil.example.com/phish',
       '//evil.example.com/phish',
       '/\\evil.example.com',
+      '/en//evil.example.com/phish',
+      '/zh-CN//evil.example.com/phish',
+      '/en/\\evil.example.com',
+      '/\t/evil.example.com',
+      '/en/\t/evil.example.com',
       '/oauth/authorize\r\nSet-Cookie: evil=1',
       'javascript:alert(1)',
     ]) {

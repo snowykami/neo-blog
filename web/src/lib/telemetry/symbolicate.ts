@@ -182,6 +182,8 @@ async function symbolicateEvent(event: { exception?: { values?: { stacktrace?: {
  * 还原 envelope 中错误事件的调用栈并重新序列化；其余条目原样保留。
  * 条目头带 length 时按字节截取内容（内容可能含换行），重新序列化后去掉 length（由读到行尾代替）
  */
+const MAX_ENVELOPE_ITEMS = 64
+
 export async function symbolicateEnvelope(body: string): Promise<string> {
   const buffer = Buffer.from(body, 'utf8')
   let offset = buffer.indexOf(0x0A)
@@ -190,7 +192,10 @@ export async function symbolicateEnvelope(body: string): Promise<string> {
   const out: string[] = [buffer.subarray(0, offset).toString('utf8')]
   offset++
   let events = 0
+  let items = 0
   while (offset < buffer.length) {
+    if (++items > MAX_ENVELOPE_ITEMS)
+      return body
     let end = buffer.indexOf(0x0A, offset)
     if (end < 0)
       end = buffer.length
@@ -201,6 +206,9 @@ export async function symbolicateEnvelope(body: string): Promise<string> {
     const header = JSON.parse(headerText) as { type?: string, length?: number }
     let payload: Buffer
     if (typeof header.length === 'number') {
+      // 严防负 length 或越界 length 导致 offset 回退陷入同步死循环与 OOM
+      if (!Number.isInteger(header.length) || header.length < 0 || offset + header.length > buffer.length)
+        return body
       payload = buffer.subarray(offset, offset + header.length)
       offset += header.length
       if (buffer[offset] === 0x0A)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { toStaticPath } from './symbolicate'
+import { symbolicateEnvelope, toStaticPath } from './symbolicate'
 
 describe('toStaticPath', () => {
   it('extracts /_next/static/ path from same-origin and CDN root URLs', () => {
@@ -14,5 +14,24 @@ describe('toStaticPath', () => {
   it('returns null for non-static URLs', () => {
     expect(toStaticPath('https://blog.example.com/p/hello')).toBeNull()
     expect(toStaticPath('webpack-internal:///./src/index.ts')).toBeNull()
+  })
+})
+
+describe('symbolicateEnvelope', () => {
+  it('safely returns original body on negative, fractional, or out-of-bounds length', async () => {
+    const negative = '{}\n{"type":"session","length":-32}\n{}'
+    expect(await symbolicateEnvelope(negative)).toBe(negative)
+
+    const fractional = '{}\n{"type":"session","length":1.5}\n{}'
+    expect(await symbolicateEnvelope(fractional)).toBe(fractional)
+
+    const overflow = '{}\n{"type":"session","length":999999}\n{}'
+    expect(await symbolicateEnvelope(overflow)).toBe(overflow)
+  })
+
+  it('aborts safely when envelope exceeds max item count', async () => {
+    const items = Array.from<string>({ length: 70 }).fill('{"type":"session","length":2}\n{}').join('\n')
+    const body = `{}\n${items}`
+    expect(await symbolicateEnvelope(body)).toBe(body)
   })
 })

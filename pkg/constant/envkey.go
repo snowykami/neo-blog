@@ -60,4 +60,5 @@ const (
 	EnvKeyMeilisearchURL                   = "MEILISEARCH_URL"                      // 环境变量：Meilisearch 服务地址（如 http://meilisearch:7700）
 	EnvKeyMeilisearchAPIKey                = "MEILISEARCH_API_KEY"                  // 环境变量：Meilisearch API Key（Master Key 或 Admin API Key）
 	EnvKeyMeilisearchIndexPrefix           = "MEILISEARCH_INDEX_PREFIX"             // 环境变量：Meilisearch 索引名前缀，默认 neo_
+	EnvKeyTrustedProxies                   = "TRUSTED_PROXIES"                      // 环境变量：可信反向代理网段/IP（逗号分隔；默认回环与 RFC1918/ULA 私网；设为 none 完全禁用代理头）
 )

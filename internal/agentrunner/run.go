@@ -269,10 +269,13 @@ func (e *execution) decide(ctx context.Context) (*decision, error) {
 	}
 
 	rewritten := false
-	for i := 0; ; i++ {
+	formatRetried := false
+	disableTools := false
+	maxRounds := steps + 4
+	for i := 0; i < maxRounds; i++ {
 		useTools := tools
-		if i >= steps {
-			useTools = nil // 最后一轮不再提供工具，要求直接给出结果
+		if disableTools || i >= steps {
+			useTools = nil // 最后一轮或纠错重写阶段不再提供工具，要求直接给出结果
 		}
 		res, err := e.chat(ctx, messages, useTools)
 		if err != nil {
@@ -296,13 +299,14 @@ func (e *execution) decide(ctx context.Context) (*decision, error) {
 			continue
 		}
 		d, err := parseDecision(res.Content)
-		if err != nil && i < steps+1 {
-			// 格式不对时提醒一次
+		if err != nil && !formatRetried {
+			// 格式不对时仅提醒重试一次，并停用工具避免模型继续调工具或死循环
+			formatRetried = true
+			disableTools = true
 			e.step("llm", "invalid output, retrying: "+clip(res.Content, 120))
 			content := res.Content
 			messages = append(messages, chatMessage{Role: "assistant", Content: &content},
 				textMessage("user", "只输出任务说明里要求的那个 JSON 对象，不要输出其他内容。"))
-			steps = i + 1 // 不再提供工具
 			continue
 		}
 		if err != nil {
@@ -313,15 +317,16 @@ func (e *execution) decide(ctx context.Context) (*decision, error) {
 		d.Actions, issues = humanizeActions(d.Actions, e.run.Agent.Profile.StyleSamples, e.run.Agent.Tier)
 		if len(issues) > 0 && !rewritten {
 			rewritten = true
+			disableTools = true
 			e.step("humanize", clip(strings.Join(issues, "；"), 500))
 			content := res.Content
 			messages = append(messages, chatMessage{Role: "assistant", Content: &content}, textMessage("user", rewritePrompt(issues)))
-			steps = i + 1 // 不再提供工具
 			continue
 		}
 		e.step("llm", fmt.Sprintf("%d 个动作：%s", len(d.Actions), d.Reason))
 		return d, nil
 	}
+	return nil, errors.New("agent decision exceeded max rounds")
 }
 
 // callReadTool 执行模型请求的只读工具

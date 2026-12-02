@@ -53,8 +53,8 @@ type UserOidcConfigDto struct {
 type UserLoginReq struct {
 	Username   string `json:"username"` // username or email
 	Password   string `json:"password"`
-	UserIP     string
-	RememberMe bool `json:"remember_me" default:"false"`
+	UserIP     string `json:"-"`
+	RememberMe bool   `json:"remember_me" default:"false"`
 }
 
 type UserLoginResp struct {
@@ -69,7 +69,7 @@ type UserRegisterReq struct {
 	Password   string `json:"password"` // 密码
 	Email      string `header:"X-Email" json:"-" binding:"-"`
 	VerifyCode string `header:"X-VerifyCode" json:"-" binding:"-"`
-	UserIP     string
+	UserIP     string `json:"-"`
 }
 
 type UserRegisterResp struct {
@@ -94,13 +94,13 @@ type OidcLoginReq struct {
 	State        string `query:"state" validate:"required"`
 	Error        string `query:"error"`
 	ErrorDesc    string `query:"error_description"`
-	RedirectBack string // 从state恢复的前端回跳地址
+	RedirectBack string `json:"-"` // 从state恢复的前端回跳地址
 	Session      string `query:"session"` // Misskey，绑定操作时的session
-	UserIP       string
-	BrowserNonce string // 浏览器 Cookie 中的 OIDC nonce，用于确认回调来自发起登录的同一浏览器
-	CodeVerifier string // 从state恢复的 PKCE code_verifier
-	BindUserID   uint   // 从state恢复的发起绑定的用户ID
-	IsBind       bool   // 从state恢复的绑定操作标记
+	UserIP       string `json:"-"`
+	BrowserNonce string `json:"-"` // 浏览器 Cookie 中的 OIDC nonce，用于确认回调来自发起登录的同一浏览器
+	CodeVerifier string `json:"-"` // 从state恢复的 PKCE code_verifier
+	BindUserID   uint   `json:"-"` // 从state恢复的发起绑定的用户ID
+	IsBind       bool   `json:"-"` // 从state恢复的绑定操作标记
 }
 
 type OidcLoginResp struct {
@@ -113,10 +113,10 @@ type OidcLoginResp struct {
 type OidcAuthorizeReq struct {
 	Name         string `path:"name"`
 	RedirectBack string `query:"redirect_back"` // OIDC完成后回跳到前端的地址
-	BrowserNonce string // 写入浏览器 Cookie 的 nonce
-	UserIP       string // 发起请求的客户端 IP，用于防刷限流
-	UserID       uint   // 绑定操作的发起用户
-	IsBind       bool   `query:"bind"` // 是否是绑定操作，需已登录
+	BrowserNonce string `json:"-"`             // 写入浏览器 Cookie 的 nonce
+	UserIP       string `json:"-"`             // 发起请求的客户端 IP，用于防刷限流
+	UserID       uint   `json:"-"`             // 绑定操作的发起用户
+	IsBind       bool   `query:"bind"`         // 是否是绑定操作，需已登录
 }
 
 type ListOidcConfigResp struct {

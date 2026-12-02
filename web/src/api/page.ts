@@ -8,13 +8,13 @@ import { editSessionHeaders } from './edit-session'
 
 // 前台读取页面：不带登录身份，只拿到公开页面的已发布内容（私密页面 404）
 export async function getPageById({ id }: { id: string }): Promise<BaseResponse<PageModel | null>> {
-  const res = await axiosClient.get(`/page/p/${id}`)
+  const res = await axiosClient.get(`/page/p/${encodeURIComponent(id)}`)
   return res.data
 }
 
 // 后台读取页面（编辑器、HTML 页面管理）：含私密页面与草稿，仅作者本人与管理员；前台页面不要用
 export async function getPageForEdit({ id }: { id: string }): Promise<BaseResponse<PageModel>> {
-  const res = await axiosClient.get(`/page/p/${id}/draft`)
+  const res = await axiosClient.get(`/page/p/${encodeURIComponent(id)}/draft`)
   return res.data
 }
 

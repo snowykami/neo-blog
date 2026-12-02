@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"net/http"
 	"net/url"
 	"regexp"
 	"slices"
@@ -111,20 +112,47 @@ func htmlToText(page string) string {
 	return strings.TrimSpace(text)
 }
 
-// fetchURL 经 SSRF 防护获取网页，按域名白名单限制
+func domainAllowed(host string, allowedDomains []string) bool {
+	if len(allowedDomains) == 0 {
+		return true
+	}
+	h := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(host), "."))
+	return slices.ContainsFunc(allowedDomains, func(d string) bool {
+		clean := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(d), "."))
+		return clean != "" && (h == clean || strings.HasSuffix(h, "."+clean))
+	})
+}
+
+// fetchURL 经 SSRF 防护获取网页，按域名白名单限制（含每一跳重定向）
 func fetchURL(ctx context.Context, rawURL string, allowedDomains []string) (string, error) {
 	u, err := url.Parse(strings.TrimSpace(rawURL))
 	if err != nil || u.Hostname() == "" {
 		return "", errors.New("invalid url")
 	}
+	if !domainAllowed(u.Hostname(), allowedDomains) {
+		return "", fmt.Errorf("domain %s is not in the allowed list", strings.ToLower(u.Hostname()))
+	}
+	client := utils.SafeHTTPClient
 	if len(allowedDomains) > 0 {
-		host := strings.ToLower(u.Hostname())
-		ok := slices.ContainsFunc(allowedDomains, func(d string) bool { return host == d || strings.HasSuffix(host, "."+d) })
-		if !ok {
-			return "", fmt.Errorf("domain %s is not in the allowed list", host)
+		// 复用全局 SafeHTTPClient 的 Transport 避免新建连接池，仅在 CheckRedirect 中叠加域名白名单校验
+		baseRedirect := utils.SafeHTTPClient.CheckRedirect
+		client = &http.Client{
+			Timeout:   utils.SafeHTTPClient.Timeout,
+			Transport: utils.SafeHTTPClient.Transport,
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				if baseRedirect != nil {
+					if err := baseRedirect(req, via); err != nil {
+						return err
+					}
+				}
+				if !domainAllowed(req.URL.Hostname(), allowedDomains) {
+					return fmt.Errorf("redirect domain %s is not in the allowed list", strings.ToLower(req.URL.Hostname()))
+				}
+				return nil
+			},
 		}
 	}
-	res, err := utils.SafeFetch(ctx, u.String(), webFetchMaxBytes, "text/html", "text/plain", "application/json", "application/xhtml")
+	res, err := utils.SafeFetchWithClient(ctx, client, u.String(), webFetchMaxBytes, "text/html", "text/plain", "application/json", "application/xhtml")
 	if err != nil {
 		return "", err
 	}

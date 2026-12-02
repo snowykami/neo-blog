@@ -12,7 +12,7 @@ import { editSessionHeaders } from './edit-session'
  * 前台读取文章走 api/post.server.ts 的 getPostByIdServer，只返回公开文章
  */
 export async function getPostForEdit({ id }: { id: string }): Promise<BaseResponse<Post>> {
-  const res = await axiosClient.get(`/post/p/${id}/draft`)
+  const res = await axiosClient.get(`/post/p/${encodeURIComponent(id)}/draft`)
   return res.data
 }
 

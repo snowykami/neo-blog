@@ -26,13 +26,12 @@ func NewUserController() *UserController {
 
 func (u *UserController) Login(ctx context.Context, c *app.RequestContext) {
 	// 绑定参数
-	userLoginReq := dto.UserLoginReq{
-		UserIP: c.ClientIP(),
-	}
+	var userLoginReq dto.UserLoginReq
 	if err := c.BindAndValidate(&userLoginReq); err != nil {
 		resps.BadRequest(c, resps.ErrParamInvalid)
 		return
 	}
+	userLoginReq.UserIP = c.ClientIP()
 	// 校验输入
 	if userLoginReq.Password == "" || userLoginReq.Username == "" {
 		resps.BadRequest(c, resps.ErrParamInvalid)
@@ -54,13 +53,12 @@ func (u *UserController) Login(ctx context.Context, c *app.RequestContext) {
 
 func (u *UserController) Register(ctx context.Context, c *app.RequestContext) {
 	// 绑定参数
-	userRegisterReq := dto.UserRegisterReq{
-		UserIP: c.ClientIP(),
-	}
+	var userRegisterReq dto.UserRegisterReq
 	if err := c.BindAndValidate(&userRegisterReq); err != nil {
 		resps.BadRequest(c, resps.ErrParamInvalid)
 		return
 	}
+	userRegisterReq.UserIP = c.ClientIP()
 	// 校验输入
 	if userRegisterReq.Email == "" {
 		resps.BadRequest(c, "email_cannot_be_empty")

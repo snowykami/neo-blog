@@ -193,13 +193,13 @@ final class StandaloneLibraryStore {
         return true
     }
 
-    /// 浏览器或跨 Mac 会话连入时自动学习站点地址（已有公网博客绑定时，不被临时 localhost 开发页覆盖）
+    /// 浏览器或跨 Mac 会话连入时自动学习站点地址：
+    /// 仅在尚未绑定任何公网博客时自动学习，已有公网博客绑定后不再被其他站点静默覆盖（防止 CSWSH 持久化篡改站点）
     func learnOriginFromSession(_ rawOrigin: String) {
         guard let normalized = StandaloneSongResolver.normalizeBlogOrigin(rawOrigin) else { return }
         if !boundOrigin.isEmpty {
             let existingIsPublic = !IslandStore.isLoopbackOrigin(boundOrigin)
-            let incomingIsLoopback = IslandStore.isLoopbackOrigin(normalized)
-            if existingIsPublic && incomingIsLoopback {
+            if existingIsPublic && !IslandStore.isSameOrigin(boundOrigin, normalized) {
                 return
             }
         }

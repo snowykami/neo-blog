@@ -5,7 +5,7 @@ import getAuthHeaders from '@/utils/server/auth-headers'
 import axiosClient from './client'
 
 const fetchPostByIdServer = cache(async (id: string): Promise<BaseResponse<Post | null>> => {
-  const res = await axiosClient.get(`/post/p/${id}`)
+  const res = await axiosClient.get(`/post/p/${encodeURIComponent(id)}`)
   return res.data
 })
 
@@ -15,7 +15,7 @@ const fetchPostNeighborsServer = cache(async (id: number): Promise<BaseResponse<
 })
 
 const fetchPostForEditServer = cache(async (id: string): Promise<BaseResponse<Post>> => {
-  const res = await axiosClient.get(`/post/p/${id}/draft`, {
+  const res = await axiosClient.get(`/post/p/${encodeURIComponent(id)}/draft`, {
     headers: await getAuthHeaders(),
   })
   return res.data

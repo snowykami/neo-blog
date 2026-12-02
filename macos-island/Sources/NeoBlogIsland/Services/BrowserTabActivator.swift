@@ -93,12 +93,24 @@ enum BrowserTabActivator {
         return preferred + secondary
     }
 
+    /// 仅允许打开合法的 http/https 网页地址，防止恶意 origin 注入 file:// / smb:// 等协议唤起本地应用
+    @MainActor
+    static func openSafeWebURL(_ rawString: String) {
+        guard let url = URL(string: rawString),
+              let scheme = url.scheme?.lowercased(),
+              (scheme == "http" || scheme == "https"),
+              let host = url.host,
+              !host.isEmpty
+        else { return }
+        NSWorkspace.shared.open(url)
+    }
+
     @MainActor
     static func activatePlayingTab(origin: String, focusToken: String, userAgent: String) {
         let candidates = orderedRunningCandidates(userAgent: userAgent)
         guard !candidates.isEmpty else {
-            if let fallbackURL = URL(string: "\(origin)/music") {
-                NSWorkspace.shared.open(fallbackURL)
+            if let safeOrigin = StandaloneSongResolver.normalizeBlogOrigin(origin) {
+                openSafeWebURL("\(safeOrigin)/music")
             }
             return
         }

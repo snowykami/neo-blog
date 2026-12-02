@@ -199,8 +199,8 @@ private struct PlaybackModePopoverSection: View {
                             .lineLimit(1)
                         Spacer()
                         Button("打开个性化设置") {
-                            if let url = URL(string: "\(origin)/console/user-preference") {
-                                NSWorkspace.shared.open(url)
+                            if let safeOrigin = StandaloneSongResolver.normalizeBlogOrigin(origin) {
+                                BrowserTabActivator.openSafeWebURL("\(safeOrigin)/console/user-preference")
                             }
                         }
                         .controlSize(.mini)
@@ -308,8 +308,8 @@ private struct PlaybackModePopoverSection: View {
                         }
 
                         Button("个性化设置") {
-                            if let url = URL(string: "\(lib.boundOrigin)/console/user-preference") {
-                                NSWorkspace.shared.open(url)
+                            if let safeOrigin = StandaloneSongResolver.normalizeBlogOrigin(lib.boundOrigin) {
+                                BrowserTabActivator.openSafeWebURL("\(safeOrigin)/console/user-preference")
                             }
                         }
                         .controlSize(.small)

@@ -448,7 +448,7 @@ export async function readResponseBytesBounded(res: Response, maxBytes = MAX_SOU
   return total > 0 ? Buffer.concat(chunks, total) : null
 }
 
-function decodeDataUriIcon(icon: string): { bytes: Buffer, contentType: string } | null {
+function decodeDataUriIcon(icon: string, maxBytes = MAX_SOURCE_BYTES): { bytes: Buffer, contentType: string } | null {
   const commaIdx = icon.indexOf(',')
   if (commaIdx <= 5)
     return null
@@ -458,7 +458,7 @@ function decodeDataUriIcon(icon: string): { bytes: Buffer, contentType: string }
   const isBase64 = /;base64$/i.test(meta)
   const contentType = meta.split(';')[0]!.trim().toLowerCase()
   const payload = icon.slice(commaIdx + 1)
-  if (payload.length > MAX_SOURCE_BYTES * 2)
+  if (payload.length > maxBytes * 2)
     return null
   try {
     let bytes: Buffer
@@ -473,7 +473,7 @@ function decodeDataUriIcon(icon: string): { bytes: Buffer, contentType: string }
         bytes = Buffer.from(payload, 'utf8')
       }
     }
-    if (bytes.byteLength === 0 || bytes.byteLength > MAX_SOURCE_BYTES)
+    if (bytes.byteLength === 0 || bytes.byteLength > maxBytes)
       return null
     return { bytes, contentType }
   }
@@ -482,7 +482,7 @@ function decodeDataUriIcon(icon: string): { bytes: Buffer, contentType: string }
   }
 }
 
-async function readPublicStaticIcon(pathname: string): Promise<Buffer | null> {
+async function readPublicStaticIcon(pathname: string, maxBytes = MAX_SOURCE_BYTES): Promise<Buffer | null> {
   let decodedPath: string
   try {
     decodedPath = decodeURIComponent(pathname)
@@ -514,7 +514,7 @@ async function readPublicStaticIcon(pathname: string): Promise<Buffer | null> {
       if (!realRel || realRel.startsWith('..') || path.isAbsolute(realRel))
         continue
       const stat = await fs.stat(/* turbopackIgnore: true */ realCandidate)
-      if (!stat.isFile() || stat.size <= 0 || stat.size > MAX_SOURCE_BYTES)
+      if (!stat.isFile() || stat.size <= 0 || stat.size > maxBytes)
         continue
       return await fs.readFile(/* turbopackIgnore: true */ realCandidate)
     }
@@ -525,7 +525,12 @@ async function readPublicStaticIcon(pathname: string): Promise<Buffer | null> {
   return null
 }
 
-async function fetchExternalWithSafeRedirects(initialUrl: string): Promise<{ bytes: Buffer, contentType: string } | null> {
+async function fetchExternalWithSafeRedirects(
+  initialUrl: string,
+  options?: { maxBytes?: number, timeoutMs?: number },
+): Promise<{ bytes: Buffer, contentType: string } | null> {
+  const maxBytes = options?.maxBytes ?? MAX_SOURCE_BYTES
+  const timeoutMs = options?.timeoutMs ?? FETCH_TIMEOUT_MS
   let currentUrl: URL
   try {
     currentUrl = new URL(initialUrl)
@@ -539,7 +544,7 @@ async function fetchExternalWithSafeRedirects(initialUrl: string): Promise<{ byt
       return null
     const res = await fetch(currentUrl, {
       redirect: 'manual',
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     })
     if (res.status >= 300 && res.status < 400) {
       const location = res.headers.get('location')
@@ -558,7 +563,7 @@ async function fetchExternalWithSafeRedirects(initialUrl: string): Promise<{ byt
       await res.body?.cancel().catch(() => undefined)
       return null
     }
-    const bytes = await readResponseBytesBounded(res)
+    const bytes = await readResponseBytesBounded(res, maxBytes)
     if (!bytes)
       return null
     return { bytes, contentType: res.headers.get('content-type') ?? '' }
@@ -573,21 +578,27 @@ async function fetchExternalWithSafeRedirects(initialUrl: string): Promise<{ byt
  * - `/xxx` 站内静态文件：优先从本地 `public/` 安全读取，未命中且配置了公网 `baseUrl` 时再按外链安全规则回退抓取
  * - `//...` 或 `http(s)://...` 外链：每跳执行 DNS 私网/元数据地址拦截 + 流式体积上限保护
  */
-export async function loadSafeIconSource(icon: string, baseUrl?: string): Promise<{ decoded: DecodedIconInput } | null> {
+export async function loadSafeIconSource(
+  icon: string,
+  baseUrl?: string,
+  options?: { maxBytes?: number, timeoutMs?: number },
+): Promise<{ decoded: DecodedIconInput } | null> {
   const trimmed = icon.trim()
   if (!trimmed)
     return null
+  const maxBytes = options?.maxBytes ?? MAX_SOURCE_BYTES
+  const timeoutMs = options?.timeoutMs ?? FETCH_TIMEOUT_MS
 
   let raw: { bytes: Buffer, contentType: string } | null = null
 
   if (/^data:/i.test(trimmed)) {
-    raw = decodeDataUriIcon(trimmed)
+    raw = decodeDataUriIcon(trimmed, maxBytes)
   }
   else if (trimmed.startsWith('//')) {
-    raw = await fetchExternalWithSafeRedirects(`https:${trimmed}`).catch(() => null)
+    raw = await fetchExternalWithSafeRedirects(`https:${trimmed}`, { maxBytes, timeoutMs }).catch(() => null)
   }
   else if (/^https?:\/\//i.test(trimmed)) {
-    raw = await fetchExternalWithSafeRedirects(trimmed).catch(() => null)
+    raw = await fetchExternalWithSafeRedirects(trimmed, { maxBytes, timeoutMs }).catch(() => null)
   }
   else if (trimmed.startsWith('/api/')) {
     const pathname = trimmed.split(/[?#]/)[0] ?? ''
@@ -595,26 +606,26 @@ export async function loadSafeIconSource(icon: string, baseUrl?: string): Promis
       return null
     const res = await fetch(`${BACKEND_URL}${pathname}?proxy=1`, {
       redirect: 'manual',
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     }).catch(() => null)
     if (!res || !res.ok) {
       await res?.body?.cancel().catch(() => undefined)
       return null
     }
-    const bytes = await readResponseBytesBounded(res)
+    const bytes = await readResponseBytesBounded(res, maxBytes)
     if (bytes)
       raw = { bytes, contentType: res.headers.get('content-type') ?? '' }
   }
   else {
     const pathname = (trimmed.startsWith('/') ? trimmed : `/${trimmed}`).split(/[?#]/)[0] ?? ''
-    const localBytes = await readPublicStaticIcon(pathname)
+    const localBytes = await readPublicStaticIcon(pathname, maxBytes)
     if (localBytes) {
       raw = { bytes: localBytes, contentType: '' }
     }
     else if (baseUrl && /^https?:\/\//i.test(baseUrl.trim())) {
       try {
         const externalUrl = new URL(pathname, baseUrl.trim()).toString()
-        raw = await fetchExternalWithSafeRedirects(externalUrl).catch(() => null)
+        raw = await fetchExternalWithSafeRedirects(externalUrl, { maxBytes, timeoutMs }).catch(() => null)
       }
       catch {
         raw = null

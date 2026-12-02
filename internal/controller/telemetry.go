@@ -17,8 +17,8 @@ var Telemetry = &telemetryType{service: service.NewErrorReportService()}
 
 // Envelope 接收错误报告：前端的 Sentry SDK 经 Next 服务端（还原源码位置后）转发，Next 服务端的错误也从这里上报
 func (t *telemetryType) Envelope(ctx context.Context, c *app.RequestContext) {
-	body := c.Request.Body()
-	if len(body) > service.MaxErrorEnvelopeSize {
+	body, ok := readBoundedBody(c, service.MaxErrorEnvelopeSize)
+	if !ok {
 		resps.Custom(c, http.StatusRequestEntityTooLarge, "request_entity_too_large", nil)
 		return
 	}

@@ -12,15 +12,40 @@ export const loginPath = `${authPath}/login`
 export const registerPath = `${authPath}/register`
 export const resetPasswordPath = `${authPath}/reset-password`
 
+function hasAsciiControlChar(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i)
+    if (code <= 0x1F || code === 0x7F)
+      return true
+  }
+  return false
+}
+
+function isSafeInternalPath(path: string): boolean {
+  // 拦截协议相对地址、反斜杠绕过及所有 ASCII 控制字符（包括 WHATWG URL 解析会静默剥离的 \t / \r / \n）
+  if (!path.startsWith('/') || path.startsWith('//') || path.startsWith('/\\') || hasAsciiControlChar(path))
+    return false
+  try {
+    return new URL(path, 'http://localhost').origin === 'http://localhost'
+  }
+  catch {
+    return false
+  }
+}
+
 /**
  * 登录 / 注册后回到的地址（查询参数 redirect_back）：不带语言前缀的站内路径，跳转时由导航按当前语言补上前缀。
  * 万一带了前缀（/en/p/x）先去掉，避免跳到 /en/en/p/x
  */
 export function readRedirectBack(searchParams: Pick<URLSearchParams, 'get'>): string {
   const value = (searchParams.get('redirect_back') || '/').trim()
-  if (!value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\') || /[\r\n]/.test(value))
+  if (!isSafeInternalPath(value))
     return '/'
-  return splitLocalePrefix(value).pathname
+  const stripped = splitLocalePrefix(value).pathname
+  // 剥离语言前缀后再次校验，防止 /en//evil.com 或 /en/\evil.com 变为协议相对跳转
+  if (!isSafeInternalPath(stripped))
+    return '/'
+  return stripped
 }
 
 export function useToLogin() {

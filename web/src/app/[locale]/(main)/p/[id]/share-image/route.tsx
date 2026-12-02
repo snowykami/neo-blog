@@ -1,11 +1,11 @@
-import { Buffer } from 'node:buffer'
+import type { Buffer } from 'node:buffer'
 import { readFile } from 'node:fs/promises'
 import { getTranslations } from 'next-intl/server'
 import { ImageResponse } from 'next/og'
 import QRCode from 'qrcode'
 import { getCachedSiteInfoOrFallback } from '@/api/misc.server'
 import { getPostByIdServer } from '@/api/post.server'
-import { getSharp, IMAGE_RESPONSE_SAFE_MIMES, MAX_INPUT_PIXELS, sniffImageMime } from '@/app/api/site-icon/icon-render'
+import { getSharp, IMAGE_RESPONSE_SAFE_MIMES, loadSafeIconSource, MAX_INPUT_PIXELS } from '@/app/api/site-icon/icon-render'
 import { SHARE_CARD_SIZE, ShareCard } from '@/components/blog-post/share-card'
 import { localizePath, routing } from '@/i18n/routing'
 import { stripInlineMarkdown } from '@/utils/common/inline-markdown'
@@ -24,8 +24,17 @@ import { formatDisplayName } from '@/utils/common/username'
  */
 
 const FONT_FILE = new URL('../../../../../../assets/fonts/NotoSansSC-Medium.subset.ttf', import.meta.url)
-// 字体只读取一次，后续请求复用同一个 Promise
-const fontData = readFile(FONT_FILE)
+// 惰性加载字体，失败时清空缓存允许后续请求自愈重试
+let fontDataPromise: Promise<Buffer> | null = null
+function loadFontData(): Promise<Buffer> {
+  if (!fontDataPromise) {
+    fontDataPromise = readFile(FONT_FILE).catch((err) => {
+      fontDataPromise = null
+      throw err
+    })
+  }
+  return fontDataPromise
+}
 
 // 截断长度按竖版卡片估算：无封面时有充足书摘区，标题最多 4 行、摘要最多 ~5 行
 const TITLE_MAX = 54
@@ -37,19 +46,26 @@ const LABEL_MAX = 3
 const LABEL_MAX_CHARS = 12
 const CATEGORY_MAX_CHARS = 12
 const SITE_NAME_MAX = 18
-// 抓图（封面 / 站点图标）的最长等待，慢图直接跳过，避免分享图接口变慢
-const IMAGE_TIMEOUT_MS = 4000
-const IMAGE_MAX_BYTES = 6_000_000
 // 生成结果的有效期：同一地址超过 10 分钟就重新渲染，浏览器 / CDN 端保持一致
 const IMAGE_TTL_MS = 10 * 60 * 1000
 const CACHE_CONTROL = 'public, max-age=600, s-maxage=600'
 // 同时缓存的图片数量上限，长期运行也不会无限占用内存
 const IMAGE_CACHE_MAX = 64
 
-// 已生成图片的内存缓存：key 为「文章 key + 地址里的版本号」，命中就不必再请求后端与渲染
-const imageCache = new Map<string, { body: ArrayBuffer, generatedAt: number }>()
+interface CachedShareImage {
+  body: ArrayBuffer
+  generatedAt: number
+  // 服务端真实文章更新时间指纹，用于抵御任意 ?v= 缓存穿透与驱逐
+  actualVersion: string
+  // 最近一次命中的查询参数 v
+  queryVersion: string
+}
 
-function readImageCache(key: string): ArrayBuffer | null {
+// 已生成图片的内存缓存：key 固定为「locale + id」，避免任意 ?v= 参数驱逐正常缓存
+const imageCache = new Map<string, CachedShareImage>()
+const inflightRenders = new Map<string, Promise<ArrayBuffer>>()
+
+function readImageCache(key: string): CachedShareImage | null {
   const entry = imageCache.get(key)
   if (!entry)
     return null
@@ -57,17 +73,17 @@ function readImageCache(key: string): ArrayBuffer | null {
     imageCache.delete(key)
     return null
   }
-  return entry.body
+  return entry
 }
 
-function writeImageCache(key: string, body: ArrayBuffer) {
+function writeImageCache(key: string, entry: CachedShareImage) {
   const now = Date.now()
   // 先清掉过期项，再看数量上限
-  for (const [cachedKey, entry] of imageCache) {
-    if (now - entry.generatedAt > IMAGE_TTL_MS)
+  for (const [cachedKey, cached] of imageCache) {
+    if (now - cached.generatedAt > IMAGE_TTL_MS)
       imageCache.delete(cachedKey)
   }
-  imageCache.set(key, { body, generatedAt: now })
+  imageCache.set(key, entry)
   // Map 按插入顺序遍历，超限时从最早写入的开始淘汰
   for (const cachedKey of imageCache.keys()) {
     if (imageCache.size <= IMAGE_CACHE_MAX)
@@ -91,24 +107,53 @@ export async function GET(request: Request, { params }: { params: Promise<{ loca
   const { locale: rawLocale, id } = await params
   // Route Handler 里取不到根参数（next/root-params），语言从路由参数显式传下去
   const locale = routing.locales.includes(rawLocale) ? rawLocale : routing.defaultLocale
-  // 版本号由前端按文章更新时间生成，文章一改动地址就变，旧缓存自然失效
-  const version = new URL(request.url).searchParams.get('v') ?? ''
-  const cacheKey = `${locale}\u0000${id}\u0000${version}`
+  const queryVersion = new URL(request.url).searchParams.get('v') ?? ''
+  const cacheKey = `${locale}\u0000${id}`
 
   const cached = readImageCache(cacheKey)
-  if (cached)
-    return pngResponse(cached, 'hit')
+  if (cached && (!queryVersion || queryVersion === cached.queryVersion || queryVersion === cached.actualVersion))
+    return pngResponse(cached.body, 'hit')
 
-  const body = await renderShareImage({ id, locale, request })
-  writeImageCache(cacheKey, body)
-  return pngResponse(body, 'miss')
+  let pending = inflightRenders.get(cacheKey)
+  if (!pending) {
+    pending = (async () => {
+      const post = await getPostByIdServer({ id }).then(res => res.data).catch(() => null)
+      const actualVersion = post?.updatedAt ?? ''
+      // 外部传入任意 ?v= 但文章实际未更新时直接复用既有缓存，不重复执行 Satori / Sharp 与外链抓取
+      if (cached && actualVersion === cached.actualVersion)
+        return cached.body
+      const body = await renderShareImage({ id, locale, request, post })
+      writeImageCache(cacheKey, {
+        body,
+        generatedAt: Date.now(),
+        actualVersion,
+        queryVersion: queryVersion && queryVersion.length <= 64 ? queryVersion : actualVersion,
+      })
+      return body
+    })().finally(() => {
+      inflightRenders.delete(cacheKey)
+    })
+    inflightRenders.set(cacheKey, pending)
+  }
+
+  const body = await pending
+  return pngResponse(body, cached && body === cached.body ? 'hit' : 'miss')
 }
 
-async function renderShareImage({ id, locale, request }: { id: string, locale: string, request: Request }): Promise<ArrayBuffer> {
-  const [post, siteInfo, font, scanText] = await Promise.all([
-    getPostByIdServer({ id }).then(res => res.data).catch(() => null),
+async function renderShareImage({
+  id,
+  locale,
+  request,
+  post,
+}: {
+  id: string
+  locale: string
+  request: Request
+  post: Awaited<ReturnType<typeof getPostByIdServer>>['data']
+}): Promise<ArrayBuffer> {
+  const [siteInfo, font, scanText] = await Promise.all([
     getCachedSiteInfoOrFallback(),
-    fontData,
+    loadFontData(),
     scanTextOf(locale),
   ])
 
@@ -222,26 +267,34 @@ async function toDataUrl(
 ): Promise<string | null> {
   if (!src)
     return null
-  const url = /^https?:\/\//i.test(src) ? src : `${origin}${src.startsWith('/') ? '' : '/'}${src}`
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS) })
-    const headerType = res.headers.get('content-type') ?? ''
-    if (!res.ok)
+    // 复用站点图标的安全拉取管线：每跳拦截私网/元数据 IP 与 DNS、限流式字节上限（保持 6MB / 4s 封面图配置），并直连内部安全文件路由
+    const loaded = await loadSafeIconSource(src, origin, { maxBytes: 6_000_000, timeoutMs: 4_000 })
+    if (!loaded)
       return null
-    const bytes = Buffer.from(await res.arrayBuffer())
-    if (bytes.byteLength === 0 || bytes.byteLength > IMAGE_MAX_BYTES)
-      return null
-    const mime = sniffImageMime(bytes, headerType)
-    if (!mime)
-      return null
-    if (IMAGE_RESPONSE_SAFE_MIMES.has(mime))
-      return `data:${mime};base64,${bytes.toString('base64')}`
+    const { decoded } = loaded
+    if (decoded.kind === 'encoded') {
+      if (IMAGE_RESPONSE_SAFE_MIMES.has(decoded.mime))
+        return `data:${decoded.mime};base64,${decoded.bytes.toString('base64')}`
 
-    // WebP / AVIF 等非原生支持格式：用 sharp 转为 PNG 再交给 Satori
+      // WebP / AVIF 等非原生支持格式：用 sharp 转为 PNG 再交给 Satori
+      const sharp = getSharp()
+      if (!sharp)
+        return null
+      let pipeline = sharp(decoded.bytes, { limitInputPixels: MAX_INPUT_PIXELS }).rotate()
+      if (bounds)
+        pipeline = pipeline.resize(bounds.maxWidth, bounds.maxHeight, { fit: 'cover' })
+      const png = await pipeline.png({ compressionLevel: 6 }).toBuffer()
+      return `data:image/png;base64,${png.toString('base64')}`
+    }
+
     const sharp = getSharp()
     if (!sharp)
       return null
-    let pipeline = sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS }).rotate()
+    let pipeline = sharp(decoded.rgba, {
+      raw: { width: decoded.width, height: decoded.height, channels: 4 },
+      limitInputPixels: MAX_INPUT_PIXELS,
+    })
     if (bounds)
       pipeline = pipeline.resize(bounds.maxWidth, bounds.maxHeight, { fit: 'cover' })
     const png = await pipeline.png({ compressionLevel: 6 }).toBuffer()
