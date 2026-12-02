@@ -171,10 +171,10 @@ func (p *S3StorageProvider) SaveWithContentType(ctx context.Context, filePath st
 
 // Create 创建可写文件
 func (p *S3StorageProvider) Create(ctx context.Context, filePath string) (storageprovider.WritableFile, error) {
-	return &S3WritableFile{
-		path:     filePath,
-		buffer:   &bytes.Buffer{},
-		provider: p,
+	return &storageprovider.BufferedWritableFile{
+		FilePath: filePath,
+		Buffer:   &bytes.Buffer{},
+		Provider: p,
 	}, nil
 }
 
@@ -190,18 +190,19 @@ func (p *S3StorageProvider) Open(ctx context.Context, filePath string) (storagep
 		return nil, fmt.Errorf("failed to get object from S3: %w", err)
 	}
 
-	info := &S3FileInfo{
-		path:    filePath,
-		name:    path.Base(filePath),
-		size:    aws.ToInt64(result.ContentLength),
-		modTime: aws.ToTime(result.LastModified),
-		isDir:   false,
+	info := &storageprovider.BasicFileInfo{
+		PathVal:    filePath,
+		NameVal:    path.Base(filePath),
+		SizeVal:    aws.ToInt64(result.ContentLength),
+		ModTimeVal: aws.ToTime(result.LastModified),
+		IsDirVal:   false,
 	}
 
-	return &S3ReadableFile{
-		S3FileInfo: info,
-		body:       result.Body,
-		reopen: func(offset int64) (io.ReadCloser, error) {
+	return &storageprovider.StreamReadableFile{
+		BasicFileInfo: info,
+		ProviderName:  "s3",
+		Body:          result.Body,
+		Reopen: func(offset int64) (io.ReadCloser, error) {
 			ranged, err := p.client.GetObject(ctx, &s3.GetObjectInput{
 				Bucket: aws.String(p.bucket),
 				Key:    aws.String(key),
@@ -233,18 +234,19 @@ func (p *S3StorageProvider) OpenRange(ctx context.Context, filePath string, offs
 		return nil, fmt.Errorf("failed to get object range from S3: %w", err)
 	}
 
-	info := &S3FileInfo{
-		path:    filePath,
-		name:    path.Base(filePath),
-		size:    aws.ToInt64(result.ContentLength),
-		modTime: aws.ToTime(result.LastModified),
-		isDir:   false,
+	info := &storageprovider.BasicFileInfo{
+		PathVal:    filePath,
+		NameVal:    path.Base(filePath),
+		SizeVal:    aws.ToInt64(result.ContentLength),
+		ModTimeVal: aws.ToTime(result.LastModified),
+		IsDirVal:   false,
 	}
 
-	return &S3ReadableFile{
-		S3FileInfo: info,
-		body:       result.Body,
-		reopen: func(relOffset int64) (io.ReadCloser, error) {
+	return &storageprovider.StreamReadableFile{
+		BasicFileInfo: info,
+		ProviderName:  "s3",
+		Body:          result.Body,
+		Reopen: func(relOffset int64) (io.ReadCloser, error) {
 			absStart := offset + relOffset
 			hdr := fmt.Sprintf("bytes=%d-", absStart)
 			if length > 0 {
@@ -280,12 +282,12 @@ func (p *S3StorageProvider) Stat(ctx context.Context, filePath string) (storagep
 		return nil, fmt.Errorf("failed to get object info from S3: %w", err)
 	}
 
-	return &S3FileInfo{
-		path:    filePath,
-		name:    path.Base(filePath),
-		size:    aws.ToInt64(result.ContentLength),
-		modTime: aws.ToTime(result.LastModified),
-		isDir:   false,
+	return &storageprovider.BasicFileInfo{
+		PathVal:    filePath,
+		NameVal:    path.Base(filePath),
+		SizeVal:    aws.ToInt64(result.ContentLength),
+		ModTimeVal: aws.ToTime(result.LastModified),
+		IsDirVal:   false,
 	}, nil
 }
 
@@ -383,12 +385,12 @@ func (p *S3StorageProvider) ListWithFilter(ctx context.Context, prefix string, f
 				relativePath = strings.TrimPrefix(relativePath, "/")
 			}
 
-			info := &S3FileInfo{
-				path:    relativePath,
-				name:    path.Base(relativePath),
-				size:    aws.ToInt64(obj.Size),
-				modTime: aws.ToTime(obj.LastModified),
-				isDir:   false,
+			info := &storageprovider.BasicFileInfo{
+				PathVal:    relativePath,
+				NameVal:    path.Base(relativePath),
+				SizeVal:    aws.ToInt64(obj.Size),
+				ModTimeVal: aws.ToTime(obj.LastModified),
+				IsDirVal:   false,
 			}
 
 			// 应用过滤器

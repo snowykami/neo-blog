@@ -18,9 +18,15 @@ export function isSafeGithubRepo(repo: string): boolean {
 /** 链接 / 媒体地址安全校验：只允许 http(s) 绝对地址（allowRelative 时还允许站内 / 路径），拒绝 javascript: 等危险协议 */
 export function isSafeHref(value: string, allowRelative = false): boolean {
   const trimmed = value.trim()
-  // 站内相对路径：以单个 / 开头（排除 //host 形式的协议相对地址）
-  if (allowRelative && /^\/(?!\/)/.test(trimmed))
+  // 站内相对路径：以单个 / 开头（排除 //host 与 /\host 形式的协议相对地址及控制字符）
+  if (allowRelative && /^\/(?![/\\])/.test(trimmed)) {
+    for (let i = 0; i < trimmed.length; i++) {
+      const code = trimmed.charCodeAt(i)
+      if (code <= 0x1F || code === 0x7F)
+        return false
+    }
     return true
+  }
   try {
     const url = new URL(trimmed)
     return url.protocol === 'http:' || url.protocol === 'https:'

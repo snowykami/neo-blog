@@ -1,6 +1,3 @@
-FRONTEND_IMAGE = snowykami/neo-blog-frontend:latest
-BACKEND_IMAGE = snowykami/neo-blog-backend:latest
-
 # 镜像名
 FRONTEND_IMAGE = snowykami/neo-blog-frontend:latest
 BACKEND_IMAGE = snowykami/neo-blog-backend:latest

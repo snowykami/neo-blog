@@ -16,7 +16,7 @@ import { canToggleMark } from '@/components/tiptap-ui/mark-button/use-mark'
 import { canExecuteUndoRedoAction } from '@/components/tiptap-ui/undo-redo-button/use-undo-redo'
 import { isContentFont } from '@/lib/content-theme'
 import { hdrTextLevel } from '@/lib/hdr-color'
-import { getActiveMarkAttrs } from '@/lib/tiptap-advanced-utils'
+import { getActiveMarkAttrs } from '@/lib/tiptap-utils'
 import { getActiveBlockType, getActiveTextAlign, INLINE_MARKS } from './editor-commands'
 
 export interface EditorToolbarState {

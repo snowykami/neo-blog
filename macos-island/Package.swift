@@ -12,18 +12,12 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "NeoBlogIsland",
-            path: "Sources/NeoBlogIsland",
-            swiftSettings: [
-                .swiftLanguageMode(.v6)
-            ]
+            path: "Sources/NeoBlogIsland"
         ),
         .testTarget(
             name: "NeoBlogIslandTests",
             dependencies: ["NeoBlogIsland"],
-            path: "Tests/NeoBlogIslandTests",
-            swiftSettings: [
-                .swiftLanguageMode(.v6)
-            ]
+            path: "Tests/NeoBlogIslandTests"
         )
     ],
     swiftLanguageModes: [.v6]

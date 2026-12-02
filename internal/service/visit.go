@@ -330,11 +330,6 @@ func StartViewCountFlusher(ctx context.Context) {
 	}()
 }
 
-// FlushPendingViews 兼容旧调用名，等价于 FlushPostViewCounts
-func FlushPendingViews() {
-	FlushPostViewCounts()
-}
-
 // FlushPostViewCounts 从共享状态中原子取出各篇文章尚未落库的阅读量增量，批量写回数据库。
 // 多副本下通过分布式互斥锁串行化“写库后刷新基线快照”，避免慢实例的旧基线覆盖新基线；写库失败时通过 IncrBy 回滚增量等待下次重试。
 func FlushPostViewCounts() {
@@ -423,41 +418,6 @@ func PendingPostViewDelta(postID uint) uint64 {
 		return 0
 	}
 	return uint64(n)
-}
-
-// PendingPostViewDeltas 批量读取多篇文章尚未刷入数据库的阅读量增量
-func PendingPostViewDeltas(postIDs []uint) map[uint]uint64 {
-	if len(postIDs) == 0 {
-		return nil
-	}
-	keys := make([]string, 0, len(postIDs))
-	idByKey := make(map[string]uint, len(postIDs))
-	for _, id := range postIDs {
-		if id == 0 {
-			continue
-		}
-		k := postViewDeltaKey(id)
-		if _, exists := idByKey[k]; exists {
-			continue
-		}
-		idByKey[k] = id
-		keys = append(keys, k)
-	}
-	if len(keys) == 0 {
-		return nil
-	}
-	rawMap, err := sharedstate.Current().GetMany(keys...)
-	if err != nil || len(rawMap) == 0 {
-		return nil
-	}
-	out := make(map[uint]uint64, len(rawMap))
-	for k, raw := range rawMap {
-		n, parseErr := strconv.ParseInt(raw, 10, 64)
-		if parseErr == nil && n > 0 {
-			out[idByKey[k]] = uint64(n)
-		}
-	}
-	return out
 }
 
 // PostViewOverlays 一次批量读取多篇文章的已刷库基线快照与待刷增量

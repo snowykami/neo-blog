@@ -1,4 +1,4 @@
-import type { Node as TiptapNode } from '@tiptap/pm/model'
+import type { Attrs, Node as TiptapNode } from '@tiptap/pm/model'
 import type { Editor } from '@tiptap/react'
 import { NodeSelection, Selection, TextSelection } from '@tiptap/pm/state'
 
@@ -271,37 +271,36 @@ export function isNodeTypeSelected(editor: Editor | null, types: string[] = []):
 }
 
 /**
- * Handles image upload with progress tracking and abort capability
- * @param file The file to upload
- * @param onProgress Optional callback for tracking upload progress
- * @param abortSignal Optional AbortSignal for cancelling the upload
- * @returns Promise resolving to the URL of the uploaded image
+ * Gets the active attributes of a specific mark in the current editor selection.
  */
-export async function handleImageUpload(
-  file: File,
-  onProgress?: (event: { progress: number }) => void,
-  abortSignal?: AbortSignal,
-): Promise<string> {
-  // Validate file
-  if (!file) {
-    throw new Error('No file provided')
+export function getActiveMarkAttrs(editor: Editor | null, markName: string): Attrs | null {
+  if (!editor)
+    return null
+
+  const { state } = editor
+  const { from, to, empty, $from } = state.selection
+
+  if (empty) {
+    const mark = $from.marks().find(m => m.type.name === markName)
+    return mark?.attrs ?? null
   }
 
-  if (file.size > MAX_FILE_SIZE) {
-    throw new Error(`File size exceeds maximum allowed (${MAX_FILE_SIZE / (1024 * 1024)}MB)`)
-  }
+  const seen = new Set<string>()
+  let foundAttrs: Attrs | null = null
 
-  // For demo/testing: Simulate upload progress. In production, replace the following code
-  // with your own upload implementation.
-  for (let progress = 0; progress <= 100; progress += 10) {
-    if (abortSignal?.aborted) {
-      throw new Error('Upload cancelled')
+  state.doc.nodesBetween(from, to, (node) => {
+    if (!node.isText)
+      return
+
+    for (const mark of node.marks) {
+      if (mark.type.name === markName && !seen.has(mark.type.name)) {
+        seen.add(mark.type.name)
+        foundAttrs = mark.attrs
+      }
     }
-    await new Promise(resolve => setTimeout(resolve, 500))
-    onProgress?.({ progress })
-  }
+  })
 
-  return '/images/tiptap-ui-placeholder-image.jpg'
+  return foundAttrs
 }
 
 interface ProtocolOptions {

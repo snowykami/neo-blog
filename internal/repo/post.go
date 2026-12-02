@@ -285,48 +285,6 @@ func (p *postRepo) getPostBySlugOrID(slugOrId string, omitDraft bool) (*model.Po
 	return &post, nil
 }
 
-// 示例：ListTopPosts 在加载 posts 后，对每个 post 的 labels 进行排序
-func (p *postRepo) ListTopPosts(limit int) ([]model.Post, error) {
-	var posts []model.Post
-
-	// 这里假设已有查询逻辑填充 posts，并 preload 了 labels
-	if err := GetDB().Where("is_private = ? AND is_draft = ?", false, false).Order("view_count desc").Limit(limit).Preload("Labels").Find(&posts).Error; err != nil {
-		return nil, err
-	}
-
-	// 收集所有 label ids，批量查询 counts 一次性完成
-	allLabelIDsSet := make(map[uint]struct{})
-	for _, post := range posts {
-		for _, l := range post.Labels {
-			allLabelIDsSet[l.ID] = struct{}{}
-		}
-	}
-	allLabelIDs := make([]uint, 0, len(allLabelIDsSet))
-	for id := range allLabelIDsSet {
-		allLabelIDs = append(allLabelIDs, id)
-	}
-
-	// 获取全局 counts
-	countMap, err := fetchLabelPostCounts(GetDB(), allLabelIDs)
-	if err != nil {
-		return nil, err
-	}
-
-	// 按 count 为每个 post 的 labels 排序（使用相同逻辑）
-	for pi := range posts {
-		sort.Slice(posts[pi].Labels, func(i, j int) bool {
-			ci := countMap[posts[pi].Labels[i].ID]
-			cj := countMap[posts[pi].Labels[j].ID]
-			if ci == cj {
-				return posts[pi].Labels[i].ID < posts[pi].Labels[j].ID
-			}
-			return ci > cj
-		})
-	}
-
-	return posts, nil
-}
-
 // SavePost 更新已有文章的元信息：只写入 columns 中的列（数据库列名），replaceLabels 为 true 时按 post.Labels 重写标签
 // 不整行保存：post 是请求开始时读到的快照，整行写回会用旧值覆盖期间其他请求写入的正文、草稿、版本号与计数
 func (p *postRepo) SavePost(post *model.Post, columns []string, replaceLabels bool) error {

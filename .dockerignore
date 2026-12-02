@@ -12,14 +12,18 @@
 .vscode
 **/.DS_Store
 
-# 前端、文档、部署与其他非 Go 内容（bench/ 是单独的 Go module）
+# 前端、桌面端、文档、部署与其他非 Go 内容（bench/ 是单独的 Go module）
 web
+macos-island
+scripts
+docker
 docs
 helm
 bench
 image
 skills
 node_modules
+.pnpm-store
 *.md
 LICENSE
 Makefile
@@ -29,6 +33,8 @@ data
 configs
 .env
 .env.*
+*.sqlite
+*.sqlite-*
 **/*.pem
 
 # 构建与测试产物
@@ -42,4 +48,5 @@ __debug_bin*
 
 # Docker 自身
 Dockerfile
+Dockerfile.*
 .dockerignore

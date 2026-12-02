@@ -7,9 +7,9 @@ import type { LyricMotion, LyricOutro, LyricSource } from '@/lib/lyrics/types'
 import type { MusicMVSettingInput, MusicSearchSong, MusicSong, MusicSongMV, MusicTrack, NCMPlaylists } from '@/models/music'
 import type { BaseResponse } from '@/models/resp'
 import { isAxiosError } from 'axios'
-import { snakeToCamelObj } from 'field-conv'
 import { notifyClientSongLyricsCacheClear } from '@/lib/music/lyrics-cache-bust'
 import axiosClient from './client'
+import { consumeSseStream as consumeSharedSseStream } from './sse'
 
 export interface MusicLyrics {
   lrc?: { lyric: string, version: number } | null
@@ -487,29 +487,6 @@ export type MusicLyricPronunciationStreamEvent
     | { event: 'done', meta: MusicLyricPronunciationStreamDone }
     | { event: 'error', message: string }
 
-function parseRawSseFrame(raw: string): { event: string, payload: unknown } | null {
-  let event = 'message'
-  const data: string[] = []
-  for (const line of raw.split('\n')) {
-    if (line.startsWith('event:'))
-      event = line.slice(6).trim()
-    else if (line.startsWith('data:'))
-      data.push(line.slice(5).trimStart())
-  }
-  if (data.length === 0 && event === 'message')
-    return null
-  try {
-    const parsed: unknown = JSON.parse(data.join('\n') || 'null')
-    return {
-      event,
-      payload: parsed != null ? snakeToCamelObj(parsed) : {},
-    }
-  }
-  catch {
-    return null
-  }
-}
-
 async function consumeSseStream<E extends { event: string }>(
   url: string,
   {
@@ -524,46 +501,18 @@ async function consumeSseStream<E extends { event: string }>(
     onEvent: (event: E) => void
   },
 ): Promise<boolean> {
-  let stream: ReadableStream<Uint8Array>
-  try {
-    const res = await axiosClient.get(url, {
-      adapter: 'fetch',
-      responseType: 'stream',
-      params,
-      timeout: 0,
-      signal,
-    })
-    stream = res.data
-  }
-  catch {
-    return false
-  }
-  if (!(stream instanceof ReadableStream))
-    return false
-  const reader = stream.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ''
   let done = false
   try {
-    while (true) {
-      const chunk = await reader.read()
-      if (chunk.done)
-        break
-      buffer += decoder.decode(chunk.value, { stream: true }).replace(/\r\n?/g, '\n')
-      let index = buffer.indexOf('\n\n')
-      while (index >= 0) {
-        const frame = parseRawSseFrame(buffer.slice(0, index))
-        buffer = buffer.slice(index + 2)
-        if (frame) {
-          const message = parse(frame.event, frame.payload)
-          if (message) {
-            done = done || message.event === 'done'
-            onEvent(message)
-          }
-        }
-        index = buffer.indexOf('\n\n')
-      }
-    }
+    await consumeSharedSseStream<E>({
+      url,
+      params,
+      signal,
+      parse: ({ event, payload }) => parse(event, payload),
+      onEvent: (message) => {
+        done = done || message.event === 'done'
+        onEvent(message)
+      },
+    })
   }
   catch {
     return done

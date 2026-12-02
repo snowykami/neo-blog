@@ -101,13 +101,14 @@ func (p *WebDAVStorageProvider) Open(ctx context.Context, filePath string) (stor
 	if err != nil {
 		return nil, fmt.Errorf("failed to read file %s: %w", fullPath, err)
 	}
-	fileInfo := info.(*WebDAVFileInfo)
+	fileInfo := info.(*storageprovider.BasicFileInfo)
 
-	return &WebDAVReadableFile{
-		WebDAVFileInfo: fileInfo,
-		body:           stream,
-		reopen: func(offset int64) (io.ReadCloser, error) {
-			return p.client.ReadStreamRange(fullPath, offset, fileInfo.size-offset)
+	return &storageprovider.StreamReadableFile{
+		BasicFileInfo: fileInfo,
+		ProviderName:  "webdav",
+		Body:          stream,
+		Reopen: func(offset int64) (io.ReadCloser, error) {
+			return p.client.ReadStreamRange(fullPath, offset, fileInfo.SizeVal-offset)
 		},
 	}, nil
 }
@@ -137,18 +138,19 @@ func (p *WebDAVStorageProvider) OpenRange(ctx context.Context, filePath string, 
 		}
 	}
 
-	info := &WebDAVFileInfo{
-		path:    filePath,
-		name:    path.Base(filePath),
-		size:    readLen,
-		modTime: statInfo.ModTime(),
-		isDir:   false,
+	info := &storageprovider.BasicFileInfo{
+		PathVal:    filePath,
+		NameVal:    path.Base(filePath),
+		SizeVal:    readLen,
+		ModTimeVal: statInfo.ModTime(),
+		IsDirVal:   false,
 	}
 
-	return &WebDAVReadableFile{
-		WebDAVFileInfo: info,
-		body:           stream,
-		reopen: func(relOffset int64) (io.ReadCloser, error) {
+	return &storageprovider.StreamReadableFile{
+		BasicFileInfo: info,
+		ProviderName:  "webdav",
+		Body:          stream,
+		Reopen: func(relOffset int64) (io.ReadCloser, error) {
 			rem := readLen - relOffset
 			if rem <= 0 {
 				return io.NopCloser(bytes.NewReader(nil)), nil
@@ -167,12 +169,12 @@ func (p *WebDAVStorageProvider) Stat(ctx context.Context, filePath string) (stor
 		return nil, fmt.Errorf("failed to stat file %s: %w", fullPath, err)
 	}
 
-	return &WebDAVFileInfo{
-		path:    filePath,
-		name:    fileInfo.Name(),
-		size:    fileInfo.Size(),
-		modTime: fileInfo.ModTime(),
-		isDir:   fileInfo.IsDir(),
+	return &storageprovider.BasicFileInfo{
+		PathVal:    filePath,
+		NameVal:    fileInfo.Name(),
+		SizeVal:    fileInfo.Size(),
+		ModTimeVal: fileInfo.ModTime(),
+		IsDirVal:   fileInfo.IsDir(),
 	}, nil
 }
 
@@ -229,12 +231,12 @@ func (p *WebDAVStorageProvider) ListWithFilter(ctx context.Context, prefix strin
 		// 构建相对路径
 		relativePath := path.Join(prefix, fileInfo.Name())
 
-		info := &WebDAVFileInfo{
-			path:    relativePath,
-			name:    fileInfo.Name(),
-			size:    fileInfo.Size(),
-			modTime: fileInfo.ModTime(),
-			isDir:   fileInfo.IsDir(),
+		info := &storageprovider.BasicFileInfo{
+			PathVal:    relativePath,
+			NameVal:    fileInfo.Name(),
+			SizeVal:    fileInfo.Size(),
+			ModTimeVal: fileInfo.ModTime(),
+			IsDirVal:   fileInfo.IsDir(),
 		}
 
 		// 应用过滤器
@@ -270,10 +272,10 @@ func (p *WebDAVStorageProvider) GetURL(ctx context.Context, filePath string, exp
 
 // CreateWritableFile 创建可写文件
 func (p *WebDAVStorageProvider) CreateWritableFile(path string) storageprovider.WritableFile {
-	return &WebDAVWritableFile{
-		path:     path,
-		buffer:   &bytes.Buffer{},
-		provider: p,
+	return &storageprovider.BufferedWritableFile{
+		FilePath: path,
+		Buffer:   &bytes.Buffer{},
+		Provider: p,
 	}
 }
 

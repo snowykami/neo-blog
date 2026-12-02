@@ -302,11 +302,6 @@ func VisionContentParts(text string, images []VisionImage) any {
 	return llmclient.VisionContentParts(text, images)
 }
 
-// AIVisionAvailable 已开启识图，且该模型最近没有拒收过图片；调用方据此决定要不要读取图片
-func AIVisionAvailable(baseURL, model string) bool {
-	return llmclient.VisionAvailable(baseURL, model)
-}
-
 // WithVisionFallbackNotice 在 ctx 上挂一个回调：本该附带的图片没有发出（模型拒收后按纯文本重试、或已知模型不支持）时调用
 func WithVisionFallbackNotice(ctx context.Context, fn func(reason string)) context.Context {
 	return llmclient.WithVisionFallbackNotice(ctx, fn)
