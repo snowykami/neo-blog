@@ -4,8 +4,8 @@
   "private": true,
   "packageManager": "pnpm@10.23.0",
   "scripts": {
-    "dev": "bun run gen:content && bun run gen:fonts && bun run i18n:scopes && bun --bun next dev --turbopack",
-    "build": "bun run gen:content && bun run gen:fonts && bun run i18n:scopes:check && bun --bun next build --turbopack && bun scripts/collect-sourcemaps.mjs",
+    "dev": "bun run gen:content && bun run gen:fonts && bun run gen:styles && bun run i18n:scopes && bun --bun next dev --turbopack",
+    "build": "bun run gen:content && bun run gen:fonts && bun run gen:styles && bun run i18n:scopes:check && bun --bun next build --turbopack && bun scripts/collect-sourcemaps.mjs",
     "start": "bun .next/standalone/server.js",
     "format": "prettier --write \"src/**/*.{js,ts,jsx,tsx,json,css,md,mdx}\"",
     "lint": "eslint .",
@@ -13,6 +13,7 @@
     "test": "vitest run",
     "gen:content": "bun scripts/gen-content-components.mjs",
     "gen:fonts": "bun scripts/gen-webfonts.mjs",
+    "gen:styles": "bun scripts/gen-content-styles.mjs",
     "i18n:scopes": "bun scripts/i18n-scopes.mjs",
     "i18n:report": "bun scripts/i18n-report.mjs",
     "i18n:scopes:check": "bun scripts/i18n-scopes.mjs --check"

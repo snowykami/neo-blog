@@ -3,7 +3,7 @@ import { LockIcon } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
 import { Suspense } from 'react'
 import { getCachedSiteInfo } from '@/api/misc.server'
-import { AISummary } from '@/components/blog-post/ai-summary.client'
+import { AISummary } from '@/components/blog-post/ai-summary'
 import HtmlEnhancer from '@/components/blog-post/blog-content-enhanced'
 import CopyrightCard from '@/components/blog-post/blog-copyright.client'
 import { BlogLikeButton } from '@/components/blog-post/blog-like-button.client'
@@ -13,6 +13,8 @@ import { ContentHdrText } from '@/components/blog-post/content-hdr-text'
 import { ContentHoverCard } from '@/components/blog-post/content-hover-card'
 import { ContentImageFallback } from '@/components/blog-post/content-image-fallback'
 import { ContentImageViewer } from '@/components/blog-post/content-image-viewer-lazy'
+import { ContentKatexStyles } from '@/components/blog-post/content-katex-styles'
+import { ContentThemeStyles } from '@/components/blog-post/content-theme-styles'
 import { PostActivityTracker, PostHeavySubtree } from '@/components/blog-post/post-activity-guard'
 import { PostBackground } from '@/components/blog-post/post-background.client'
 import { PostContinuation } from '@/components/blog-post/post-continuation'
@@ -38,12 +40,10 @@ import { isCommentEnabled, isLikeEnabled } from '@/utils/common/siteinfo'
 import { renderContentHtml } from '@/utils/server/render-content'
 import { getCachedPostNeighbors } from './post-data'
 import '@/app/styles/prose.css'
-import '@/app/styles/content-themes/index.scss'
+import '@/app/styles/content-themes/core.scss'
 import '@/components/tiptap-node/image-node/image-figure.scss'
 import '@/components/tiptap-node/video-node/video-figure.scss'
 import '@/components/tiptap-node/inline-icon-node/inline-icon.scss'
-// 公式样式（约 4 KB）；KaTeX 字体只在页面用到公式时才下载
-import 'katex/dist/katex.min.css'
 
 /*
  * 文章页（参考 Fuwari 的 PostPage，MIT License, saicaca/fuwari）：
@@ -128,6 +128,7 @@ function PostArticle({
             quality={60}
             preload
             loading="eager"
+            decoding="sync"
             fetchPriority="high"
             sizes="(max-width: 640px) calc(100vw - 64px), (max-width: 1024px) calc(100vw - 96px), 840px"
             className="object-cover"
@@ -135,13 +136,15 @@ function PostArticle({
         </div>
       )}
 
-      {/* 摘要：AI 生成的摘要以卡片 + 打字机效果展示，手写描述保持原样式 */}
+      {/* 摘要：AI 生成的摘要采用纯服务端直出卡片 + 轻流光点缀，手写描述保持原样式 */}
       {post.description && (post.descriptionByAi
         ? <AISummary text={post.description} label={labels.aiSummary} className="mb-6" />
         : <p className="mb-6 text-foreground/75">{post.description}</p>)}
 
-      {/* 文章内容 - 网页字体提升至 head 保活；正文多媒体、代码高亮与组件岛受客户端文章 LRU 托管，滑出最近窗口且隐藏时主动卸载释放内存 */}
+      {/* 文章内容 - 网页字体、当前正文主题与 KaTeX 公式样式按需提升至 head；正文多媒体、代码高亮与组件岛受客户端文章 LRU 托管，滑出最近窗口且隐藏时主动卸载释放内存 */}
       <ContentFontLinks fonts={contentWebFonts(theme, html)} />
+      <ContentThemeStyles theme={theme} />
+      <ContentKatexStyles html={html} />
       {/* 草稿预览不计入访客记录 */}
       {!isDraft && <VisitReporter key={post.id} targetType="post" targetId={post.id} />}
       <PostHeavySubtree postId={post.id} bypass={isDraft} preserveHeight>

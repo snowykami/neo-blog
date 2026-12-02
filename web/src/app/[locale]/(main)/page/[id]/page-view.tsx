@@ -8,6 +8,8 @@ import { ContentHdrText } from '@/components/blog-post/content-hdr-text'
 import { ContentHoverCard } from '@/components/blog-post/content-hover-card'
 import { ContentImageFallback } from '@/components/blog-post/content-image-fallback'
 import { ContentImageViewer } from '@/components/blog-post/content-image-viewer-lazy'
+import { ContentKatexStyles } from '@/components/blog-post/content-katex-styles'
+import { ContentThemeStyles } from '@/components/blog-post/content-theme-styles'
 import { PageInfoCard } from '@/components/blog-post/page-info-card'
 import { PostToc } from '@/components/blog-post/post-toc.client'
 import { LinkPreviewScopeProvider } from '@/components/common/link-preview-context'
@@ -22,12 +24,10 @@ import { contentWebFonts, resolveContentTheme } from '@/lib/content-theme'
 import { countWords } from '@/utils/common/post'
 import { renderContentHtml } from '@/utils/server/render-content'
 import '@/app/styles/prose.css'
-import '@/app/styles/content-themes/index.scss'
+import '@/app/styles/content-themes/core.scss'
 import '@/components/tiptap-node/image-node/image-figure.scss'
 import '@/components/tiptap-node/video-node/video-figure.scss'
 import '@/components/tiptap-node/inline-icon-node/inline-icon.scss'
-// 公式样式（约 4 KB）；KaTeX 字体只在页面用到公式时才下载
-import 'katex/dist/katex.min.css'
 
 /*
  * 页面正文的渲染（前台页面与后台预览共用）：链接页面跳转到其地址，HTML 页面在沙箱 iframe 中展示，
@@ -57,6 +57,8 @@ export async function PageView({ page, isDraft = false, locale }: { page: PageMo
   const enhancers = (
     <>
       <ContentFontLinks fonts={contentWebFonts(theme, html)} />
+      <ContentThemeStyles theme={theme} />
+      <ContentKatexStyles html={html} />
       <HtmlEnhancer containerId="page-content" />
       <LinkPreviewScopeProvider targetType="page" targetId={page.id}>
         <ComponentIslands containerId="page-content" />

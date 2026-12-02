@@ -171,6 +171,21 @@ export default (phase: string): NextConfig => {
           source: '/fonts/:path*',
           headers: [{ key: 'Access-Control-Allow-Origin', value: '*' }],
         },
+        // 按需正文主题与 KaTeX 公式样式（scripts/gen-content-styles.mjs 生成）
+        {
+          source: '/styles/katex/fonts/:file',
+          headers: [
+            { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
+            { key: 'Access-Control-Allow-Origin', value: '*' },
+          ],
+        },
+        {
+          source: '/styles/:path*',
+          headers: [
+            { key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' },
+            { key: 'Access-Control-Allow-Origin', value: '*' },
+          ],
+        },
       ]
     },
     async rewrites() {

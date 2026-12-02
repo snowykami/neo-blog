@@ -38,3 +38,66 @@
   --tw-prose-invert-th-borders: color-mix(in oklab, var(--foreground) 15%, transparent);
   --tw-prose-invert-td-borders: color-mix(in oklab, var(--foreground) 10%, transparent);
 }
+
+/* AI 摘要卡片：首帧完整直出文本，仅以 GPU 合成层单次斜向流光与图标微亮呈现 AI 提炼质感 */
+.ai-summary-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 30%,
+    color-mix(in oklab, var(--primary) 13%, transparent) 50%,
+    transparent 70%
+  );
+  transform: translateX(-115%);
+  animation: aiSummarySheen 1.15s cubic-bezier(0.22, 1, 0.36, 1) 140ms both;
+}
+
+.ai-summary-sparkle {
+  animation: aiSummarySparkle 0.75s cubic-bezier(0.22, 1, 0.36, 1) 140ms both;
+}
+
+@keyframes aiSummarySheen {
+  0% {
+    opacity: 0;
+    transform: translateX(-115%);
+  }
+  20% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(115%);
+  }
+}
+
+@keyframes aiSummarySparkle {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-summary-card::after {
+    display: none;
+    animation: none;
+  }
+
+  .ai-summary-sparkle {
+    animation: none;
+  }
+}
