@@ -109,7 +109,7 @@ export function BlogShareDialog({ post, open, onOpenChange }: { post: Pick<Post,
           href={imageUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="relative flex justify-center overflow-hidden rounded-lg border bg-muted"
+          className="relative flex justify-center overflow-hidden rounded-xl border bg-muted/40 p-3"
           title={t('preview_alt')}
           aria-busy={!imageLoaded}
         >
@@ -120,7 +120,7 @@ export function BlogShareDialog({ post, open, onOpenChange }: { post: Pick<Post,
             height={1350}
             unoptimized
             // 竖版卡片（4:5）：按高度上限反推宽度，等比例缩放且加载前后不跳高度
-            className={cn('h-auto w-full max-w-[min(100%,45vh)] transition-opacity duration-200', !imageLoaded && 'opacity-0')}
+            className={cn('h-auto w-full max-w-[min(100%,46vh)] rounded-lg shadow-sm transition-opacity duration-200', !imageLoaded && 'opacity-0')}
             onLoad={() => setLoadedImage(imageUrl)}
             // 加载失败时同样收起骨架，露出浏览器的图片占位
             onError={() => setLoadedImage(imageUrl)}

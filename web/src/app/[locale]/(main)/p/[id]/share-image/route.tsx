@@ -1,4 +1,3 @@
-import type { SiteInfo } from '@/utils/common/siteinfo'
 import { Buffer } from 'node:buffer'
 import { readFile } from 'node:fs/promises'
 import { getTranslations } from 'next-intl/server'
@@ -6,6 +5,7 @@ import { ImageResponse } from 'next/og'
 import QRCode from 'qrcode'
 import { getCachedSiteInfoOrFallback } from '@/api/misc.server'
 import { getPostByIdServer } from '@/api/post.server'
+import { getSharp, IMAGE_RESPONSE_SAFE_MIMES, MAX_INPUT_PIXELS, sniffImageMime } from '@/app/api/site-icon/icon-render'
 import { SHARE_CARD_SIZE, ShareCard } from '@/components/blog-post/share-card'
 import { localizePath, routing } from '@/i18n/routing'
 import { stripInlineMarkdown } from '@/utils/common/inline-markdown'
@@ -27,14 +27,15 @@ const FONT_FILE = new URL('../../../../../../assets/fonts/NotoSansSC-Medium.subs
 // 字体只读取一次，后续请求复用同一个 Promise
 const fontData = readFile(FONT_FILE)
 
-// 截断长度按竖版卡片一行约 15 个汉字估算：无封面时标题 4 行、摘要 3 行
-const TITLE_MAX = 56
-const DESC_MAX = 78
-// 带封面时下方要给图片留位置，标题收到 3 行、摘要 2 行
+// 截断长度按竖版卡片估算：无封面时有充足书摘区，标题最多 4 行、摘要最多 ~5 行
+const TITLE_MAX = 54
+const DESC_MAX = 156
+// 带封面时下方给标题与摘要保留紧凑空间：标题 3 行、摘要 2–3 行
 const TITLE_MAX_COVER = 42
-const DESC_MAX_COVER = 54
+const DESC_MAX_COVER = 72
 const LABEL_MAX = 3
 const LABEL_MAX_CHARS = 12
+const CATEGORY_MAX_CHARS = 12
 const SITE_NAME_MAX = 18
 // 抓图（封面 / 站点图标）的最长等待，慢图直接跳过，避免分享图接口变慢
 const IMAGE_TIMEOUT_MS = 4000
@@ -117,16 +118,19 @@ async function renderShareImage({ id, locale, request }: { id: string, locale: s
   const origin = siteInfo.baseUrl?.replace(/\/+$/, '') || new URL(request.url).origin
   const absoluteUrl = `${origin}${postPath}`
 
-  const [cover, logo, qr] = await Promise.all([
-    toDataUrl(post?.cover, siteInfo),
-    toDataUrl(siteInfo.metadata.icon, siteInfo),
+  const [cover, logo, avatar, qr] = await Promise.all([
+    toDataUrl(post?.cover, origin, { maxWidth: 1080, maxHeight: 540 }),
+    toDataUrl(siteInfo.metadata.icon, origin, { maxWidth: 128, maxHeight: 128 }),
+    toDataUrl(post?.user?.avatarUrl, origin, { maxWidth: 128, maxHeight: 128 }),
     toQrDataUrl(absoluteUrl),
   ])
 
-  // 标签、站点名过长时截断，避免整行超出画布宽度
+  // 分类、标签、站点名过长时截断，避免整行超出画布宽度
+  const category = post?.category?.name ? clip(post.category.name, CATEGORY_MAX_CHARS) : undefined
   const labels = (post?.labels ?? []).map(label => clip(label.name, LABEL_MAX_CHARS)).filter(Boolean).slice(0, LABEL_MAX)
   const author = post?.user ? formatDisplayName(post.user) : ''
   const date = post?.createdAt ? post.createdAt.slice(0, 10) : ''
+  const rawDescription = plainText(post?.description) || plainText(post?.excerpt) || plainText(siteInfo.metadata.description)
 
   const image = new ImageResponse(
     (
@@ -135,12 +139,14 @@ async function renderShareImage({ id, locale, request }: { id: string, locale: s
         siteHost={hostOf(origin)}
         colorScheme={siteInfo.defaultColorScheme}
         title={clip(plainText(post?.title) || siteInfo.metadata.name, cover ? TITLE_MAX_COVER : TITLE_MAX)}
-        description={clip(plainText(post?.description) || siteInfo.metadata.description, cover ? DESC_MAX_COVER : DESC_MAX)}
+        description={clip(rawDescription, cover ? DESC_MAX_COVER : DESC_MAX)}
+        category={category}
         labels={labels}
-        // 作者与日期用中点连接，缺一项时不留下多余的分隔符
-        meta={[author, date].filter(Boolean).join(' · ')}
+        author={author}
+        date={date}
         cover={cover}
         logo={logo}
+        avatar={avatar}
         qr={qr}
         scanText={scanText}
       />
@@ -204,40 +210,44 @@ async function toQrDataUrl(url: string) {
 }
 
 /**
- * 图片转成 data URL：satori 只认 data URL 或可直接抓取的地址，
- * 站内图片是相对路径，统一按站点地址补全；失败、超时、非图片时返回 null
+ * 图片转成 Satori 兼容的 data URL：
+ * - 站内相对路径统一按当前站点 origin 补全
+ * - Satori 仅原生支持 PNG/JPEG/GIF/SVG；WebP/AVIF/ICO 等格式通过 sharp 转为 PNG，
+ *   转换不可用或失败时返回 null（交由卡片渲染兜底徽章，避免 Satori 静默输出透明白洞）
  */
-async function toDataUrl(src: string | null | undefined, siteInfo: SiteInfo) {
+async function toDataUrl(
+  src: string | null | undefined,
+  origin: string,
+  bounds?: { maxWidth: number, maxHeight: number },
+): Promise<string | null> {
   if (!src)
     return null
-  const url = src.startsWith('http') ? src : `${siteInfo.baseUrl ?? ''}${src.startsWith('/') ? '' : '/'}${src}`
+  const url = /^https?:\/\//i.test(src) ? src : `${origin}${src.startsWith('/') ? '' : '/'}${src}`
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS) })
-    const type = res.headers.get('content-type') ?? ''
-    if (!res.ok || !type.startsWith('image/'))
+    const headerType = res.headers.get('content-type') ?? ''
+    if (!res.ok)
       return null
     const bytes = Buffer.from(await res.arrayBuffer())
-    if (bytes.byteLength > IMAGE_MAX_BYTES)
+    if (bytes.byteLength === 0 || bytes.byteLength > IMAGE_MAX_BYTES)
       return null
-    return `data:${sniffMime(bytes, type)};base64,${bytes.toString('base64')}`
+    const mime = sniffImageMime(bytes, headerType)
+    if (!mime)
+      return null
+    if (IMAGE_RESPONSE_SAFE_MIMES.has(mime))
+      return `data:${mime};base64,${bytes.toString('base64')}`
+
+    // WebP / AVIF 等非原生支持格式：用 sharp 转为 PNG 再交给 Satori
+    const sharp = getSharp()
+    if (!sharp)
+      return null
+    let pipeline = sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS }).rotate()
+    if (bounds)
+      pipeline = pipeline.resize(bounds.maxWidth, bounds.maxHeight, { fit: 'cover' })
+    const png = await pipeline.png({ compressionLevel: 6 }).toBuffer()
+    return `data:image/png;base64,${png.toString('base64')}`
   }
   catch {
     return null
   }
-}
-
-/**
- * 按文件头识别真实图片格式：部分图床把 jpeg 标成 image/png，
- * satori 按声明的类型解码会失败，图片就整块空白
- */
-function sniffMime(bytes: Buffer, fallbackType: string) {
-  if (bytes[0] === 0xFF && bytes[1] === 0xD8)
-    return 'image/jpeg'
-  if (bytes[0] === 0x89 && bytes[1] === 0x50)
-    return 'image/png'
-  if (bytes[0] === 0x47 && bytes[1] === 0x49)
-    return 'image/gif'
-  if (bytes[8] === 0x57 && bytes[9] === 0x45)
-    return 'image/webp'
-  return fallbackType.split(';')[0] || 'image/png'
 }
