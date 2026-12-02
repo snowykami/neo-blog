@@ -43,16 +43,19 @@ final class StandaloneLibraryStore {
         var updatedAtEpochSec: Double
     }
 
-    private actor DiskCacheWriter {
-        private var latestWrittenGeneration: UInt64 = 0
+    /// 使用 OSAllocatedUnfairLock 串行保护磁盘写入与单调代次，既支持后台异步落盘，也支持退出前主线程同步落盘且杜绝旧任务后写覆盖
+    private final class DiskCacheWriter: Sendable {
+        private let state = OSAllocatedUnfairLock<UInt64>(initialState: 0)
 
         func write(_ envelope: DiskCacheEnvelope, generation: UInt64, to targetURL: URL) {
-            guard generation >= latestWrittenGeneration else { return }
-            latestWrittenGeneration = generation
-            guard let data = try? JSONEncoder().encode(envelope) else { return }
-            let dir = targetURL.deletingLastPathComponent()
-            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            try? data.write(to: targetURL, options: .atomic)
+            state.withLock { latestWrittenGeneration in
+                guard generation >= latestWrittenGeneration else { return }
+                latestWrittenGeneration = generation
+                guard let data = try? JSONEncoder().encode(envelope) else { return }
+                let dir = targetURL.deletingLastPathComponent()
+                try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                try? data.write(to: targetURL, options: .atomic)
+            }
         }
     }
 
@@ -451,6 +454,25 @@ final class StandaloneLibraryStore {
         }
     }
 
+    /// 应用退出前取消防抖定时器并经同一代次锁同步原子落盘，避免最近播放进度丢失或被旧后台写任务覆写
+    func flushDiskSyncForShutdown() {
+        diskFlushTask?.cancel()
+        diskFlushTask = nil
+        syncTask?.cancel()
+        syncTask = nil
+        guard let targetURL = cacheFileURL, !boundOrigin.isEmpty else { return }
+        diskWriteGeneration &+= 1
+        let gen = diskWriteGeneration
+        let envelope = DiskCacheEnvelope(
+            origin: boundOrigin,
+            playlistVersion: playlistVersion,
+            playlist: playlist,
+            lastTrackSnapshot: lastTrackSnapshot,
+            updatedAtEpochSec: Date().timeIntervalSince1970
+        )
+        diskWriter.write(envelope, generation: gen, to: targetURL)
+    }
+
     func flushNowForTesting() async {
         diskFlushTask?.cancel()
         diskFlushTask = nil
@@ -464,7 +486,7 @@ final class StandaloneLibraryStore {
             lastTrackSnapshot: lastTrackSnapshot,
             updatedAtEpochSec: Date().timeIntervalSince1970
         )
-        await diskWriter.write(envelope, generation: gen, to: targetURL)
+        diskWriter.write(envelope, generation: gen, to: targetURL)
     }
 
     private func flushDiskCacheNow(to targetURL: URL) {
@@ -479,8 +501,8 @@ final class StandaloneLibraryStore {
             updatedAtEpochSec: Date().timeIntervalSince1970
         )
         let writer = diskWriter
-        Task(priority: .utility) {
-            await writer.write(envelope, generation: gen, to: targetURL)
+        Task.detached(priority: .utility) {
+            writer.write(envelope, generation: gen, to: targetURL)
         }
     }
 }

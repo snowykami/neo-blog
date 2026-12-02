@@ -88,6 +88,8 @@ export function ComponentIslands({ containerId }: { containerId: string }) {
       }
       if (found.length)
         setIslands(prev => [...prev, ...found])
+    }).catch(() => {
+      // 弱网或发版 chunk 404 时静默保留静态降级 HTML
     })
 
     return () => {

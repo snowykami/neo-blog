@@ -5,6 +5,8 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net"
+	"net/http"
 	"path"
 	"strings"
 	"time"
@@ -31,6 +33,19 @@ func NewWebDAVStorageProvider(providerConfig model.StorageProviderModelAndDto) (
 	}
 
 	client := gowebdav.NewClient(providerConfig.WebDAVEndpoint, providerConfig.WebDAVUsername, providerConfig.WebDAVPassword)
+	// 配置显式传输层超时，防止远端 WebDAV 挂起或 TCP 半开导致请求与迁移协程永久阻塞
+	client.SetTransport(&http.Transport{
+		Proxy: http.ProxyFromEnvironment,
+		DialContext: (&net.Dialer{
+			Timeout:   15 * time.Second,
+			KeepAlive: 30 * time.Second,
+		}).DialContext,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ResponseHeaderTimeout: 30 * time.Second,
+		ExpectContinueTimeout: 2 * time.Second,
+		IdleConnTimeout:       60 * time.Second,
+		MaxIdleConns:          32,
+	})
 
 	return &WebDAVStorageProvider{
 		config:   providerConfig,

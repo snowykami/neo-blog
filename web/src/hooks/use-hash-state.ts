@@ -16,16 +16,24 @@ export function useHashState<T extends string>(tabs: readonly T[], defaultValue:
   const read = useCallback((): T => {
     if (typeof window === 'undefined')
       return defaultValue
-    const raw = decodeURIComponent(window.location.hash.replace(/^#/, ''))
+    let raw = window.location.hash.replace(/^#/, '')
+    try {
+      raw = decodeURIComponent(raw)
+    }
+    catch {
+      return defaultValue
+    }
     return tabs.find(tab => tab === raw) ?? defaultValue
   }, [tabs, defaultValue])
 
-  const [value, setValue] = useState<T>(read)
+  // 首帧固定返回 defaultValue 保证与 SSR 输出一致，挂载后再同步 URL hash，避免 Hydration Mismatch
+  const [value, setValue] = useState<T>(defaultValue)
 
   useEffect(() => {
-    const onHashChange = () => setValue(read())
-    window.addEventListener('hashchange', onHashChange)
-    return () => window.removeEventListener('hashchange', onHashChange)
+    const sync = () => setValue(read())
+    sync()
+    window.addEventListener('hashchange', sync)
+    return () => window.removeEventListener('hashchange', sync)
   }, [read])
 
   // 默认标签不带 hash，地址尽量干净：/u/leo_dev 就是文章，/u/leo_dev#comments 才是评论

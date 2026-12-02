@@ -157,6 +157,8 @@ func main() {
 		_ = otelShutdown(otelCtx)
 		cancelOtel()
 	}
+	_ = sharedstate.Current().Close()
+	_ = repo.Close()
 	if err != nil {
 		panic(err)
 	}

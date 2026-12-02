@@ -49,7 +49,7 @@ func (e *emailUtils) SendEmail(emailConfig *EmailConfig, target, subject, conten
 
 // SendEmailWithHeaders 同 SendEmail，额外写入自定义邮件头（如通知批量标识，方便排查重复投递）
 func (e *emailUtils) SendEmailWithHeaders(emailConfig *EmailConfig, target, subject, content string, isHTML bool, headers map[string]string) error {
-	if !emailConfig.Enable {
+	if emailConfig == nil || !emailConfig.Enable {
 		return errors.New("邮箱服务未启用")
 	}
 	// 创建新邮件
@@ -74,8 +74,11 @@ func (e *emailUtils) SendEmailWithHeaders(emailConfig *EmailConfig, target, subj
 	if emailConfig.SSL {
 		d.SSL = true
 	} else {
-		// 对于非SSL但需要STARTTLS的情况
-		d.TLSConfig = &tls.Config{InsecureSkipVerify: true}
+		// 对于非SSL但需要STARTTLS的情况，校验证书与主机名并要求 TLS 1.2+
+		d.TLSConfig = &tls.Config{
+			ServerName: emailConfig.Host,
+			MinVersion: tls.VersionTLS12,
+		}
 	}
 	// 发送邮件
 	if err := d.DialAndSend(m); err != nil {

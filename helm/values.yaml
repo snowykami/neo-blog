@@ -28,8 +28,12 @@ image:
 # 是否启用前端
 frontend:
   enabled: true
+  # 前端容器非特权监听端口（Service 仍对外暴露 service.port）
+  containerPort: 3000
   # 走 Next 图片优化的本站图床 / 对象存储域名（逗号分隔，运行时注入前端容器），留空时沿用镜像构建期配置
   imageOptimizeHosts: ""
+  volumes: []
+  volumeMounts: []
 
 backend:
   # 是否暴露后端
@@ -74,8 +78,8 @@ backend:
     MAX_REQUEST_BODY_SIZE: "104857600"
     MODE: prod
 
-    # 后端端口，无需替换
-    PORT: "80"
+    # 后端容器非特权监听端口（Service 仍对外暴露 service.port）
+    PORT: "8888"
     # 生产模式（MODE: prod）必须设置 JWT_SECRET 与 PASSWORD_SALT，否则后端启动即退出；
     # 建议改用下面的 backend.secrets.existingSecret 从 Secret 读取，不在 values 里写明文
     PASSWORD_SALT: ""
@@ -139,8 +143,8 @@ fullnameOverride: ""
 serviceAccount:
   # 是否创建
   create: true
-  # 是否自动挂载
-  automount: true
+  # 是否自动挂载（应用不访问 K8s API，默认关闭以收窄权限面）
+  automount: false
   # 自定义声明
   annotations: {}
   # 服务账号名
@@ -221,7 +225,7 @@ autoscaling:
   targetCPUUtilizationPercentage: 80
   targetMemoryUtilizationPercentage: 80
 
-# 存储卷
+# 后端存储卷（仅挂载到后端 Deployment；前端如需挂载卷请使用 frontend.volumes / frontend.volumeMounts）
 volumes: []
 # - name: foo
 #   secret:

@@ -57,6 +57,9 @@ export function LyricEffectEditor() {
   const { isDirty } = form.formState
   const dirtyRef = React.useRef(isDirty)
   dirtyRef.current = isDirty
+  const loadSeqRef = React.useRef(0)
+  // 区分「本页主动点击重新生成（确认覆盖手动编辑）」与「被动检测到后台正在生成（保留未保存修改）」
+  const forceApplyRef = React.useRef(false)
   const unique = React.useMemo(() => uniqueLyricLines(data?.lines ?? []), [data?.lines])
 
   const apply = React.useCallback((editor: MusicLyricAnnotationEditor) => {
@@ -65,21 +68,41 @@ export function LyricEffectEditor() {
   }, [form])
 
   const load = React.useCallback(() => {
+    const seq = ++loadSeqRef.current
     setLoadState('loading')
-    getMusicSong(songId).then(setSong, () => setSong(null))
+    getMusicSong(songId).then(
+      (s) => {
+        if (seq === loadSeqRef.current)
+          setSong(s)
+      },
+      () => {
+        if (seq === loadSeqRef.current)
+          setSong(null)
+      },
+    )
     fetchLyricAnnotationEditor(songId).then((editor) => {
+      if (seq !== loadSeqRef.current)
+        return
       apply(editor)
       setLoadState('ready')
     }, (error: unknown) => {
+      if (seq !== loadSeqRef.current)
+        return
       setLoadState(isAxiosError(error) && error.response?.status === 404 ? 'unavailable' : 'error')
     })
   }, [apply, songId])
 
   React.useEffect(() => {
-    if (Number.isInteger(songId) && songId > 0)
+    setRegenerating(false)
+    forceApplyRef.current = false
+    if (Number.isInteger(songId) && songId > 0) {
       load()
-    else
-      setLoadState('unavailable')
+      return () => {
+        loadSeqRef.current++
+      }
+    }
+    loadSeqRef.current++
+    setLoadState('unavailable')
   }, [load, songId])
 
   // 有未保存的修改时，离开页面前提示
@@ -111,13 +134,13 @@ export function LyricEffectEditor() {
     }
   })
 
-  // 生成进行中、但不是本页发起的重新生成（打开时已在生成，或保存时才发现）：定时确认是否结束；标签页隐藏时暂停。
-  // 结束后没有未保存的修改时载入新结果；有修改时只解除禁用、保留修改（再保存会以手动编辑为准）
-  const waitingGeneration = !!data?.generating && !regenerating
+  // 生成进行中（打开时已在生成、保存时发现或点击重新生成）：统一通过受卸载与 visibilitychange 管理的轮询确认是否结束
+  const waitingGeneration = !!data?.generating
   React.useEffect(() => {
     if (!waitingGeneration)
       return
     let stopped = false
+    let polls = 0
     let timer: number | undefined
     const stop = () => {
       if (timer !== undefined) {
@@ -128,12 +151,22 @@ export function LyricEffectEditor() {
     const poll = async () => {
       if (typeof document !== 'undefined' && document.hidden)
         return
+      if (++polls > MAX_POLLS) {
+        stopped = true
+        stop()
+        setRegenerating(false)
+        setData(prev => prev && { ...prev, generating: false })
+        return
+      }
       const editor = await fetchLyricAnnotationEditor(songId).catch(() => undefined)
       if (stopped || !editor || editor.generating)
         return
       stopped = true
       stop()
-      if (dirtyRef.current) {
+      const shouldForceApply = forceApplyRef.current
+      forceApplyRef.current = false
+      setRegenerating(false)
+      if (dirtyRef.current && !shouldForceApply) {
         setData(prev => prev && { ...prev, generating: false })
         toast.info(t('generation_finished_unsaved'))
         return
@@ -165,31 +198,31 @@ export function LyricEffectEditor() {
     }
   }, [apply, songId, t, waitingGeneration])
 
-  // AI 重新生成：后台开始生成后轮询，生成完成（不再 generating）时载入新结果
+  // AI 重新生成：通知后台触发后置 generating=true，交由上方带卸载/可见性清理的轮询接管，避免切后台或离页泄漏
   const regenerate = async () => {
+    const seq = loadSeqRef.current
     setRegenerating(true)
+    forceApplyRef.current = true
     try {
       await refreshLyricAnnotations(songId)
+      if (seq !== loadSeqRef.current)
+        return
       toast.success(t('regenerate_started'))
-      for (let polls = 0; polls < MAX_POLLS; polls++) {
-        await new Promise(resolve => setTimeout(resolve, POLL_MS))
-        if (typeof document !== 'undefined' && document.hidden) {
-          polls--
-          continue
+      setData((prev) => {
+        if (!prev) {
+          forceApplyRef.current = false
+          setRegenerating(false)
+          return prev
         }
-        const editor = await fetchLyricAnnotationEditor(songId)
-        if (!editor.generating) {
-          apply(editor)
-          reloadAnnotations(songId)
-          break
-        }
-      }
+        return { ...prev, generating: true }
+      })
     }
     catch (error) {
-      toast.error(`${t('regenerate_failed')}: ${errorMessageT(error as BaseResponseError)}`)
-    }
-    finally {
+      if (seq !== loadSeqRef.current)
+        return
+      forceApplyRef.current = false
       setRegenerating(false)
+      toast.error(`${t('regenerate_failed')}: ${errorMessageT(error as BaseResponseError)}`)
     }
   }
 

@@ -49,11 +49,16 @@ export default function HtmlEnhancer({ containerId, observe = false }: { contain
     const highlightCodeElement = (codeEl: HTMLElement) => {
       if (codeEl.dataset.highlighted === 'yes')
         return
-      hljsPromise ??= import('@/lib/highlight').then(m => m.default)
+      hljsPromise ??= import('@/lib/highlight').then(m => m.default).catch((err) => {
+        hljsPromise = null
+        throw err
+      })
       void hljsPromise.then((hljs) => {
         if (disposed || !codeEl.isConnected || codeEl.dataset.highlighted === 'yes')
           return
         hljs.highlightElement(codeEl)
+      }).catch(() => {
+        // 弱网或 chunk 失效时静默退回未高亮代码块
       })
     }
 

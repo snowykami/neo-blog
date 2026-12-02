@@ -181,34 +181,24 @@ func InitDatabase() error {
 	KV.resetCache() // 切换数据库（如测试中重新初始化）时清空配置缓存
 	resetQueryCaches()
 
-	// 迁移模型
+	// 迁移模型并在同一咨询锁保护下初始化默认数据，避免多副本冷启动并发写入重复记录或唯一索引冲突
 	if err = migrate(); err != nil {
 		logrus.Error("Failed to migrate models:", err)
 		return err
 	}
+	return nil
+}
 
-	// 若一个储存提供者都没有，则在数据库中创建本地存储提供者的默认配置
-	var providerCount int64
-	err = db.Model(&model.StorageProviderModelAndDto{}).Count(&providerCount).Error
+// Close 优雅关闭底层数据库连接池（SQLite WAL 模式下有助于完成 checkpoint）
+func Close() error {
+	if db == nil {
+		return nil
+	}
+	sqlDB, err := db.DB()
 	if err != nil {
 		return err
 	}
-	if providerCount == 0 {
-		localProvider := &model.StorageProviderModelAndDto{
-			Name:                  "Default Local Storage",
-			Type:                  "local",
-			IsDefault:             true,
-			StorageProviderConfig: model.StorageProviderConfig{BaseDir: "./data/uploads"},
-		}
-		if err != nil {
-			return err
-		}
-		err = db.Create(localProvider).Error
-		if err != nil {
-			return err
-		}
-	}
-	return nil
+	return sqlDB.Close()
 }
 
 // initPostgres 初始化PostgreSQL连接，并按环境变量注入会话级 statement_timeout 保护
@@ -356,15 +346,41 @@ var models = []any{
 	&model.VisitEvent{},
 }
 
-// migrate 执行版本迁移与 AutoMigrate（见 runMigrations），再写入默认数据
+// migrate 在咨询锁保护下执行版本迁移、AutoMigrate 与默认数据初始化，避免多副本冷启动并发冲突
 func migrate() error {
-	if err := runMigrations(); err != nil {
+	unlock, err := lockMigration()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+
+	if err := runMigrationsUnlocked(); err != nil {
 		return err
 	}
 	if err := seedDefaultAIPrompts(); err != nil {
 		return err
 	}
-	return seedDefaultFriendGroups()
+	if err := seedDefaultFriendGroups(); err != nil {
+		return err
+	}
+	return seedDefaultStorageProvider()
+}
+
+func seedDefaultStorageProvider() error {
+	var providerCount int64
+	if err := db.Model(&model.StorageProviderModelAndDto{}).Count(&providerCount).Error; err != nil {
+		return err
+	}
+	if providerCount > 0 {
+		return nil
+	}
+	localProvider := &model.StorageProviderModelAndDto{
+		Name:                  "Default Local Storage",
+		Type:                  "local",
+		IsDefault:             true,
+		StorageProviderConfig: model.StorageProviderConfig{BaseDir: "./data/uploads"},
+	}
+	return db.Create(localProvider).Error
 }
 
 // createQueryIndexes 为常用查询补充组合索引（gorm.Model 内的字段无法通过标签声明组合索引）

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"mime"
+	"net/http"
 	"path"
 	"strings"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+	smithyhttp "github.com/aws/smithy-go/transport/http"
 	"github.com/snowykami/neo-blog/internal/model"
 	"github.com/snowykami/neo-blog/pkg/storageprovider"
 )
@@ -291,9 +293,11 @@ func (p *S3StorageProvider) Stat(ctx context.Context, filePath string) (storagep
 func (p *S3StorageProvider) Exists(ctx context.Context, filePath string) (bool, error) {
 	_, err := p.Stat(ctx, filePath)
 	if err != nil {
-		// 检查是否是NoSuchKey错误
+		// HeadObject 在 AWS SDK v2 中 404 通常返回 *types.NotFound 或 HTTP 404，同时兼容 *types.NoSuchKey
+		var notFound *types.NotFound
 		var nsk *types.NoSuchKey
-		if errors.As(err, &nsk) {
+		var respErr *smithyhttp.ResponseError
+		if errors.As(err, &notFound) || errors.As(err, &nsk) || (errors.As(err, &respErr) && respErr.HTTPStatusCode() == http.StatusNotFound) {
 			return false, nil
 		}
 		return false, err

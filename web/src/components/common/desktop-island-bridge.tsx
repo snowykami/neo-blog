@@ -480,6 +480,15 @@ export function DesktopIslandBridge() {
     preferences: NonNullable<IncomingIslandCommand['preferences']>
   } | null>(null)
   const adoptAttemptSeqRef = useRef(0)
+  const activeAdoptTeardownRef = useRef<(() => void) | null>(null)
+
+  useEffect(() => {
+    return () => {
+      adoptAttemptSeqRef.current++
+      activeAdoptTeardownRef.current?.()
+      activeAdoptTeardownRef.current = null
+    }
+  }, [])
 
   const isAdoptHoldActive = () => Boolean(
     adoptingStateRef.current || performance.now() < passiveAdoptRequestHoldUntilRef.current,
@@ -869,6 +878,7 @@ export function DesktopIslandBridge() {
           : 0
         const adoptStartAt = performance.now()
         const attemptSeq = ++adoptAttemptSeqRef.current
+        activeAdoptTeardownRef.current?.()
 
         void (async () => {
           let list = commandContextRef.current.playlist
@@ -917,6 +927,7 @@ export function DesktopIslandBridge() {
           const prevIdxSnapshot = currentIndexRefForAdopt.current
 
           const audio = latestActions.getAudio()
+          activeAdoptTeardownRef.current?.()
           let settled = false
           let safariCheckTimer = 0
           let cleanupTimer = 0
@@ -927,7 +938,10 @@ export function DesktopIslandBridge() {
             audio?.removeEventListener('playing', onAudioPlaying)
             audio?.removeEventListener('pause', onAutoplayRejectedOrPaused)
             audio?.removeEventListener('error', onAutoplayRejectedOrPaused)
+            if (activeAdoptTeardownRef.current === teardownListeners)
+              activeAdoptTeardownRef.current = null
           }
+          activeAdoptTeardownRef.current = teardownListeners
 
           function onAudioPlaying() {
             if (settled || adoptAttemptSeqRef.current !== attemptSeq)
@@ -975,7 +989,7 @@ export function DesktopIslandBridge() {
                 onAutoplayRejectedOrPaused()
             }, 260)
             cleanupTimer = window.setTimeout(() => {
-              if (settled)
+              if (settled || adoptAttemptSeqRef.current !== attemptSeq)
                 return
               settled = true
               teardownListeners()

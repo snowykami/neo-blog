@@ -47,15 +47,16 @@ spec:
           {{- $tag := .Values.image.frontendTag | default .Chart.AppVersion }}
           image: "{{ .Values.image.registry }}/{{ .Values.image.frontend }}:{{ $tag }}"
           imagePullPolicy: {{ include "neo-blog.pullPolicy" (dict "root" . "tag" $tag) }}
+          {{- $frontendPort := int (default 3000 .Values.frontend.containerPort) }}
           ports:
             - name: http
-              containerPort: {{ .Values.service.port }}
+              containerPort: {{ $frontendPort }}
               protocol: TCP
           env:
             - name: BACKEND_URL
               value: "http://{{(include "neo-blog.fullname" .)}}-backend:{{ .Values.service.port }}"
             - name: PORT
-              value: "{{ .Values.service.port }}"
+              value: "{{ $frontendPort }}"
             {{- if .Values.frontend.imageOptimizeHosts }}
             - name: IMAGE_OPTIMIZE_HOSTS
               value: {{ .Values.frontend.imageOptimizeHosts | quote }}
@@ -128,11 +129,11 @@ spec:
           resources:
             {{- toYaml . | nindent 12}}
           {{- end }}
-          {{- with .Values.volumeMounts }}
+          {{- with .Values.frontend.volumeMounts }}
           volumeMounts:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-      {{- with .Values.volumes }}
+      {{- with .Values.frontend.volumes }}
       volumes:
         {{- toYaml . | nindent 8 }}
       {{- end }}

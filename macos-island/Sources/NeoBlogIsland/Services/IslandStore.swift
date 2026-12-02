@@ -687,6 +687,27 @@ final class IslandStore {
         bridgeServer.sendCommand(OutgoingCommand(action: "open_player_page", focusToken: token), to: targetId)
     }
 
+    /// 应用退出或重启前的统一优雅停机入口：释放网络监听、跨机协同、内置音频与所有后台任务，并同步落盘未保存缓存
+    func shutdown() {
+        portPollTimer?.invalidate()
+        portPollTimer = nil
+        pendingTabFocus?.timeoutTask.cancel()
+        pendingTabFocus = nil
+        snapshotHealTask?.cancel(); snapshotHealTask = nil
+        disconnectTakeoverTask?.cancel(); disconnectTakeoverTask = nil
+        standaloneColdLaunchTask?.cancel(); standaloneColdLaunchTask = nil
+        autonomousResolveTask?.cancel(); autonomousResolveTask = nil
+        autonomousPrewarmTask?.cancel(); autonomousPrewarmTask = nil
+        autonomousPeekTask?.cancel(); autonomousPeekTask = nil
+        autonomousPauseSettleTask?.cancel(); autonomousPauseSettleTask = nil
+        autonomousMirrorGlowTask?.cancel(); autonomousMirrorGlowTask = nil
+        autonomousStatePatchThrottleTask?.cancel(); autonomousStatePatchThrottleTask = nil
+        bridgeServer.stop()
+        peerService.stop()
+        nativeAudio.stop()
+        library.flushDiskSyncForShutdown()
+    }
+
     // MARK: - 本地浏览器 WebSocket 桥接与跨机 AWDL 回调装配
 
     private func setupBridge() {

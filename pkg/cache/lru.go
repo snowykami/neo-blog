@@ -75,18 +75,34 @@ func (c *LRUCache) Put(key uint, value []byte) {
 
 	valueSize := int64(len(value))
 
-	// 如果单个文件超过最大缓存大小，不缓存
+	// 如果单个文件超过最大缓存大小，不缓存；若此前存在旧值则移除，避免残留陈旧数据
 	if c.maxBytes > 0 && valueSize > c.maxBytes {
+		if elem, ok := c.cache[key]; ok {
+			oldEntry := elem.Value.(*entry)
+			c.currentSize -= int64(len(oldEntry.value))
+			c.list.Remove(elem)
+			delete(c.cache, key)
+		}
 		logrus.Warnf("Cache item size %d bytes exceeds max cache size %d bytes, skipping cache for key %d", valueSize, c.maxBytes, key)
 		return
 	}
 
-	// 如果键已存在，更新值并移到前面
+	// 如果键已存在，更新值并移到前面；若新值变大超出 maxBytes，继续驱逐尾部旧条目
 	if elem, ok := c.cache[key]; ok {
 		oldSize := int64(len(elem.Value.(*entry).value))
 		c.list.MoveToFront(elem)
 		elem.Value.(*entry).value = value
 		c.currentSize = c.currentSize - oldSize + valueSize
+		for c.maxBytes > 0 && c.currentSize > c.maxBytes && c.list.Len() > 1 {
+			oldest := c.list.Back()
+			if oldest == nil || oldest == elem {
+				break
+			}
+			oldEntry := oldest.Value.(*entry)
+			c.currentSize -= int64(len(oldEntry.value))
+			c.list.Remove(oldest)
+			delete(c.cache, oldEntry.key)
+		}
 		return
 	}
 

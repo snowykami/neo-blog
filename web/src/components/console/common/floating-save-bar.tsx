@@ -179,14 +179,18 @@ export function useSaveCoordinator(): SaveCoordinatorController {
     }
   }, [])
 
+  const savingRef = useRef(false)
   const saveAll = useCallback(async () => {
+    if (savingRef.current)
+      return { savedCount: 0, hasInvalid: false, hasError: false }
     const targets = [...entriesRef.current.values()].filter(entry => entry.dirty)
     if (targets.length === 0)
       return { savedCount: 0, hasInvalid: false, hasError: false }
 
+    savingRef.current = true
     setBatchSaving(true)
     try {
-      const results = await Promise.all(targets.map(entry => entry.save()))
+      const results = await Promise.all(targets.map(entry => entry.save().catch(() => 'error' as const)))
       let savedCount = 0
       let hasInvalid = false
       let hasError = false
@@ -201,6 +205,7 @@ export function useSaveCoordinator(): SaveCoordinatorController {
       return { savedCount, hasInvalid, hasError }
     }
     finally {
+      savingRef.current = false
       setBatchSaving(false)
     }
   }, [])
@@ -250,13 +255,20 @@ export function useBindSaveCoordinator<TFieldValues extends FieldValues>(
       },
       save: () =>
         new Promise<CoordinatedSaveResult>((resolve) => {
-          void form.handleSubmit(
-            async (values) => {
-              const result = await optionsRef.current.onSaveValues(values)
-              resolve(result)
-            },
-            () => resolve('invalid'),
-          )()
+          void Promise.resolve(
+            form.handleSubmit(
+              async (values) => {
+                try {
+                  const result = await optionsRef.current.onSaveValues(values)
+                  resolve(result)
+                }
+                catch {
+                  resolve('error')
+                }
+              },
+              () => resolve('invalid'),
+            )(),
+          ).catch(() => resolve('error'))
         }),
     })
   }, [coordinator, effectiveDirty, effectiveSaving, form, id])

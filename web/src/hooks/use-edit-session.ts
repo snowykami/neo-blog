@@ -1,7 +1,7 @@
 'use client'
 
 import type { EditSession, EditSessionTarget } from '@/models/edit-session'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { acquireEditSession, getEditSession } from '@/api/edit-session'
 
 export type EditSessionStatus = 'acquiring' | 'active' | 'taken_over' | 'error'
@@ -20,14 +20,27 @@ export function useEditSession(target: EditSessionTarget, id: number) {
   const [status, setStatus] = useState<EditSessionStatus>('acquiring')
   // 被顶掉时，当前持有会话的一方
   const [holder, setHolder] = useState<EditSession | null>(null)
+  const seqRef = useRef(0)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      seqRef.current++
+    }
+  }, [])
 
   const acquire = useCallback(async () => {
     // id 未就绪（如编辑页尚未加载出内容）时不申请
     if (!id)
       return false
+    const seq = ++seqRef.current
     setStatus('acquiring')
     try {
       const res = await acquireEditSession({ target, id })
+      if (!mountedRef.current || seq !== seqRef.current)
+        return false
       setSessionId(res.data.sessionId ?? null)
       setBaseRevisionId(res.data.baseRevisionId || null)
       setHolder(null)
@@ -35,6 +48,8 @@ export function useEditSession(target: EditSessionTarget, id: number) {
       return true
     }
     catch {
+      if (!mountedRef.current || seq !== seqRef.current)
+        return false
       setStatus('error')
       return false
     }
@@ -42,12 +57,17 @@ export function useEditSession(target: EditSessionTarget, id: number) {
 
   // 标记已被顶掉，并获取接管方信息用于提示
   const markTakenOver = useCallback(async () => {
+    const seq = ++seqRef.current
     setStatus('taken_over')
     try {
       const res = await getEditSession({ target, id, sessionId })
+      if (!mountedRef.current || seq !== seqRef.current)
+        return
       setHolder(res.data)
     }
     catch {
+      if (!mountedRef.current || seq !== seqRef.current)
+        return
       setHolder(null)
     }
   }, [target, id, sessionId])
@@ -56,8 +76,11 @@ export function useEditSession(target: EditSessionTarget, id: number) {
   const check = useCallback(async () => {
     if (status !== 'active' || !sessionId)
       return
+    const seq = seqRef.current
     try {
       const res = await getEditSession({ target, id, sessionId })
+      if (!mountedRef.current || seq !== seqRef.current)
+        return
       if (res.data && !res.data.isCurrent) {
         setHolder(res.data)
         setStatus('taken_over')

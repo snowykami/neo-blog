@@ -35,11 +35,15 @@ final class LocalBridgeServer {
 
     func stop() {
         for (_, entry) in clients {
+            entry.connection.stateUpdateHandler = nil
             entry.connection.cancel()
         }
         clients.removeAll()
+        listener?.stateUpdateHandler = nil
+        listener?.newConnectionHandler = nil
         listener?.cancel()
         listener = nil
+        boundPort = 0
     }
 
     func updateClientInfo(id: UUID, tabId: String?, origin: String?) {

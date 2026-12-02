@@ -261,7 +261,7 @@ func (s *AIAgentService) startGroupGeneration(groupID uint) bool {
 	}
 	safeGo("ai agent group generation", func() {
 		defer lease.Release()
-		s.runGroupGeneration(groupID)
+		s.runGroupGeneration(groupID, lease)
 	})
 	return true
 }
@@ -349,8 +349,21 @@ func (s *AIAgentService) generateBatch(ctx context.Context, archs []dto.AIAgentA
 // runGroupGeneration 后台分批生成并创建账号，调用方持有任务令牌。
 // 从群体已创建的数量继续：剩余名额按原型占比重新分配（首次生成时分配后已打乱，已完成的部分相当于随机抽样，剩余按占比分配与原计划一致）。
 // 每创建一个账号就把群体的已创建数原子加一，实例中途退出时接手的实例据此算出剩余名额
-func (s *AIAgentService) runGroupGeneration(groupID uint) {
-	ctx := context.Background()
+func (s *AIAgentService) runGroupGeneration(groupID uint, lease *sharedstate.Lease) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if lease != nil {
+		go func() {
+			select {
+			case <-lease.Lost():
+				cancel()
+			case <-ctx.Done():
+			}
+		}()
+	}
+	leaseLost := func() bool {
+		return lease != nil && !lease.Held()
+	}
 	group, err := repo.AIAgent.GetGroup(groupID)
 	if err != nil || group.Status != groupStatusGen {
 		return
@@ -358,11 +371,16 @@ func (s *AIAgentService) runGroupGeneration(groupID uint) {
 	tpl := parseJSONOr(group.Template, dto.AIAgentGroupTemplate{})
 	remaining := group.Total - group.Created
 	if remaining <= 0 || len(tpl.Archetypes) == 0 {
-		_ = repo.AIAgent.UpdateGroup(groupID, map[string]any{"status": groupStatusDone})
+		if !leaseLost() {
+			_ = repo.AIAgent.UpdateGroup(groupID, map[string]any{"status": groupStatusDone})
+		}
 		return
 	}
 	slots := allocateSlots(tpl.Archetypes, remaining)
 	for start := 0; start < len(slots); start += groupBatchSize {
+		if leaseLost() {
+			return
+		}
 		// 再读一次进度：万一令牌过期后被其他实例接手（如长时间连不上 Redis），已满时不再多建
 		current, err := repo.AIAgent.GetGroup(groupID)
 		if err != nil || current.Status != groupStatusGen {
@@ -374,13 +392,19 @@ func (s *AIAgentService) runGroupGeneration(groupID uint) {
 		batch := slots[start:min(start+groupBatchSize, len(slots))]
 		var personas []dto.AIAgentPreview
 		for attempt := 0; attempt < groupBatchRetries; attempt++ {
+			if leaseLost() {
+				return
+			}
 			if personas, err = s.generateBatch(ctx, batch, tpl); err == nil && len(personas) > 0 {
 				break
 			}
 			// 预算或频率上限：重试也不会成功
-			if errors.Is(err, ErrAgentLLMBudget) {
+			if errors.Is(err, ErrAgentLLMBudget) || ctx.Err() != nil {
 				break
 			}
+		}
+		if leaseLost() {
+			return
 		}
 		if err != nil || len(personas) == 0 {
 			msg := "empty response"
@@ -391,6 +415,9 @@ func (s *AIAgentService) runGroupGeneration(groupID uint) {
 			return
 		}
 		for i, p := range personas {
+			if leaseLost() {
+				return
+			}
 			arch := batch[min(i, len(batch)-1)]
 			profile, svcerr := profileFromPersona(p, arch, tpl)
 			if svcerr != nil {
@@ -418,5 +445,7 @@ func (s *AIAgentService) runGroupGeneration(groupID uint) {
 			}
 		}
 	}
-	_ = repo.AIAgent.UpdateGroup(groupID, map[string]any{"status": groupStatusDone})
+	if !leaseLost() {
+		_ = repo.AIAgent.UpdateGroup(groupID, map[string]any{"status": groupStatusDone})
+	}
 }

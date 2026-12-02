@@ -2,6 +2,18 @@
 {{- include "neo-blog.validateSecrets" . }}
 {{- $secretKeys := .Values.backend.secrets.keys | default dict }}
 {{- $fromSecret := .Values.backend.secrets.existingSecret }}
+{{- $hasDBSecret := and .Values.database .Values.database.existingSecret }}
+{{- $dbURL := lower (toString ((and .Values.database .Values.database.url) | default .Values.backend.env.DB_URL | default "")) }}
+{{- $dbDriver := lower (toString (default "sqlite" .Values.backend.env.DB_DRIVER)) }}
+{{- $isSQLite := false }}
+{{- if not $hasDBSecret }}
+{{- if $dbURL }}
+{{- $isSQLite = or (hasPrefix "sqlite:" $dbURL) (hasPrefix "file:" $dbURL) }}
+{{- else }}
+{{- $isSQLite = eq $dbDriver "sqlite" }}
+{{- end }}
+{{- end }}
+{{- $backendPort := int (default 8888 .Values.backend.env.PORT) }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -13,9 +25,14 @@ spec:
   replicas: {{ .Values.replicaCount }}
   {{- end }}
   strategy:
+    {{- if $isSQLite }}
+    # SQLite 单实例配合 RWO PVC 时必须使用 Recreate，避免滚动更新并发双写或 Multi-Attach 死锁
+    type: Recreate
+    {{- else }}
     type: RollingUpdate
     rollingUpdate:
       {{- toYaml .Values.rollingUpdate | nindent 6 }}
+    {{- end }}
   selector:
     matchLabels:
       {{- include "neo-blog.backend.selectorLabels" . | nindent 6 }}
@@ -119,7 +136,7 @@ spec:
             {{- end }}
           ports:
             - name: http
-              containerPort: {{ .Values.service.port }}
+              containerPort: {{ $backendPort }}
               protocol: TCP
           # 启动检查：数据库迁移完成后才开始监听，迁移期间不做存活检查，最多等 5 分钟
           startupProbe:

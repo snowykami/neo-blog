@@ -380,7 +380,9 @@ func activeMeiliClient(timeout time.Duration) (*meili.Client, tools.MeilisearchC
 	searchClientHolder.mu.Lock()
 	defer searchClientHolder.mu.Unlock()
 	if searchClientHolder.client == nil || searchClientHolder.url != cfg.URL || searchClientHolder.apiKey != cfg.APIKey {
-		c := meili.NewClient(cfg.URL, cfg.APIKey, timeout)
+		// 统一由每次请求的 context.WithTimeout 控制超时，避免前台搜索（4s）先初始化后把全量写索引（15s）永久锁死在 4s
+		clientTimeout := max(timeout, 60*time.Second)
+		c := meili.NewClient(cfg.URL, cfg.APIKey, clientTimeout)
 		if searchClientHolder.transport != nil {
 			c.WithTransport(searchClientHolder.transport)
 		}

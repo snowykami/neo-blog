@@ -470,6 +470,7 @@ struct MarqueeTextView<Content: View>: View {
             }
         }
         .clipped()
+        .contentShape(Rectangle())
     }
 }
 
@@ -508,6 +509,7 @@ private struct MarqueeScrollingTrackView<Content: View>: View {
             .offset(x: dx)
             .frame(width: containerWidth, alignment: .leading)
             .clipped()
+            .contentShape(Rectangle())
             .mask {
                 LinearGradient(
                     stops: [

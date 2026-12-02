@@ -40,22 +40,58 @@ export default function GlobalError({
   reset: () => void
 }) {
   const [intl, setIntl] = useState<{ locale: string, messages: AbstractIntlMessages } | null>(null)
+  const [fallbackMode, setFallbackMode] = useState(false)
 
   useEffect(() => {
+    let active = true
     const locale = detectLocale()
     loadMessages(locale)
-      .then(messages => setIntl({ locale, messages }))
-      .catch(() => import('@/locales/en.json').then(mod => setIntl({ locale: 'en', messages: mod.default as AbstractIntlMessages })))
+      .then((messages) => {
+        if (active)
+          setIntl({ locale, messages })
+      })
+      .catch(() =>
+        import('@/locales/en.json')
+          .then((mod) => {
+            if (active)
+              setIntl({ locale: 'en', messages: mod.default as AbstractIntlMessages })
+          })
+          .catch(() => {
+            // 断网或发版后 chunk 404 时语言包同样可能加载失败，回退至零动态依赖的内联兜底界面
+            if (active)
+              setFallbackMode(true)
+          }),
+      )
+    return () => {
+      active = false
+    }
   }, [])
 
   return (
     <html lang={intl?.locale || 'en'} className="h-full">
       <body className="h-full">
-        {intl && (
-          <NextIntlClientProvider locale={intl.locale} messages={intl.messages}>
-            <ErrorBoundaryPage error={error} reset={reset} />
-          </NextIntlClientProvider>
-        )}
+        {intl
+          ? (
+              <NextIntlClientProvider locale={intl.locale} messages={intl.messages}>
+                <ErrorBoundaryPage error={error} reset={reset} />
+              </NextIntlClientProvider>
+            )
+          : fallbackMode
+            ? (
+                <div style={{ display: 'flex', minHeight: '100vh', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '16px', padding: '24px', fontFamily: 'system-ui, sans-serif', textAlign: 'center' }}>
+                  <h1 style={{ fontSize: '20px', fontWeight: 600, margin: 0 }}>Something went wrong / 页面加载异常</h1>
+                  <p style={{ fontSize: '14px', opacity: 0.72, margin: 0 }}>Please refresh the page to retry. / 请刷新页面重试。</p>
+                  <div style={{ display: 'flex', gap: '12px' }}>
+                    <button type="button" onClick={() => reset()} style={{ padding: '8px 16px', borderRadius: '8px', border: '1px solid #ccc', cursor: 'pointer', background: 'transparent' }}>
+                      Retry / 重试
+                    </button>
+                    <button type="button" onClick={() => window.location.reload()} style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', cursor: 'pointer', background: '#111', color: '#fff' }}>
+                      Reload / 刷新
+                    </button>
+                  </div>
+                </div>
+              )
+            : null}
       </body>
     </html>
   )

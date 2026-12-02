@@ -92,6 +92,7 @@ struct ExpandedPlayerView: View {
         }
         .frame(width: 360)
         .clipped()
+        .contentShape(Rectangle())
         .animation(.spring(duration: 0.32, bounce: 0.16), value: store.showPlaylistOverlay)
     }
 

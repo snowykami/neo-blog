@@ -3,6 +3,7 @@ package cache
 import (
 	"os"
 	"strconv"
+	"sync"
 
 	"github.com/sirupsen/logrus"
 	"github.com/snowykami/neo-blog/pkg/sharedstate"
@@ -13,15 +14,13 @@ const fileCacheEvictChannel = "file_cache_evict"
 
 var (
 	// FileCache 全局文件缓存实例
-	FileCache *LRUCache
+	FileCache           *LRUCache
+	fileCacheMu         sync.RWMutex
+	fileCacheListenOnce sync.Once
 )
 
-// InitFileCache 初始化文件缓存
-// 从环境变量 MAX_CACHE_FILE 读取缓存大小，默认为 100
-// 从环境变量 MAX_CACHE_SIZE_MB 读取最大缓存字节数（MB），默认为 100MB
-func InitFileCache() {
+func newFileCacheFromEnv() (*LRUCache, int, int) {
 	maxCacheFile := 100 // 默认值
-
 	if envValue := os.Getenv("MAX_CACHE_FILE"); envValue != "" {
 		if val, err := strconv.Atoi(envValue); err == nil && val > 0 {
 			maxCacheFile = val
@@ -40,17 +39,43 @@ func InitFileCache() {
 	}
 
 	maxCacheBytes := int64(maxCacheSizeMB) * 1024 * 1024
-	FileCache = NewLRUCacheWithSize(maxCacheFile, maxCacheBytes)
-	listenFileCacheEvictions()
+	return NewLRUCacheWithSize(maxCacheFile, maxCacheBytes), maxCacheFile, maxCacheSizeMB
+}
+
+// InitFileCache 初始化文件缓存（启动时与测试重置用）
+// 从环境变量 MAX_CACHE_FILE 读取缓存大小，默认为 100
+// 从环境变量 MAX_CACHE_SIZE_MB 读取最大缓存字节数（MB），默认为 100MB
+func InitFileCache() {
+	c, maxCacheFile, maxCacheSizeMB := newFileCacheFromEnv()
+	fileCacheMu.Lock()
+	FileCache = c
+	fileCacheMu.Unlock()
+	fileCacheListenOnce.Do(listenFileCacheEvictions)
 	logrus.Infof("File cache initialized with capacity: %d files, max size: %d MB", maxCacheFile, maxCacheSizeMB)
 }
 
-// GetFileCache 获取文件缓存实例
+// GetFileCache 获取文件缓存实例（双重检查锁保证懒初始化并发安全，不覆写已创建实例）
 func GetFileCache() *LRUCache {
-	if FileCache == nil {
-		InitFileCache()
+	fileCacheMu.RLock()
+	c := FileCache
+	fileCacheMu.RUnlock()
+	if c != nil {
+		return c
 	}
-	return FileCache
+
+	fileCacheMu.Lock()
+	if FileCache == nil {
+		created, maxCacheFile, maxCacheSizeMB := newFileCacheFromEnv()
+		FileCache = created
+		c = created
+		fileCacheMu.Unlock()
+		fileCacheListenOnce.Do(listenFileCacheEvictions)
+		logrus.Infof("File cache initialized with capacity: %d files, max size: %d MB", maxCacheFile, maxCacheSizeMB)
+		return c
+	}
+	c = FileCache
+	fileCacheMu.Unlock()
+	return c
 }
 
 // EvictFile 从本实例与其他实例的文件缓存中移除文件（文件被删除后，其他实例不能再从内存里返回它）

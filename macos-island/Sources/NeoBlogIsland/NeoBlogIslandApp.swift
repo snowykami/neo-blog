@@ -62,7 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        store?.bridgeServer.stop()
+        store?.shutdown()
         panelController?.close()
     }
 
