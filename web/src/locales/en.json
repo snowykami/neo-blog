@@ -1944,7 +1944,39 @@
       "password_required": "Please enter a password",
       "password_length": "Password must be {min}–{max} characters",
       "password_mismatch": "Passwords do not match",
-      "confirm_new_password": "Confirm new password"
+      "confirm_new_password": "Confirm new password",
+      "passkey": {
+        "title": "Passkeys",
+        "description": "Sign in passwordlessly using fingerprint, face recognition, or a hardware security key.",
+        "add": "Add Passkey",
+        "unsupported": "Your current browser or origin (HTTPS or localhost required) does not support Passkeys.",
+        "empty": "No passkeys added yet.",
+        "synced": "Synced",
+        "created_at": "Added {date}",
+        "last_used_at": "Last used: {date}",
+        "never_used": "Never used",
+        "rename": "Rename",
+        "delete": "Remove",
+        "save": "Save",
+        "cancel": "Cancel",
+        "add_dialog_title": "Add a Passkey",
+        "add_dialog_desc": "Give this device a recognizable name, then follow your browser or system prompt to verify.",
+        "device_name_label": "Device Name",
+        "device_name_placeholder": "e.g. MacBook Pro Touch ID",
+        "continue_register": "Continue to verify",
+        "register_success": "Passkey added",
+        "register_cancelled": "Passkey registration cancelled",
+        "register_failed": "Failed to add passkey",
+        "name_required": "Device name is required",
+        "rename_success": "Passkey renamed",
+        "rename_failed": "Failed to rename passkey",
+        "confirm_delete": "Remove passkey",
+        "confirm_delete_desc": "After removing \"{name}\", you will no longer be able to sign in with it.",
+        "delete_success": "Passkey removed",
+        "delete_failed": "Failed to remove passkey",
+        "already_registered": "This passkey is already registered on your account",
+        "clone_warning": "Suspicious key"
+      }
     },
     "user_preference": {
       "title": "Preferences",
@@ -3937,7 +3969,10 @@
     "reason_reply": "Sign in to reply — you will stay on this page",
     "reason_comment": "Sign in to comment — you will stay on this page",
     "reason_friend_link": "Sign in to apply for or manage friend links — you will stay on this page",
-    "sign_in_hint": "Sign in to like, comment and bookmark"
+    "sign_in_hint": "Sign in to like, comment and bookmark",
+    "login_with_passkey": "Sign in with a Passkey",
+    "passkey_login_failed": "Passkey sign-in failed",
+    "passkey_security_error": "Passkeys are not supported on this domain or insecure connection"
   },
   "Operation": {
     "back_to_home": "Back to home",
@@ -4514,7 +4549,17 @@
       "scope_not_allowed_for_role": "Your current role cannot grant the requested scopes",
       "scopes_required": "Select at least one permission scope to grant",
       "invalid_outbound_domain_whitelist": "Invalid outbound domain allowlist: bare *, TLD/public-suffix wildcards (e.g. *.com, *.co.uk), literal IPs, or entries with schemes/ports/paths are not allowed",
-      "invalid_outbound_cidr_whitelist": "Invalid outbound IP / CIDR allowlist: please enter valid IPv4/IPv6 addresses or CIDR ranges"
+      "invalid_outbound_cidr_whitelist": "Invalid outbound IP / CIDR allowlist: please enter valid IPv4/IPv6 addresses or CIDR ranges",
+      "passkey_origin_not_configured": "Site origin is not configured for Passkeys (HTTPS or localhost required)",
+      "passkey_session_expired": "Passkey verification session expired, please try again",
+      "passkey_verification_failed": "Passkey verification failed",
+      "passkey_already_registered": "This passkey is already registered",
+      "passkey_not_found": "Passkey not found",
+      "passkey_limit_reached": "Maximum number of passkeys per account reached",
+      "passkey_name_required": "Passkey name is required",
+      "passkey_name_too_long": "Passkey name is too long",
+      "passkey_clone_detected": "Possible cloned passkey detected. Sign-in blocked; please remove and re-register it.",
+      "request_body_too_large": "Request payload too large"
     },
     "reasons": {
       "invalid_argument": "{scope, select, field {{field} \"{value}\" is invalid} resource {Invalid {resource} parameters} other {Invalid request parameters}}",

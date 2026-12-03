@@ -10,6 +10,7 @@ func registerUserRoutes(group *route.RouterGroup) {
 	const userRoute = "/user"
 	userController := controller.NewUserController()
 	apiTokenController := controller.NewAPITokenController()
+	passkeyController := controller.NewPasskeyController()
 
 	userGroupWithAuth := group.Group(userRoute).Use(middleware.UseAuth(true))
 	userGroupNoAuth := group.Group(userRoute).Use(middleware.UseAuth(false))
@@ -40,6 +41,14 @@ func registerUserRoutes(group *route.RouterGroup) {
 		userGroupWithAuth.GET("/api-tokens", apiTokenController.List)
 		userGroupWithAuth.POST("/api-tokens", apiTokenController.Create)
 		userGroupWithAuth.POST("/api-tokens/:id/revoke", apiTokenController.Revoke)
+		// 通行密钥（Passkey / WebAuthn）：管理接口仅限浏览器会话，免密登录接口无需鉴权与 Captcha（自带加密签名与 IP 限流）
+		userGroupWithAuth.GET("/passkeys", passkeyController.List)
+		userGroupWithAuth.POST("/passkeys/register/begin", passkeyController.BeginRegistration)
+		userGroupWithAuth.POST("/passkeys/register/finish", passkeyController.FinishRegistration)
+		userGroupWithAuth.PATCH("/passkeys/:id", passkeyController.Rename)
+		userGroupWithAuth.DELETE("/passkeys/:id", passkeyController.Delete)
+		userGroupNoAuth.POST("/passkeys/login/begin", passkeyController.BeginLogin)
+		userGroupNoAuth.POST("/passkeys/login/finish", passkeyController.FinishLogin)
 		// 需要邮箱验证但是不需要登录（由 service 先校验格式/唯一性后再消费一次性验证码）
 		userGroupNoAuth.PUT("/password/reset", userController.ResetPassword)
 		// 需要邮箱验证和登录

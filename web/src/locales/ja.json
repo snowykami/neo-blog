@@ -1944,7 +1944,39 @@
       "password_required": "パスワードを入力してください",
       "password_length": "パスワードは {min}〜{max} 文字で入力してください",
       "password_mismatch": "パスワードが一致しません",
-      "confirm_new_password": "新しいパスワード（確認）"
+      "confirm_new_password": "新しいパスワード（確認）",
+      "passkey": {
+        "title": "パスキー（Passkey）",
+        "description": "指紋・顔認証やセキュリティキーを使ってパスワードなしで安全にログインできます。",
+        "add": "パスキーを追加",
+        "unsupported": "現在のブラウザまたは環境（HTTPS / localhost が必要）はパスキーに対応していません。",
+        "empty": "パスキーはまだ登録されていません。",
+        "synced": "クラウド同期",
+        "created_at": "追加日：{date}",
+        "last_used_at": "最終使用：{date}",
+        "never_used": "未使用",
+        "rename": "名前を変更",
+        "delete": "削除",
+        "save": "保存",
+        "cancel": "キャンセル",
+        "add_dialog_title": "パスキーを追加",
+        "add_dialog_desc": "この端末を識別しやすい名前を入力し、システム認証を完了してください。",
+        "device_name_label": "端末名",
+        "device_name_placeholder": "例：MacBook Pro Touch ID",
+        "continue_register": "認証して追加",
+        "register_success": "パスキーを追加しました",
+        "register_cancelled": "パスキーの追加をキャンセルしました",
+        "register_failed": "パスキーの追加に失敗しました",
+        "name_required": "端末名を入力してください",
+        "rename_success": "パスキー名を変更しました",
+        "rename_failed": "名前の変更に失敗しました",
+        "confirm_delete": "パスキーを削除",
+        "confirm_delete_desc": "「{name}」を削除すると、このパスキーではログインできなくなります。",
+        "delete_success": "パスキーを削除しました",
+        "delete_failed": "パスキーの削除に失敗しました",
+        "already_registered": "この端末のパスキーはすでに登録されています",
+        "clone_warning": "異常検知・削除推奨"
+      }
     },
     "user_preference": {
       "title": "カスタマイズ",
@@ -3937,7 +3969,10 @@
     "reason_reply": "ログインすると返信できます（このページのまま）",
     "reason_comment": "ログインするとコメントできます（このページのまま）",
     "reason_friend_link": "ログインすると相互リンクの申請・管理ができます（このページのまま）",
-    "sign_in_hint": "ログインすると、いいね・コメント・ブックマークができます"
+    "sign_in_hint": "ログインすると、いいね・コメント・ブックマークができます",
+    "login_with_passkey": "パスキー（Passkey）でログイン",
+    "passkey_login_failed": "パスキーログインに失敗しました",
+    "passkey_security_error": "このドメインまたは非 HTTPS 環境ではパスキーを使用できません"
   },
   "Operation": {
     "back_to_home": "ホームへ戻る",
@@ -4514,7 +4549,17 @@
       "scope_not_allowed_for_role": "現在のロールでは要求された権限スコープを付与できません",
       "scopes_required": "付与する権限を少なくとも 1 つ選択してください",
       "invalid_outbound_domain_whitelist": "アウトバウンド ドメイン許可リストが無効です: *、TLD/公開サフィックス（*.com 等）、IP リテラル、スキーム・ポート・パス付き指定は使用できません",
-      "invalid_outbound_cidr_whitelist": "アウトバウンド IP / CIDR 許可リストが無効です: 有効な IPv4/IPv6 アドレスまたは CIDR を入力してください"
+      "invalid_outbound_cidr_whitelist": "アウトバウンド IP / CIDR 許可リストが無効です: 有効な IPv4/IPv6 アドレスまたは CIDR を入力してください",
+      "passkey_origin_not_configured": "パスキー用のサイトドメインが未設定または非対応です（HTTPS または localhost が必要）",
+      "passkey_session_expired": "パスキー認証の有効期限が切れました。再度お試しください",
+      "passkey_verification_failed": "パスキーの検証に失敗しました",
+      "passkey_already_registered": "このパスキーは既に登録されています",
+      "passkey_not_found": "該当するパスキーが見つかりません",
+      "passkey_limit_reached": "アカウントあたりのパスキー登録上限に達しました",
+      "passkey_name_required": "パスキー名を入力してください",
+      "passkey_name_too_long": "パスキー名が長すぎます",
+      "passkey_clone_detected": "パスキーの複製異常が検出されたためログインをブロックしました。削除して再登録してください。",
+      "request_body_too_large": "リクエストサイズが大きすぎます"
     },
     "reasons": {
       "invalid_argument": "{scope, select, field {{field}「{value}」が正しくありません} resource {{resource}のパラメーターが正しくありません} other {リクエストのパラメーターが正しくありません}}",

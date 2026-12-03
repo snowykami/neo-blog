@@ -1944,7 +1944,39 @@
       "password_required": "비밀번호를 입력하세요",
       "password_length": "비밀번호는 {min}~{max}자여야 합니다",
       "password_mismatch": "비밀번호가 일치하지 않습니다",
-      "confirm_new_password": "새 비밀번호 확인"
+      "confirm_new_password": "새 비밀번호 확인",
+      "passkey": {
+        "title": "패스키(Passkey)",
+        "description": "지문, 얼굴 인식 또는 보안 키로 비밀번호 없이 안전하게 로그인할 수 있습니다.",
+        "add": "패스키 추가",
+        "unsupported": "현재 브라우저 또는 환경(HTTPS 또는 localhost 필요)에서는 패스키를 지원하지 않습니다.",
+        "empty": "등록된 패스키가 없습니다.",
+        "synced": "클라우드 동기화",
+        "created_at": "추가됨: {date}",
+        "last_used_at": "최근 사용: {date}",
+        "never_used": "사용 기록 없음",
+        "rename": "이름 변경",
+        "delete": "삭제",
+        "save": "저장",
+        "cancel": "취소",
+        "add_dialog_title": "패스키 추가",
+        "add_dialog_desc": "기기를 구분할 수 있는 이름을 입력한 뒤 시스템 인증을 완료하세요.",
+        "device_name_label": "기기 이름",
+        "device_name_placeholder": "예: MacBook Pro Touch ID",
+        "continue_register": "인증하고 추가",
+        "register_success": "패스키가 추가되었습니다",
+        "register_cancelled": "패스키 추가가 취소되었습니다",
+        "register_failed": "패스키 추가에 실패했습니다",
+        "name_required": "기기 이름을 입력해 주세요",
+        "rename_success": "패스키 이름이 변경되었습니다",
+        "rename_failed": "이름 변경에 실패했습니다",
+        "confirm_delete": "패스키 삭제",
+        "confirm_delete_desc": "\"{name}\" 패스키를 삭제하면 더 이상 해당 키로 로그인할 수 없습니다.",
+        "delete_success": "패스키가 삭제되었습니다",
+        "delete_failed": "패스키 삭제에 실패했습니다",
+        "already_registered": "이 기기의 패스키는 이미 등록되어 있습니다",
+        "clone_warning": "이상 감지됨"
+      }
     },
     "user_preference": {
       "title": "개인화",
@@ -3937,7 +3969,10 @@
     "reason_reply": "로그인하면 이 페이지에서 바로 답글을 달 수 있어요",
     "reason_comment": "로그인하면 이 페이지에서 바로 댓글을 남길 수 있어요",
     "reason_friend_link": "로그인하면 이 페이지에서 바로 친구 링크를 신청하고 관리할 수 있어요",
-    "sign_in_hint": "로그인하면 좋아요, 댓글, 북마크를 사용할 수 있습니다"
+    "sign_in_hint": "로그인하면 좋아요, 댓글, 북마크를 사용할 수 있습니다",
+    "login_with_passkey": "패스키(Passkey)로 로그인",
+    "passkey_login_failed": "패스키 로그인에 실패했습니다",
+    "passkey_security_error": "이 도메인 또는 비 HTTPS 환경에서는 패스키를 사용할 수 없습니다"
   },
   "Operation": {
     "back_to_home": "홈으로 돌아가기",
@@ -4514,7 +4549,17 @@
       "scope_not_allowed_for_role": "현재 역할로는 요청된 권한 범위를 부여할 수 없습니다",
       "scopes_required": "부여할 권한 범위를 최소 1개 이상 선택해 주세요",
       "invalid_outbound_domain_whitelist": "아웃바운드 도메인 허용 목록이 올바르지 않습니다: 단독 *, 최상위/공개 접미사 와일드카드(*.com 등), IP 리터럴 또는 프로토콜·포트·경로가 포함된 값은 허용되지 않습니다",
-      "invalid_outbound_cidr_whitelist": "아웃바운드 IP / CIDR 허용 목록이 올바르지 않습니다: 유효한 IPv4/IPv6 주소 또는 CIDR 대역을 입력하세요"
+      "invalid_outbound_cidr_whitelist": "아웃바운드 IP / CIDR 허용 목록이 올바르지 않습니다: 유효한 IPv4/IPv6 주소 또는 CIDR 대역을 입력하세요",
+      "passkey_origin_not_configured": "패스키용 사이트 도메인이 설정되지 않았거나 지원되지 않습니다(HTTPS 또는 localhost 필요)",
+      "passkey_session_expired": "패스키 인증 세션이 만료되었습니다. 다시 시도해 주세요",
+      "passkey_verification_failed": "패스키 검증에 실패했습니다",
+      "passkey_already_registered": "이미 등록된 패스키입니다",
+      "passkey_not_found": "해당 패스키를 찾을 수 없습니다",
+      "passkey_limit_reached": "계정당 등록 가능한 패스키 수 상한에 도달했습니다",
+      "passkey_name_required": "패스키 이름을 입력해 주세요",
+      "passkey_name_too_long": "패스키 이름이 너무 깁니다",
+      "passkey_clone_detected": "복제된 패스키가 감지되어 로그인이 차단되었습니다. 삭제 후 다시 등록해 주세요.",
+      "request_body_too_large": "요청 본문이 너무 큽니다"
     },
     "reasons": {
       "invalid_argument": "{scope, select, field {{field} \"{value}\"이(가) 올바르지 않습니다} resource {{resource} 매개변수가 올바르지 않습니다} other {요청 매개변수가 올바르지 않습니다}}",

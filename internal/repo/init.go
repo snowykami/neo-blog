@@ -341,6 +341,7 @@ var models = []any{
 	&model.Post{},
 	&model.Session{},
 	&model.User{},
+	&model.UserPasskey{},
 	&model.UserOpenID{},
 	&model.Visitor{},
 	&model.VisitLog{},

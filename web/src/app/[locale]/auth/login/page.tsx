@@ -1,13 +1,14 @@
 'use client'
 import { useTranslations } from 'next-intl'
 import { useSearchParams } from 'next/navigation'
-import { Suspense, useEffect } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { AuthCardSkeleton } from '@/components/auth/common/auth-card-skeleton'
 import { AuthHeader } from '@/components/auth/common/auth-header'
 import { CurrentLogged } from '@/components/auth/common/current-logged'
 import { LocalLoginForm } from '@/components/auth/local-login-form'
 import { OidcProviderButtons, useOidcProviders } from '@/components/auth/oidc-providers'
+import { PasskeyLoginButton } from '@/components/auth/passkey-login-button'
 import { SectionDivider } from '@/components/common/section-divider'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAuth } from '@/contexts/auth-context'
@@ -40,6 +41,7 @@ export function LoginForm({ className, ...props }: React.ComponentProps<'div'>) 
   // 第三方登录失败时后端带着错误码回到登录页
   const oidcLoginError = searchParams.get('oidc_error')
   const { providers, error: oidcError } = useOidcProviders()
+  const [rememberMe, setRememberMe] = useState(false)
 
   useEffect(() => {
     if (!oidcError)
@@ -96,7 +98,10 @@ export function LoginForm({ className, ...props }: React.ComponentProps<'div'>) 
                 {t('or_continue_with_local_account')}
               </SectionDivider>
             )}
-            <LocalLoginForm onSuccess={() => router.push(redirectBack)} />
+            <LocalLoginForm onSuccess={() => router.push(redirectBack)} onRememberMeChange={setRememberMe} />
+            {!user && (
+              <PasskeyLoginButton rememberMe={rememberMe} onSuccess={() => router.replace(redirectBack)} />
+            )}
             {/* 注册链接 */}
             <div className="text-center text-sm">
               {t('no_account')}

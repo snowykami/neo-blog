@@ -62,6 +62,7 @@
     "@radix-ui/react-toggle-group": "^1.2.1",
     "@radix-ui/react-tooltip": "^1.4.1",
     "@sentry/browser": "^11.11.0",
+    "@simplewebauthn/browser": "^14.0.0",
     "@tailwindcss/typography": "^0.5.20",
     "@tiptap/extension-code": "^3.32.0",
     "@tiptap/extension-code-block-lowlight": "^3.32.0",

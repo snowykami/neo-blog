@@ -1944,7 +1944,39 @@
       "password_required": "請輸入密碼",
       "password_length": "密碼長度需介於 {min}~{max} 個字元",
       "password_mismatch": "兩次輸入的密碼不一致",
-      "confirm_new_password": "確認新密碼"
+      "confirm_new_password": "確認新密碼",
+      "passkey": {
+        "title": "通行密鑰（Passkey）",
+        "description": "使用指紋、面容或硬體安全密鑰免密登入，更安全且防釣魚。",
+        "add": "新增通行密鑰",
+        "unsupported": "目前瀏覽器或環境（需 HTTPS 或 localhost）不支援 Passkey。",
+        "empty": "尚未新增任何通行密鑰。",
+        "synced": "雲端同步",
+        "created_at": "新增於 {date}",
+        "last_used_at": "最近使用：{date}",
+        "never_used": "尚未使用",
+        "rename": "重新命名",
+        "delete": "移除",
+        "save": "儲存",
+        "cancel": "取消",
+        "add_dialog_title": "新增通行密鑰",
+        "add_dialog_desc": "為目前裝置取一個便於辨識的名稱，隨後按系統提示完成指紋、面容或密鑰驗證。",
+        "device_name_label": "裝置名稱",
+        "device_name_placeholder": "例如：MacBook Pro Touch ID",
+        "continue_register": "繼續驗證並新增",
+        "register_success": "通行密鑰已新增",
+        "register_cancelled": "已取消新增通行密鑰",
+        "register_failed": "新增通行密鑰失敗",
+        "name_required": "裝置名稱不能為空",
+        "rename_success": "已更新通行密鑰名稱",
+        "rename_failed": "重新命名失敗",
+        "confirm_delete": "確認移除通行密鑰",
+        "confirm_delete_desc": "移除「{name}」後，將無法再使用該密鑰登入本站。",
+        "delete_success": "已移除通行密鑰",
+        "delete_failed": "移除通行密鑰失敗",
+        "already_registered": "該裝置上的通行密鑰已綁定，無需重複新增",
+        "clone_warning": "異常密鑰，建議移除"
+      }
     },
     "user_preference": {
       "title": "個人化",
@@ -3937,7 +3969,10 @@
     "reason_reply": "登入後即可回覆，無需離開目前頁面",
     "reason_comment": "登入後即可發表留言，無需離開目前頁面",
     "reason_friend_link": "登入後即可申請或管理友鏈，無需離開目前頁面",
-    "sign_in_hint": "登入後可按讚、留言與收藏"
+    "sign_in_hint": "登入後可按讚、留言與收藏",
+    "login_with_passkey": "使用通行密鑰（Passkey）登入",
+    "passkey_login_failed": "通行密鑰登入失敗",
+    "passkey_security_error": "目前頁面域名或非 HTTPS 環境不支援通行密鑰"
   },
   "Operation": {
     "back_to_home": "回到首頁",
@@ -4514,7 +4549,17 @@
       "scope_not_allowed_for_role": "你目前的角色無權授予所請求的權限範圍",
       "scopes_required": "請至少選擇一項要授予的權限",
       "invalid_outbound_domain_whitelist": "出站網域白名單格式無效：禁止填寫 *、頂級域/公共後綴萬用字元（如 *.com、*.co.uk）、IP 字面量或帶協定/連接埠/路徑的位址",
-      "invalid_outbound_cidr_whitelist": "出站 IP / CIDR 白名單格式無效：請填寫合法的 IPv4/IPv6 位址或 CIDR 網段"
+      "invalid_outbound_cidr_whitelist": "出站 IP / CIDR 白名單格式無效：請填寫合法的 IPv4/IPv6 位址或 CIDR 網段",
+      "passkey_origin_not_configured": "站點域名未配置或不支援 Passkey（需 HTTPS 或 localhost）",
+      "passkey_session_expired": "通行密鑰驗證已過期，請重試",
+      "passkey_verification_failed": "通行密鑰驗證未通過",
+      "passkey_already_registered": "該通行密鑰已綁定",
+      "passkey_not_found": "未找到對應的通行密鑰",
+      "passkey_limit_reached": "已達到單個帳號可綁定的通行密鑰數量上限",
+      "passkey_name_required": "通行密鑰名稱不能為空",
+      "passkey_name_too_long": "通行密鑰名稱過長",
+      "passkey_clone_detected": "偵測到該通行密鑰存在複製異常，已阻止本次登入，請移除並重新新增",
+      "request_body_too_large": "請求內容過大"
     },
     "reasons": {
       "invalid_argument": "{scope, select, field {{field}「{value}」不符合要求} resource {{resource}的參數不符合要求} other {請求參數不符合要求}}",

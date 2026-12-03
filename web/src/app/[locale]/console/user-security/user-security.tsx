@@ -9,6 +9,7 @@ import { getUserOpenIdList, requestEmailVerifyCode, unbindUserOpenId, updateEmai
 import { ImageAvatar } from '@/components/common/avatar'
 import { InputOTPControlled } from '@/components/common/input-otp'
 import { Popconfirm } from '@/components/common/popconfirm'
+import { PasskeyCard } from '@/components/console/user-security/passkey-card'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
@@ -314,6 +315,7 @@ export function UserSecurityPage() {
                 )}
         </CardContent>
       </Card>
+      <PasskeyCard />
     </div>
   )
 }

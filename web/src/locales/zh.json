@@ -1944,7 +1944,39 @@
       "password_required": "请输入密码",
       "password_length": "密码长度需在 {min}~{max} 个字符之间",
       "password_mismatch": "两次输入的密码不一致",
-      "confirm_new_password": "确认新密码"
+      "confirm_new_password": "确认新密码",
+      "passkey": {
+        "title": "通行密钥（Passkey）",
+        "description": "使用指纹、面容或硬件安全密钥免密登录，更安全且防钓鱼。",
+        "add": "添加通行密钥",
+        "unsupported": "当前浏览器或环境（需 HTTPS 或 localhost）不支持 Passkey。",
+        "empty": "暂未添加任何通行密钥。",
+        "synced": "云端同步",
+        "created_at": "添加于 {date}",
+        "last_used_at": "最近使用：{date}",
+        "never_used": "尚未使用",
+        "rename": "重命名",
+        "delete": "移除",
+        "save": "保存",
+        "cancel": "取消",
+        "add_dialog_title": "添加通行密钥",
+        "add_dialog_desc": "为当前设备起一个便于识别的名称，随后按系统提示完成指纹、面容或密钥验证。",
+        "device_name_label": "设备名称",
+        "device_name_placeholder": "例如：MacBook Pro Touch ID",
+        "continue_register": "继续验证并添加",
+        "register_success": "通行密钥已添加",
+        "register_cancelled": "已取消添加通行密钥",
+        "register_failed": "添加通行密钥失败",
+        "name_required": "设备名称不能为空",
+        "rename_success": "已更新通行密钥名称",
+        "rename_failed": "重命名失败",
+        "confirm_delete": "确认移除通行密钥",
+        "confirm_delete_desc": "移除「{name}」后，将无法再使用该密钥登录本站。",
+        "delete_success": "已移除通行密钥",
+        "delete_failed": "移除通行密钥失败",
+        "already_registered": "该设备上的通行密钥已绑定，无需重复添加",
+        "clone_warning": "异常密钥，建议移除"
+      }
     },
     "user_preference": {
       "title": "个性化",
@@ -3937,7 +3969,10 @@
     "reason_reply": "登录后即可回复，无需离开当前页面",
     "reason_comment": "登录后即可发表评论，无需离开当前页面",
     "reason_friend_link": "登录后即可申请或管理友链，无需离开当前页面",
-    "sign_in_hint": "登录后可点赞、评论与收藏"
+    "sign_in_hint": "登录后可点赞、评论与收藏",
+    "login_with_passkey": "使用通行密钥（Passkey）登录",
+    "passkey_login_failed": "通行密钥登录失败",
+    "passkey_security_error": "当前页面域名或非 HTTPS 环境不支持通行密钥"
   },
   "MusicPlayer": {
     "loading_lyric": "歌词加载中...",
@@ -4465,7 +4500,17 @@
       "scope_not_allowed_for_role": "你当前的角色无权授予所请求的权限范围",
       "scopes_required": "请至少选择一项要授予的权限",
       "invalid_outbound_domain_whitelist": "出站域名白名单格式无效：禁止填写 *、顶级域/公共后缀通配（如 *.com、*.co.uk）、IP 字面量或带协议/端口/路径的地址",
-      "invalid_outbound_cidr_whitelist": "出站 IP / CIDR 白名单格式无效：请填写合法的 IPv4/IPv6 地址或 CIDR 网段"
+      "invalid_outbound_cidr_whitelist": "出站 IP / CIDR 白名单格式无效：请填写合法的 IPv4/IPv6 地址或 CIDR 网段",
+      "passkey_origin_not_configured": "站点域名未配置或不支持 Passkey（需 HTTPS 或 localhost）",
+      "passkey_session_expired": "通行密钥验证已过期，请重试",
+      "passkey_verification_failed": "通行密钥验证未通过",
+      "passkey_already_registered": "该通行密钥已绑定",
+      "passkey_not_found": "未找到对应的通行密钥",
+      "passkey_limit_reached": "已达到单个账号可绑定的通行密钥数量上限",
+      "passkey_name_required": "通行密钥名称不能为空",
+      "passkey_name_too_long": "通行密钥名称过长",
+      "passkey_clone_detected": "检测到该通行密钥存在复制异常，已阻止本次登录，请移除并重新添加",
+      "request_body_too_large": "请求体过大"
     },
     "reasons": {
       "invalid_argument": "{scope, select, field {{field}「{value}」不符合要求} resource {{resource}的参数不符合要求} other {请求参数不符合要求}}",

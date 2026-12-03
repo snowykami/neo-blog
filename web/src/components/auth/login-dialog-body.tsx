@@ -3,9 +3,11 @@
 import type { AuthDialogMode, LoginReason } from './login-dialog'
 import type { User } from '@/models/user'
 import { useTranslations } from 'next-intl'
+import { useState } from 'react'
 import { LocalLoginForm } from '@/components/auth/local-login-form'
 import { LocalRegisterForm } from '@/components/auth/local-register-form'
 import { OidcProviderButtons, useOidcProviders } from '@/components/auth/oidc-providers'
+import { PasskeyLoginButton } from '@/components/auth/passkey-login-button'
 import { SectionDivider } from '@/components/common/section-divider'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useAuth } from '@/contexts/auth-context'
@@ -67,6 +69,12 @@ function LoginDialogBody({ mode, reason, redirectBack, onSwitchMode, onLoggedIn 
   const registerT = useTranslations('Register')
   const { providers } = useOidcProviders()
   const { refresh } = useAuth()
+  const [rememberMe, setRememberMe] = useState(false)
+
+  const handleSwitchMode = (nextMode: AuthDialogMode) => {
+    setRememberMe(false)
+    onSwitchMode(nextMode)
+  }
 
   if (mode === 'register') {
     return (
@@ -75,7 +83,7 @@ function LoginDialogBody({ mode, reason, redirectBack, onSwitchMode, onLoggedIn 
           <DialogTitle className="text-xl">{registerT('title')}</DialogTitle>
           <DialogDescription>{registerT('register_a_new_account')}</DialogDescription>
         </DialogHeader>
-        <LocalRegisterForm onSwitchToLogin={() => onSwitchMode('login')} onSuccess={onLoggedIn} />
+        <LocalRegisterForm onSwitchToLogin={() => handleSwitchMode('login')} onSuccess={onLoggedIn} />
         <div className="text-muted-foreground text-center text-xs text-balance">
           {registerT('by_registering_you_agree_to_our')}
           {' '}
@@ -105,11 +113,12 @@ function LoginDialogBody({ mode, reason, redirectBack, onSwitchMode, onLoggedIn 
           <SectionDivider>{t('or_continue_with_local_account')}</SectionDivider>
         </>
       )}
-      <LocalLoginForm onSuccess={onLoggedIn} />
+      <LocalLoginForm onSuccess={onLoggedIn} onRememberMeChange={setRememberMe} />
+      <PasskeyLoginButton rememberMe={rememberMe} enableAutofill={false} onSuccess={onLoggedIn} />
       <div className="text-center text-sm">
         {t('no_account')}
         {' '}
-        <button type="button" className="underline underline-offset-4" onClick={() => onSwitchMode('register')}>
+        <button type="button" className="underline underline-offset-4" onClick={() => handleSwitchMode('register')}>
           {t('register')}
         </button>
       </div>

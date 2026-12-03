@@ -28,7 +28,13 @@ interface LoginValues {
  * 用户名（邮箱）+ 密码登录，含记住我、忘记密码与人机验证；登录页与快捷登录弹窗共用。
  * 成功后已写入登录状态，onSuccess 只负责后续动作（跳转、关闭弹窗等）
  */
-export function LocalLoginForm({ onSuccess }: { onSuccess?: (user: User) => void }) {
+export function LocalLoginForm({
+  onSuccess,
+  onRememberMeChange,
+}: {
+  onSuccess?: (user: User) => void
+  onRememberMeChange?: (rememberMe: boolean) => void
+}) {
   const t = useTranslations('Login')
   const operationT = useOperationT()
   // 后端错误码（如 invalid_credentials、too_many_requests）转为本地化文案
@@ -93,14 +99,21 @@ export function LocalLoginForm({ onSuccess }: { onSuccess?: (user: User) => void
                   name="rememberMe"
                   render={({ field: rememberField }) => (
                     <Label className="cursor-pointer text-sm">
-                      <Checkbox checked={rememberField.value} onCheckedChange={checked => rememberField.onChange(!!checked)} />
+                      <Checkbox
+                        checked={rememberField.value}
+                        onCheckedChange={(checked) => {
+                          const next = !!checked
+                          rememberField.onChange(next)
+                          onRememberMeChange?.(next)
+                        }}
+                      />
                       {t('remember_me')}
                     </Label>
                   )}
                 />
               </div>
               <FormControl>
-                <Input type="text" autoComplete="username" placeholder={t('email_or_username')} {...field} />
+                <Input type="text" autoComplete="username webauthn" placeholder={t('email_or_username')} {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>

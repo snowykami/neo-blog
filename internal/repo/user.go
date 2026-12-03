@@ -329,8 +329,8 @@ func (user *userRepo) DeleteUser(userID, transferTo uint) error {
 			}
 		}
 
-		// 编辑会话引用 Token，需先于 Token 删除
-		for _, m := range []any{&model.Session{}, &model.UserOpenID{}, &model.EditSession{}, &model.APIToken{}, &model.OAuthToken{}} {
+		// 编辑会话引用 Token，需先于 Token 删除；一并清理用户的 Passkey 凭据防止残留
+		for _, m := range []any{&model.Session{}, &model.UserOpenID{}, &model.UserPasskey{}, &model.EditSession{}, &model.APIToken{}, &model.OAuthToken{}} {
 			if err := tx.Unscoped().Where("user_id = ?", userID).Delete(m).Error; err != nil {
 				return err
 			}
