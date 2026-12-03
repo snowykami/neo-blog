@@ -7,6 +7,8 @@
   --radix-7: #e9c162;
   --radix-9: #e5a000;
   --radix-11: #ab6400;
+  --radix-12: #4f3422;
+  --radix-text: color-mix(in oklch, var(--radix-11) 75%, var(--radix-12));
   --radix-btn: #ab6400;
 }
 

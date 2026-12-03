@@ -7,6 +7,8 @@
   --radix-7: #eaacc3;
   --radix-9: #e93d82;
   --radix-11: #cb1d63;
+  --radix-12: #621639;
+  --radix-text: color-mix(in oklch, var(--radix-11) 75%, var(--radix-12));
 }
 
 .dark[data-user-color='rose'],

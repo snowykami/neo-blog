@@ -83,7 +83,7 @@ const MemoPostListItem = memo(({
       {/* 前台列表只有公开文章（私密文章只在后台可见），只需要置顶徽标 */}
       {pinned && (
         <div className="pointer-events-none mb-2 flex flex-wrap gap-2">
-          <Badge variant="secondary" className="rounded-md bg-(--primary-soft) text-primary">
+          <Badge variant="secondary" className="rounded-md bg-(--primary-soft) text-secondary-foreground">
             <PinnedIcon />
             {t('Common.pinned')}
           </Badge>
