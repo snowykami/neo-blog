@@ -12,6 +12,7 @@ import { useAuth } from '@/contexts/auth-context'
 import { useSiteInfo } from '@/contexts/site-info-context'
 import { localizePath } from '@/i18n/routing'
 import { OrderBy } from '@/models/common'
+import { localeToTranslationLang } from '@/models/translation'
 import { isAdmin } from '@/utils/common/permission'
 
 function UserPostsPageQueryBridge({
@@ -70,7 +71,7 @@ export function UserPosts({
   const pendingRetryRef = useRef(false)
 
   const pageRef = useRef(1)
-  const loadedKeyRef = useRef<string>(initialPosts ? `${userId}:1:public` : '')
+  const loadedKeyRef = useRef<string>(initialPosts ? `${locale}:${userId}:1:public` : '')
   const setUrlPageRef = useRef<((page: number | null) => unknown) | null>(null)
   const serverInitialRef = useRef(initialPosts)
 
@@ -80,20 +81,20 @@ export function UserPosts({
     serverInitialRef.current = initialPosts
     loadedKeyRef.current = ''
     if (pageRef.current === 1 && initialPosts && !canSeePrivate) {
-      loadedKeyRef.current = `${userId}:1:public`
+      loadedKeyRef.current = `${locale}:${userId}:1:public`
       setPosts(initialPosts.posts)
       setTotal(initialPosts.total)
       setLoadError(false)
       setLoading(false)
     }
-  }, [canSeePrivate, initialPosts, userId])
+  }, [canSeePrivate, initialPosts, locale, userId])
 
   const applyNextPage = useCallback((nextPage: number) => {
     if (pageRef.current !== nextPage) {
       pageRef.current = nextPage
       setPage(prev => (prev === nextPage ? prev : nextPage))
       const visibility = canSeePrivate ? 'private' : 'public'
-      const nextKey = `${userId}:${nextPage}:${visibility}`
+      const nextKey = `${locale}:${userId}:${nextPage}:${visibility}`
       if (nextKey !== loadedKeyRef.current) {
         if (nextPage === 1 && initialPosts && !canSeePrivate) {
           loadedKeyRef.current = nextKey
@@ -120,7 +121,7 @@ export function UserPosts({
     const forceRetry = pendingRetryRef.current
     pendingRetryRef.current = false
     const visibility = canSeePrivate ? 'private' : 'public'
-    const key = `${userId}:${page}:${visibility}`
+    const key = `${locale}:${userId}:${page}:${visibility}`
 
     if (page === 1 && initialPosts && !canSeePrivate && !forceRetry) {
       if (loadedKeyRef.current !== key) {
@@ -142,7 +143,7 @@ export function UserPosts({
     if (!silentRefresh)
       setLoading(true)
     setLoadError(false)
-    listPosts({ userId, page, size: pageSize, orderBy: OrderBy.CreatedAt, desc: true })
+    listPosts({ userId, page, size: pageSize, orderBy: OrderBy.CreatedAt, desc: true, lang: localeToTranslationLang(locale) })
       .then((res) => {
         if (cancelled)
           return
@@ -164,7 +165,7 @@ export function UserPosts({
     return () => {
       cancelled = true
     }
-  }, [canSeePrivate, initialPosts, page, pageSize, querySynced, reloadKey, userId])
+  }, [canSeePrivate, initialPosts, locale, page, pageSize, querySynced, reloadKey, userId])
 
   return (
     <section className="grid gap-4">

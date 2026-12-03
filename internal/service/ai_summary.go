@@ -436,6 +436,10 @@ func (s *AISummaryService) run(job *aiSummaryTracker, cfg tools.AIConfig, userID
 		job.finish(aiSummaryStatusFailed, "failed_to_update_target")
 		return
 	}
+	// AI 摘要严格跟随原文语言，顺带回写未手动锁定的文章原文语言（零额外模型调用）
+	if detected := model.DetectContentLanguage(title, summary+"\n"+content); detected != "" {
+		rememberContentLanguage(constant.TargetTypePost, postID, detected)
+	}
 	repo.InvalidatePostCache()
 	SyncSearchPost(postID, 0, false)
 	job.finish(aiSummaryStatusSucceeded, "")

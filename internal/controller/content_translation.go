@@ -118,3 +118,23 @@ func (ct *contentTranslationType) DeleteForEdit(targetType string) app.HandlerFu
 		resps.Ok(c, resps.Success, nil)
 	}
 }
+
+// UpdateSourceLanguage 后台编辑器设置原文语言（空字符串恢复自动检测）
+func (ct *contentTranslationType) UpdateSourceLanguage(targetType string) app.HandlerFunc {
+	return func(ctx context.Context, c *app.RequestContext) {
+		var req dto.UpdateSourceLanguageReq
+		if err := c.BindAndValidate(&req); err != nil || req.ID == 0 {
+			resps.BadRequest(c, resps.ErrParamInvalid)
+			return
+		}
+		lang, manual, svcerr := ct.service.UpdateSourceLanguage(ctx, targetType, req.ID, req.Language)
+		if svcerr != nil {
+			resps.Error(c, svcerr)
+			return
+		}
+		resps.Ok(c, resps.Success, map[string]any{
+			"source_language":        lang,
+			"source_language_manual": manual,
+		})
+	}
+}

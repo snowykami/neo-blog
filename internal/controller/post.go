@@ -120,6 +120,9 @@ func (p *PostController) Neighbors(ctx context.Context, c *app.RequestContext) {
 		resps.Error(c, svcerr)
 		return
 	}
+	if lang := strings.TrimSpace(c.Query("lang")); lang != "" {
+		neighbors = service.ApplyPostNeighborsTranslations(ctx, neighbors, lang)
+	}
 	resps.Ok(c, resps.Success, neighbors)
 }
 
@@ -185,6 +188,9 @@ func (p *PostController) List(ctx context.Context, c *app.RequestContext) {
 		resps.Error(c, svcerr)
 		return
 	}
+	if lang := strings.TrimSpace(req.Lang); lang != "" {
+		posts = service.ApplyPostListTranslations(ctx, posts, lang)
+	}
 	resp := utils.H{"posts": posts, "total": total}
 	// 首页默认列表另外返回置顶文章（列表中已排除它们），total 不含置顶
 	if req.HomeListing() {
@@ -192,6 +198,9 @@ func (p *PostController) List(ctx context.Context, c *app.RequestContext) {
 		if svcerr != nil {
 			resps.Error(c, svcerr)
 			return
+		}
+		if lang := strings.TrimSpace(req.Lang); lang != "" {
+			pinned = service.ApplyPostListTranslations(ctx, pinned, lang)
 		}
 		resp["pinned"] = pinned
 	}
@@ -233,6 +242,9 @@ func (p *PostController) GetPostCards(ctx context.Context, c *app.RequestContext
 	if svcerr != nil {
 		resps.Error(c, svcerr)
 		return
+	}
+	if lang := strings.TrimSpace(req.Lang); lang != "" {
+		cards = service.ApplyPostCardTranslations(ctx, cards, lang)
 	}
 	resps.Ok(c, resps.Success, utils.H{"cards": cards})
 }

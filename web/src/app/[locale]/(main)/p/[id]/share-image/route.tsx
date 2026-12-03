@@ -5,9 +5,11 @@ import { ImageResponse } from 'next/og'
 import QRCode from 'qrcode'
 import { getCachedSiteInfoOrFallback } from '@/api/misc.server'
 import { getPostByIdServer } from '@/api/post.server'
+import { getPublicContentTranslation } from '@/api/translation'
 import { getSharp, IMAGE_RESPONSE_SAFE_MIMES, loadSafeIconSource, MAX_INPUT_PIXELS } from '@/app/api/site-icon/icon-render'
 import { SHARE_CARD_SIZE, ShareCard } from '@/components/blog-post/share-card'
 import { localizePath, routing } from '@/i18n/routing'
+import { localeToTranslationLang } from '@/models/translation'
 import { stripInlineMarkdown } from '@/utils/common/inline-markdown'
 import { getPostUrl } from '@/utils/common/route'
 import { formatDisplayName } from '@/utils/common/username'
@@ -117,9 +119,25 @@ export async function GET(request: Request, { params }: { params: Promise<{ loca
   let pending = inflightRenders.get(cacheKey)
   if (!pending) {
     pending = (async () => {
-      const post = await getPostByIdServer({ id }).then(res => res.data).catch(() => null)
-      const actualVersion = post?.updatedAt ?? ''
-      // 外部传入任意 ?v= 但文章实际未更新时直接复用既有缓存，不重复执行 Satori / Sharp 与外链抓取
+      const rawPost = await getPostByIdServer({ id }).then(res => res.data).catch(() => null)
+      const targetLang = localeToTranslationLang(locale)
+      // 内嵌字体 NotoSansSC 完整支持简/繁/英，不含韩文谚文与部分日文字形；ja/ko 暂回退原文避免渲染豆腐块
+      const shareCardFontSupported = targetLang === 'zh' || targetLang === 'zh-tw' || targetLang === 'en'
+      const translation = rawPost && shareCardFontSupported
+        ? await getPublicContentTranslation('post', rawPost.id, targetLang)
+            .then(res => res.data?.translation ?? null)
+            .catch(() => null)
+        : null
+      const post = rawPost && translation
+        ? {
+            ...rawPost,
+            title: translation.title || rawPost.title,
+            description: translation.description || rawPost.description,
+            excerpt: translation.content ? stripHtmlTags(translation.content) : rawPost.excerpt,
+          }
+        : rawPost
+      const actualVersion = `${rawPost?.updatedAt ?? ''}:${translation?.updatedAt ?? ''}`
+      // 外部传入任意 ?v= 但文章与译文实际未更新时直接复用既有缓存，不重复执行 Satori / Sharp 与外链抓取
       if (cached && actualVersion === cached.actualVersion)
         return cached.body
       const body = await renderShareImage({ id, locale, request, post })
@@ -217,6 +235,39 @@ async function scanTextOf(locale: string) {
 
 function plainText(value?: string | null) {
   return value ? stripInlineMarkdown(value).replace(/\s+/g, ' ').trim() : ''
+}
+
+function stripHtmlTags(html: string): string {
+  const withoutBlocks = html
+    .replace(/<pre\b[^>]*>[\s\S]*?<\/pre>/gi, ' ')
+    .replace(/<code\b[^>]*>[\s\S]*?<\/code>/gi, ' ')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+  const plain = withoutBlocks.replace(/<[^>]+>/g, ' ')
+  return decodeBasicHtmlEntities(plain).replace(/\s+/g, ' ').trim()
+}
+
+function decodeBasicHtmlEntities(input: string): string {
+  return input
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => {
+      const code = Number.parseInt(hex, 16)
+      return Number.isFinite(code) ? String.fromCodePoint(code) : _
+    })
+    .replace(/&#(\d+);/g, (_, dec: string) => {
+      const code = Number.parseInt(dec, 10)
+      return Number.isFinite(code) ? String.fromCodePoint(code) : _
+    })
+    .replace(/&(amp|lt|gt|quot|apos|nbsp);/gi, (match, name: string) => {
+      switch (name.toLowerCase()) {
+        case 'amp': return '&'
+        case 'lt': return '<'
+        case 'gt': return '>'
+        case 'quot': return '"'
+        case 'apos': return '\''
+        case 'nbsp': return ' '
+        default: return match
+      }
+    })
 }
 
 function clip(text: string, max: number) {

@@ -9,8 +9,10 @@ const fetchPostByIdServer = cache(async (id: string): Promise<BaseResponse<Post 
   return res.data
 })
 
-const fetchPostNeighborsServer = cache(async (id: number): Promise<BaseResponse<PostNeighbors>> => {
-  const res = await axiosClient.get(`/post/p/${id}/neighbors`)
+const fetchPostNeighborsServer = cache(async (id: number, lang?: string): Promise<BaseResponse<PostNeighbors>> => {
+  const res = await axiosClient.get(`/post/p/${id}/neighbors`, {
+    params: { lang: lang || undefined },
+  })
   return res.data
 })
 
@@ -30,8 +32,8 @@ export function getPostByIdServer({ id }: { id: string }): Promise<BaseResponse<
 }
 
 /** 前台服务端读取公开文章的上一篇、下一篇与相关推荐（私密或草稿文章 404） */
-export function getPostNeighborsServer({ id }: { id: number }): Promise<BaseResponse<PostNeighbors>> {
-  return fetchPostNeighborsServer(id)
+export function getPostNeighborsServer({ id, lang }: { id: number, lang?: string }): Promise<BaseResponse<PostNeighbors>> {
+  return fetchPostNeighborsServer(id, lang)
 }
 
 // 后台服务端读取文章（编辑页标题、预览）：带当前用户身份，含私密文章与草稿，仅作者本人与管理员；前台页面不要用

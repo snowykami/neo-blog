@@ -13,7 +13,7 @@ import {
   TagsIcon,
 } from 'lucide-react'
 
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import dynamic from 'next/dynamic'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { listPages } from '@/api/page'
@@ -33,6 +33,7 @@ import {
 import { Link, usePathname } from '@/i18n/navigation'
 import { resolvePageNavIcon } from '@/lib/page-icons'
 import { cn } from '@/lib/utils'
+import { localeToTranslationLang } from '@/models/translation'
 import { NAV_PAGES_QUERY, toNavPages } from '@/utils/common/nav-pages'
 import { getPageUrl, mainPath } from '@/utils/common/route'
 import { useInitialNavPages } from './nav-pages-context'
@@ -86,6 +87,7 @@ const NAV_PAGES_REFETCH_INTERVAL_MS = 60_000
 // 导航中展示的自定义页面（只取公开且勾选了「导航展示」的页面，按导航排序升序）：布局在服务端预取并随顶栏渲染（见 api/nav-pages.server.ts）；
 // 没有预取到时挂载后获取。标签页重新可见时再取一次（节流避免频繁切换重复请求），在其他标签页（如后台）修改了页面设置后切回来即可看到
 function useNavPages() {
+  const locale = useLocale()
   const initialPages = useInitialNavPages()
   const [pages, setPages] = useState<PageModel[]>(initialPages ?? [])
   const hasInitial = initialPages !== undefined
@@ -96,7 +98,7 @@ function useNavPages() {
       lastFetchedAtRef.current = Date.now()
     const load = () => {
       lastFetchedAtRef.current = Date.now()
-      listPages(NAV_PAGES_QUERY)
+      listPages({ ...NAV_PAGES_QUERY, lang: localeToTranslationLang(locale) })
         .then((res) => {
           if (!cancelled)
             setPages(toNavPages(res.data.pages))
@@ -114,7 +116,7 @@ function useNavPages() {
       cancelled = true
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
-  }, [hasInitial])
+  }, [hasInitial, locale])
   // 服务端给了新的预取结果（站内跳转后布局重新渲染、router.refresh）时换上
   const [syncedInitial, setSyncedInitial] = useState(initialPages)
   if (initialPages !== syncedInitial) {

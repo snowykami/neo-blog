@@ -34,8 +34,13 @@ export async function getRandomPost(): Promise<BaseResponse<Post>> {
  * 批量读取正文「文章引用」卡片：一次取多篇，避免每张卡片各发一次请求；
  * 当前用户看不到的文章不会返回，由组件显示「内容不可访问」。与后端 service.MaxPostCardIDs 一致，最多 50 个
  */
-export async function getPostCards(ids: number[]): Promise<BaseResponse<{ cards: PostCard[] }>> {
-  const res = await axiosClient.get('/post/cards', { params: { ids: ids.join(',') } })
+export async function getPostCards(ids: number[], lang?: string): Promise<BaseResponse<{ cards: PostCard[] }>> {
+  const res = await axiosClient.get('/post/cards', {
+    params: {
+      ids: ids.join(','),
+      lang: lang || undefined,
+    },
+  })
   return res.data
 }
 
@@ -50,6 +55,7 @@ export async function listPosts({
   category = '',
   userId = 0,
   withPinned = false,
+  lang,
 }: {
   query?: string // 搜索查询，逗号分割
   label?: string // 标签，逗号分割
@@ -58,6 +64,7 @@ export async function listPosts({
   noContent?: boolean // 是否不返回内容，用于只需要列表时
   // 首页列表：没有筛选时另外返回置顶文章（pinned），并从 posts 中排除它们，total 不含置顶；有筛选时后端忽略
   withPinned?: boolean
+  lang?: string // 可选展示语言，存在译文时叠加标题、简介与摘要
 } & PaginationParams): Promise<BaseResponse<{ posts: Post[], total: number, pinned?: Post[] }>> {
   // 前台列表只含公开文章，不论谁在看；后台管理用 listMyPosts / listPostsAdmin
   const res = await axiosClient.get('/post/list', {
@@ -72,6 +79,7 @@ export async function listPosts({
       noContent,
       userId,
       withPinned: withPinned || undefined,
+      lang: lang || undefined,
     },
   })
   return res.data

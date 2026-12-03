@@ -7,7 +7,7 @@ import { parseInlineMarkdown, renderInlineMarkdown } from '@/utils/common/inline
  * - 首帧直接完整渲染摘要文本，立即可读且不拖慢 LCP；
  * - 卡片表面由纯 CSS GPU 合成层单次掠过柔和流光（见 app/styles/prose.css），无 JS 定时器与重排
  */
-export function AISummary({ text, label, className }: { text: string, label: string, className?: string }) {
+export function AISummary({ text, label, textId, className }: { text: string, label: string, textId?: string, className?: string }) {
   const nodes = parseInlineMarkdown(text)
 
   return (
@@ -16,7 +16,7 @@ export function AISummary({ text, label, className }: { text: string, label: str
         <SparklesIcon className="ai-summary-sparkle size-4 shrink-0" aria-hidden />
         {label}
       </div>
-      <p className="pangu-autospace leading-relaxed text-foreground/85">
+      <p id={textId} className="pangu-autospace leading-relaxed text-foreground/85">
         {renderInlineMarkdown(nodes)}
       </p>
     </div>

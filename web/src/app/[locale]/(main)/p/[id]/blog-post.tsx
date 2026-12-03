@@ -1,7 +1,7 @@
 import type { InitialTranslationMeta } from '@/components/blog-post/content-translation-bar.client'
 import type { Post } from '@/models/post'
 import { LockIcon } from 'lucide-react'
-import { getTranslations } from 'next-intl/server'
+import { getLocale, getTranslations } from 'next-intl/server'
 import { Suspense } from 'react'
 import { getCachedSiteInfo } from '@/api/misc.server'
 import { AISummary } from '@/components/blog-post/ai-summary'
@@ -124,11 +124,13 @@ function PostArticle({
 
       {!isDraft && (
         <ContentTranslationBar
+          key={`post-${post.id}-${translation?.targetLang ?? 'orig'}`}
           targetType="post"
           targetId={post.id}
           containerId="blog-content"
           titleId="post-title"
           descriptionId="post-description"
+          sourceLanguage={post.language}
           initialTranslation={translation}
         />
       )}
@@ -153,7 +155,7 @@ function PostArticle({
 
       {/* 摘要：AI 生成的摘要采用纯服务端直出卡片 + 轻流光点缀，手写描述保持原样式 */}
       {post.description && (post.descriptionByAi
-        ? <AISummary text={post.description} label={labels.aiSummary} className="mb-6" />
+        ? <AISummary text={post.description} label={labels.aiSummary} textId="post-description" className="mb-6" />
         : <p id="post-description" className="pangu-autospace mb-6 text-foreground/75">{post.description}</p>)}
 
       {/* 文章内容 - 网页字体、当前正文主题与 KaTeX 公式样式按需提升至 head；正文多媒体、代码高亮与组件岛受客户端文章 LRU 托管，滑出最近窗口且隐藏时主动卸载释放内存 */}
@@ -215,8 +217,9 @@ function LikeButtonSkeleton() {
 // isDraft：后台预览（/console/posts/preview/[id]）渲染草稿正文，不上报访问、不显示分享；前台文章页不传
 export async function BlogPost({ post, isDraft = false, translation = null }: { post: Post, isDraft?: boolean, translation?: InitialTranslationMeta | null }) {
   const content = (isDraft ? post.draftContent : post.content) || ''
+  const locale = await getLocale()
   // 立即并发启动相邻文章查询、站点配置读取与多语言表加载；neighbors 挂 .catch 防止首个 Promise.all 异常时产生未捕获拒绝
-  const neighborsPromise = isDraft ? Promise.resolve(null) : getCachedPostNeighbors(post.id).catch(() => null)
+  const neighborsPromise = isDraft ? Promise.resolve(null) : getCachedPostNeighbors(post.id, locale).catch(() => null)
   const [commonT, codeBlockT, siteInfo] = await Promise.all([
     getTranslations('Common'),
     getTranslations('CodeBlock'),

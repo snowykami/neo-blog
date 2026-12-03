@@ -59,8 +59,10 @@ type PostDto struct {
 	// 置顶到首页：Pinned 为此刻是否置顶（已置顶且未到期）；PinnedUntil 为空表示不自动取消
 	Pinned bool `json:"pinned"`
 	// AI 摘要相关
-	DescriptionByAI bool `json:"description_by_ai"` // 当前摘要由 AI 生成且未被修改
-	AISummaryStale  bool `json:"ai_summary_stale"`  // 正文在生成摘要后有更新，建议重新生成
+	DescriptionByAI bool   `json:"description_by_ai"`          // 当前摘要由 AI 生成且未被修改
+	AISummaryStale  bool   `json:"ai_summary_stale"`           // 正文在生成摘要后有更新，建议重新生成
+	Language        string `json:"language,omitempty"`         // 文章原文语言代码（zh / zh-tw / en / ja / ko）
+	LanguageManual  bool   `json:"language_manual,omitempty"`  // 是否由作者手动指定原文语言
 }
 
 // PostStatsDto 文章的计数：前台页面缓存的是快照，浏览器进入文章页后用它补上最新值
@@ -124,6 +126,7 @@ type ListPostReq struct {
 	Query    string `query:"query"` // 搜索查询
 	Label    string `query:"label"`
 	Category string `query:"category"`
+	Lang     string `query:"lang" json:"-"` // 可选：目标展示语言，存在对应译文时叠加标题、简介与摘要（不进入原文列表缓存键）
 	PaginationParams
 	UserID    uint `query:"user_id"`                    // 用户ID，管理员可查看指定用户的文章
 	NoContent bool `query:"no_content" default:"false"` // 是否不返回内容，用于只需要列表时
@@ -146,7 +149,8 @@ type ListPostResp struct {
 // PostCardReq 正文「文章引用」卡片的批量查询，ids 为逗号分隔的文章 ID
 // 一篇正文可能引用多篇文章，前端合并成一次请求，避免每张卡片各取一次
 type PostCardReq struct {
-	IDs string `query:"ids"` // 文章 ID，逗号分隔
+	IDs  string `query:"ids"`  // 文章 ID，逗号分隔
+	Lang string `query:"lang"` // 可选：目标展示语言，存在对应译文时叠加标题与简介
 }
 
 // PostCardDto 正文「文章引用」卡片所需的数据：不含正文、草稿与背景，

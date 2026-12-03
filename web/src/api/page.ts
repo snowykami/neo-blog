@@ -28,11 +28,13 @@ export async function listPages({
   noContent = false,
   onlyNav = false,
   userId = 0,
+  lang,
 }: {
   query?: string
   noContent?: boolean
   onlyNav?: boolean
   userId?: number
+  lang?: string
 } & PaginationParams): Promise<BaseResponse<{ pages: PageModel[], total: number }>> {
   const res = await axiosClient.get('/page/list', {
     params: {
@@ -44,6 +46,7 @@ export async function listPages({
       noContent,
       onlyNav,
       userId,
+      lang: lang || undefined,
     },
   })
   return res.data

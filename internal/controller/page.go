@@ -2,6 +2,7 @@ package v1
 
 import (
 	"context"
+	"strings"
 
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/cloudwego/hertz/pkg/common/utils"
@@ -95,6 +96,9 @@ func (p *pageType) List(ctx context.Context, c *app.RequestContext) {
 	if svcerr != nil {
 		resps.Error(c, svcerr)
 		return
+	}
+	if lang := strings.TrimSpace(req.Lang); lang != "" {
+		pages = service.ApplyPageListTranslations(ctx, pages, lang)
 	}
 	resps.Ok(c, resps.Success, utils.H{"pages": pages, "total": total})
 }

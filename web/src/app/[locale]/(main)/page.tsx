@@ -14,6 +14,7 @@ import { resolveRouteLocale } from '@/i18n/routing'
 import { CacheTag, skipBackendAtBuild } from '@/lib/cache-tags'
 import { buildPublicPageMetadata, resolveHomeSeoDescription, resolveHomeSeoTitle } from '@/lib/seo'
 import { OrderBy } from '@/models/common'
+import { localeToTranslationLang } from '@/models/translation'
 import { absoluteSiteUrl } from '@/utils/common/siteinfo'
 import BlogHome from './blog-home'
 import { blogHomeQueryKey } from './blog-home-query'
@@ -45,11 +46,11 @@ export async function generateMetadata(): Promise<Metadata> {
 
 // 默认视图（第一页、不筛选）的文章列表跨请求缓存：最新与热门各自成键，文章、分类、标签变化时 posts 标签失效。
 // 带筛选、翻页、搜索的组合由客户端地址参数接管（见 BlogHomeQueryBridge），避免阻塞首页完整静态 HTML 直出
-async function loadDefaultPosts(pageSize: number, orderBy: OrderBy) {
+async function loadDefaultPosts(pageSize: number, orderBy: OrderBy, lang: string) {
   'use cache'
   cacheLife('site')
   cacheTag(CacheTag.Posts)
-  return listPosts({ page: 1, orderBy, size: pageSize, desc: true, withPinned: true }).then(res => res.data)
+  return listPosts({ page: 1, orderBy, size: pageSize, desc: true, withPinned: true, lang }).then(res => res.data)
 }
 
 // 列表只展示摘要（作者描述 → 后端纯文本摘要 → 正文兜底，见 post-list.tsx）：已经有描述或摘要时去掉截断的正文 HTML，
@@ -64,9 +65,10 @@ export default async function Page() {
   skipBackendAtBuild()
   const siteInfo = await getCachedSiteInfo()
   const pageSize = siteInfo.postsPerPage || 9
+  const lang = localeToTranslationLang(locale)
   const [sidebarData, defaultData, routeT] = await Promise.all([
     getCachedSidebarData(),
-    loadDefaultPosts(pageSize, OrderBy.CreatedAt),
+    loadDefaultPosts(pageSize, OrderBy.CreatedAt, lang),
     getTranslations('Route'),
   ])
   const initialData: BlogHomeInitialData = {

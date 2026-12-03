@@ -16,6 +16,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useSiteInfo } from '@/contexts/site-info-context'
 import { localizePath } from '@/i18n/routing'
 import { OrderBy } from '@/models/common'
+import { localeToTranslationLang } from '@/models/translation'
 import { parseHighlightTerms } from '@/utils/common/highlight'
 import {
   blogHomeQueryKey,
@@ -120,7 +121,7 @@ export default function BlogHome({ initialData }: { initialData?: BlogHomeInitia
   // 置顶文章：只在没有筛选时由接口返回，显示在第一页最上方；它们不在 posts 里，也不计入 totalPosts
   const [pinnedPosts, setPinnedPosts] = useState<Post[]>(() => seed?.pinned ?? [])
   // 记录当前 state 中已就绪的查询键：Activity 从隐藏恢复显示时若键未变则直接保留现有 DOM，不闪骨架也不丢滚动位置
-  const loadedKeyRef = useRef<string | undefined>(seed ? currentQueryKey : undefined)
+  const loadedKeyRef = useRef<string | undefined>(seed ? `${locale}:${currentQueryKey}` : undefined)
   // 服务端预取的首屏默认数据跨筛选保留在 ref 中（仅后台刷新 initialData 引用变化时更新），清除筛选回到默认页可直接复用
   const serverDataRef = useRef(initialData)
   const pendingServerRefreshRef = useRef(false)
@@ -148,6 +149,7 @@ export default function BlogHome({ initialData }: { initialData?: BlogHomeInitia
         orderBy: OrderBy.Heat,
         desc: true,
         withPinned: true,
+        lang: localeToTranslationLang(locale),
       })
       return {
         cacheKey: heatSnapKey,
@@ -170,11 +172,12 @@ export default function BlogHome({ initialData }: { initialData?: BlogHomeInitia
         query: next.query,
         orderBy: next.tab,
       })
-      if (nextKey !== loadedKeyRef.current) {
+      const nextLoadedKey = `${locale}:${nextKey}`
+      if (nextLoadedKey !== loadedKeyRef.current) {
         const srv = serverDataRef.current
         if (srv && srv.key === nextKey) {
           ++requestSeqRef.current
-          loadedKeyRef.current = nextKey
+          loadedKeyRef.current = nextLoadedKey
           setPosts(srv.posts)
           setTotalPosts(srv.total)
           setPinnedPosts(srv.pinned ?? [])
@@ -185,7 +188,7 @@ export default function BlogHome({ initialData }: { initialData?: BlogHomeInitia
           const snap = readFreshHomeSnapshot(buildHomeSnapshotKey({ locale, size: pageSize, queryKey: nextKey }))
           if (snap) {
             ++requestSeqRef.current
-            loadedKeyRef.current = nextKey
+            loadedKeyRef.current = nextLoadedKey
             setPosts(snap.posts)
             setTotalPosts(snap.total)
             setPinnedPosts(snap.pinned)
@@ -261,11 +264,12 @@ export default function BlogHome({ initialData }: { initialData?: BlogHomeInitia
     const snapshotKey = buildHomeSnapshotKey({ locale, size, queryKey: key })
     const data = serverDataRef.current
 
+    const loadedKey = `${locale}:${key}`
     // 命中服务端预取的默认页数据（含首次挂载、清除筛选回到首页、router.refresh 更新）
     if (data && data.key === key && !forceRetry) {
-      if (loadedKeyRef.current !== key || forceServerRefresh) {
+      if (loadedKeyRef.current !== loadedKey || forceServerRefresh) {
         ++requestSeqRef.current
-        loadedKeyRef.current = key
+        loadedKeyRef.current = loadedKey
         setPosts(data.posts)
         setTotalPosts(data.total)
         setPinnedPosts(data.pinned ?? [])
@@ -283,13 +287,13 @@ export default function BlogHome({ initialData }: { initialData?: BlogHomeInitia
     }
 
     // Activity 从隐藏恢复显示时若当前查询的数据已在状态中且未强制刷新，直接保留现有列表与滚动位置
-    if (loadedKeyRef.current === key && !forceRetry && !forceServerRefresh)
+    if (loadedKeyRef.current === loadedKey && !forceRetry && !forceServerRefresh)
       return
 
     const cached = !forceRetry && !forceServerRefresh ? readFreshHomeSnapshot(snapshotKey) : null
     if (cached) {
       ++requestSeqRef.current
-      loadedKeyRef.current = key
+      loadedKeyRef.current = loadedKey
       setPosts(cached.posts)
       setTotalPosts(cached.total)
       setPinnedPosts(cached.pinned)
@@ -301,6 +305,7 @@ export default function BlogHome({ initialData }: { initialData?: BlogHomeInitia
     setLoading(true)
     setLoadError(false)
     const retryEpoch = getHomeSnapshotEpoch()
+    const lang = localeToTranslationLang(locale)
     const runFetch = forceRetry
       ? listPosts({
           page,
@@ -311,6 +316,7 @@ export default function BlogHome({ initialData }: { initialData?: BlogHomeInitia
           label: labelSlug || undefined,
           category: categorySlug || undefined,
           withPinned: true,
+          lang,
         }).then(res => writeHomeSnapshot({
           cacheKey: snapshotKey,
           key,
@@ -335,6 +341,7 @@ export default function BlogHome({ initialData }: { initialData?: BlogHomeInitia
             label: labelSlug || undefined,
             category: categorySlug || undefined,
             withPinned: true,
+            lang,
           })
           return {
             cacheKey: snapshotKey,
@@ -349,7 +356,7 @@ export default function BlogHome({ initialData }: { initialData?: BlogHomeInitia
       .then((entry) => {
         if (seq !== requestSeqRef.current)
           return
-        loadedKeyRef.current = key
+        loadedKeyRef.current = loadedKey
         setPosts(entry.posts)
         setTotalPosts(entry.total)
         setPinnedPosts(entry.pinned)

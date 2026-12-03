@@ -49,6 +49,25 @@ func (r *contentTranslationRepo) ListLanguagesByTarget(ctx context.Context, targ
 	return langs, err
 }
 
+// MapByTargets 批量查询一组目标在指定语言下的已缓存译文（单次 IN 查询，零 N+1）
+func (r *contentTranslationRepo) MapByTargets(ctx context.Context, targetType string, targetIDs []uint, targetLang string) (map[uint]model.ContentTranslation, error) {
+	result := make(map[uint]model.ContentTranslation)
+	if len(targetIDs) == 0 || targetLang == "" {
+		return result, nil
+	}
+	var rows []model.ContentTranslation
+	err := DB(ctx).
+		Where("target_type = ? AND target_lang = ? AND target_id IN ?", targetType, targetLang, targetIDs).
+		Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		result[row.TargetID] = row
+	}
+	return result, nil
+}
+
 // Upsert 新增或覆盖指定目标与语言的译文
 func (r *contentTranslationRepo) Upsert(ctx context.Context, row *model.ContentTranslation) error {
 	return DB(ctx).Clauses(clause.OnConflict{

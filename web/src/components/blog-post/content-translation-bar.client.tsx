@@ -28,6 +28,7 @@ interface ContentTranslationBarProps {
   containerId: string
   titleId: string
   descriptionId?: string
+  sourceLanguage?: string
   initialTranslation?: InitialTranslationMeta | null
   className?: string
 }
@@ -49,6 +50,7 @@ export function ContentTranslationBar({
   containerId,
   titleId,
   descriptionId,
+  sourceLanguage,
   initialTranslation = null,
   className,
 }: ContentTranslationBarProps) {
@@ -72,7 +74,7 @@ export function ContentTranslationBar({
       titleEl.textContent = snap.title
     if (descriptionId) {
       const descEl = getVisibleElementById(descriptionId)
-      if (descEl && snap.description)
+      if (descEl)
         descEl.textContent = snap.description
     }
     const contentEl = getVisibleElementById(containerId)
@@ -148,10 +150,9 @@ export function ContentTranslationBar({
         toast.info(t('same_language'))
         return
       }
-      const safeHtml = await renderSafeContentHtmlAction(
-        data.content || originalRef.current.html,
-        codeBlockT('copy'),
-      )
+      const safeHtml = data.content
+        ? await renderSafeContentHtmlAction(data.content, codeBlockT('copy'))
+        : originalRef.current.html
       const snap: DomSnapshot = {
         title: data.title || originalRef.current.title,
         description: data.description || originalRef.current.description,
@@ -175,11 +176,14 @@ export function ContentTranslationBar({
     }
   }, [activeMeta, applySnapshot, captureCurrent, codeBlockT, showingTranslated, t, targetId, targetLang, targetType])
 
+  const isSameSourceLang = Boolean(sourceLanguage && sourceLanguage === targetLang)
   const canTrigger = Boolean(
-    siteInfo.contentTranslationEnabled && (user || siteInfo.contentTranslationAllowAnonymous),
+    !isSameSourceLang
+    && siteInfo.contentTranslationEnabled
+    && (user || siteInfo.contentTranslationAllowAnonymous),
   )
 
-  if (!activeMeta && !canTrigger)
+  if (isSameSourceLang || (!activeMeta && !canTrigger))
     return null
 
   const langLabel = formatTranslationLangName(activeMeta?.targetLang ?? targetLang, locale)

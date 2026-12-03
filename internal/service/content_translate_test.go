@@ -197,3 +197,80 @@ func TestParseContentTranslateBatchJSONAndSanitizeHTML(t *testing.T) {
 		t.Fatalf("safe paragraph should be preserved: %s", clean)
 	}
 }
+
+func TestDetectContentLanguageAndBatchOverlay(t *testing.T) {
+	if got := model.DetectContentLanguage("理解网络的分层模型", "<p>这是一篇中文技术文章。</p><pre><code>func main() {}</code></pre>"); got != "zh" {
+		t.Fatalf("expected zh, got %q", got)
+	}
+	// 纯简体句含「什、以、因、所、有」不得误判为 zh-tw
+	if got := model.DetectContentLanguage("为什么所有用户都可以拥有自己的空间", "<p>因为所以所有用户都可以拥有。</p>"); got != "zh" {
+		t.Fatalf("expected zh for simplified sentence, got %q", got)
+	}
+	// 中文标题 + 全篇自定义组件/URL 链接不得误判为 en
+	if got := model.DetectContentLanguage("台湾歌曲测试", `<div data-component="neteaseSong"><p><a href="https://music.163.com/#/song?id=12345">music.163.com/#/song?id=12345</a></p></div>`); got != "zh" {
+		t.Fatalf("expected zh for chinese title with component urls, got %q", got)
+	}
+	if got := model.DetectContentLanguage("How to Fix Any Bug", "<p>Debugging is a systematic process for finding root causes.</p>"); got != "en" {
+		t.Fatalf("expected en, got %q", got)
+	}
+	if got := model.DetectContentLanguage("日本語の記事", "<p>これはテストのための記事です。</p>"); got != "ja" {
+		t.Fatalf("expected ja, got %q", got)
+	}
+	if got := model.DetectContentLanguage("한국어 테스트", "<p>이것은 테스트 게시글입니다.</p>"); got != "ko" {
+		t.Fatalf("expected ko, got %q", got)
+	}
+
+	_, adminCtx, _, samplePost, _ := setupEditTest(t)
+	configureTestAI(t)
+	if err := repo.KV.SetKV("ai_content_translation_enabled", true); err != nil {
+		t.Fatalf("set kv: %v", err)
+	}
+	s := NewContentTranslateService()
+
+	// 手动指定原文语言为 en 后，rememberContentLanguage 不得覆盖
+	lang, manual, svcerr := s.UpdateSourceLanguage(adminCtx, constant.TargetTypePost, samplePost.ID, "en")
+	if svcerr != nil || lang != "en" || !manual {
+		t.Fatalf("UpdateSourceLanguage failed: lang=%q manual=%v err=%v", lang, manual, svcerr)
+	}
+	rememberContentLanguage(constant.TargetTypePost, samplePost.ID, "zh")
+	var reloaded model.Post
+	if err := repo.GetDB().First(&reloaded, samplePost.ID).Error; err != nil {
+		t.Fatalf("reload post: %v", err)
+	}
+	if reloaded.Language != "en" || !reloaded.LanguageManual {
+		t.Fatalf("manual language should not be overwritten, got %q manual=%v", reloaded.Language, reloaded.LanguageManual)
+	}
+
+	// 保存一份英文译文并验证列表 / 上下篇 / 卡片批量叠加不污染原指针对象
+	if _, svcerr := s.SaveManual(adminCtx, constant.TargetTypePost, &dto.SaveContentTranslationReq{
+		ID:          samplePost.ID,
+		TargetLang:  "en",
+		SourceLang:  "zh",
+		Title:       "Translated Title",
+		Description: "Translated Desc",
+		Content:     "<p>Translated excerpt body</p>",
+	}); svcerr != nil {
+		t.Fatalf("SaveManual failed: %v", svcerr)
+	}
+
+	orig := &dto.PostDto{ID: samplePost.ID, PostBaseDto: dto.PostBaseDto{Title: "原标题", Description: "原简介"}}
+	overlaid := ApplyPostListTranslations(context.Background(), []*dto.PostDto{orig}, "en")
+	if overlaid[0].Title != "Translated Title" || overlaid[0].Description != "Translated Desc" {
+		t.Fatalf("expected overlaid post dto, got %+v", overlaid[0])
+	}
+	if orig.Title != "原标题" {
+		t.Fatalf("original cached pointer should not be mutated")
+	}
+
+	neighbors := &dto.PostNeighborsResp{
+		Prev:    &dto.PostNeighborItemDto{ID: samplePost.ID, Title: "原标题"},
+		Related: []dto.PostNeighborItemDto{{ID: samplePost.ID, Title: "原标题"}},
+	}
+	overlaidN := ApplyPostNeighborsTranslations(context.Background(), neighbors, "en")
+	if overlaidN.Prev.Title != "Translated Title" || overlaidN.Related[0].Title != "Translated Title" {
+		t.Fatalf("expected overlaid neighbors, got %+v", overlaidN)
+	}
+	if neighbors.Prev.Title != "原标题" {
+		t.Fatalf("original neighbors cache should not be mutated")
+	}
+}

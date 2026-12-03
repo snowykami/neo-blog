@@ -128,11 +128,13 @@ export async function PageView({ page, isDraft = false, locale, translation = nu
         <div className="mb-6 border-b border-dashed border-foreground/10" />
         {!isDraft && (
           <ContentTranslationBar
+            key={`page-${page.id}-${translation?.targetLang ?? 'orig'}`}
             targetType="page"
             targetId={page.id}
             containerId="page-content"
             titleId="page-title"
             descriptionId="page-description"
+            sourceLanguage={page.language}
             initialTranslation={translation}
           />
         )}

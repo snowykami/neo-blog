@@ -52,12 +52,12 @@ export async function getCanonicalPost(id: string, locale: string): Promise<Post
 
 const EMPTY_NEIGHBORS: PostNeighbors = { prev: null, next: null, related: [] }
 
-async function loadPostNeighbors(postId: number): Promise<PostNeighbors> {
+async function loadPostNeighbors(postId: number, lang: string): Promise<PostNeighbors> {
   'use cache'
   cacheLife('detail')
   cacheTag(CacheTag.Posts)
   try {
-    return (await getPostNeighborsServer({ id: postId })).data ?? EMPTY_NEIGHBORS
+    return (await getPostNeighborsServer({ id: postId, lang })).data ?? EMPTY_NEIGHBORS
   }
   catch (error) {
     if (!isNotFoundLikeError(error))
@@ -67,9 +67,9 @@ async function loadPostNeighbors(postId: number): Promise<PostNeighbors> {
   }
 }
 
-export const getCachedPostNeighbors = cache((postId: number) => {
+export const getCachedPostNeighbors = cache((postId: number, locale: string) => {
   skipBackendAtBuild()
-  return loadPostNeighbors(postId)
+  return loadPostNeighbors(postId, localeToTranslationLang(locale))
 })
 
 async function loadPostTranslation(postId: number, lang: string): Promise<ContentTranslation | null> {

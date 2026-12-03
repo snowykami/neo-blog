@@ -58,6 +58,10 @@ type Post struct {
 	DraftVersion uint64 `gorm:"not null;default:0"`
 	// HasDraft 是否存在尚未发布的草稿改动，保存时自动计算，避免列表与仪表盘对比大文本列
 	HasDraft bool `gorm:"not null;default:false"`
+	// Language 文章原文语言代码（zh / zh-tw / en / ja / ko），用于同语言隐藏翻译按钮；
+	// LanguageManual 为 true 表示作者在编辑器中手动锁定，不被自动检测或 AI 回写覆盖
+	Language       string `gorm:"type:varchar(16);default:''"`
+	LanguageManual bool   `gorm:"not null;default:false"`
 }
 
 // IsPublic 文章是否已在前台公开可见（非私密且已完成首次发布）
@@ -79,11 +83,14 @@ func PostExcerpt(content string) string {
 	return utils.HTMLExcerpt(content, PostExcerptRunes)
 }
 
-// BeforeSave 保存时同步正文哈希、纯文本摘要与草稿未发布状态
+// BeforeSave 保存时同步正文哈希、纯文本摘要、草稿未发布状态与自动语言检测
 func (p *Post) BeforeSave(tx *gorm.DB) error {
 	p.ContentHash = HashContent(p.Content)
 	p.Excerpt = PostExcerpt(p.Content)
 	p.HasDraft = p.DraftContent != nil && *p.DraftContent != "" && *p.DraftContent != p.Content
+	if !p.LanguageManual && p.Language == "" && (p.Title != "" || p.Content != "") {
+		p.Language = DetectContentLanguage(p.Title, p.Content)
+	}
 	return nil
 }
 
@@ -158,6 +165,17 @@ func (p *Post) ToDto() *dto.PostDto {
 		AISummaryStale:  p.AISummaryStale(),
 		AISummaryAt:     p.AISummaryAt,
 		DraftVersion:    p.DraftVersion,
+		Language: func() string {
+			if p.Language != "" {
+				return p.Language
+			}
+			body := p.Content
+			if body == "" {
+				body = p.Excerpt
+			}
+			return DetectContentLanguage(p.Title, body)
+		}(),
+		LanguageManual: p.LanguageManual,
 	}
 }
 

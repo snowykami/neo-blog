@@ -2692,7 +2692,15 @@
         "validation_empty": "Translated title and content cannot both be empty",
         "batch_partial": "Batch translation finished: {ok} succeeded, {failed} failed",
         "delete_confirm_title": "Delete translation",
-        "delete_confirm_desc": "Are you sure you want to delete the {lang} translation? Manual edits cannot be undone."
+        "delete_confirm_desc": "Are you sure you want to delete the {lang} translation? Manual edits cannot be undone.",
+        "source_lang_label": "Source Language",
+        "source_lang_auto": "Auto-detect",
+        "source_lang_auto_detected": "Auto-detected as {lang} (also refined on translation or AI summary)",
+        "source_lang_auto_unknown": "Not detected yet; will be detected automatically once published",
+        "source_lang_manual_hint": "Manually pinned; auto-detection will not overwrite it",
+        "source_lang_saved": "Source language updated",
+        "source_lang_failed": "Failed to update source language",
+        "badge_source_lang": "Source"
       }
     },
     "menu": {

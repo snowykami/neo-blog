@@ -163,6 +163,9 @@ func updatePageTx(tx *gorm.DB, page *model.Page, columns []string) error {
 	if slices.Contains(columns, "content") || slices.Contains(columns, "draft_content") {
 		selected = append(selected, "has_draft")
 	}
+	if (slices.Contains(columns, "content") || slices.Contains(columns, "title")) && !page.LanguageManual && page.Language == "" {
+		selected = append(selected, "language")
+	}
 	return tx.Model(page).Omit(omitted...).Select(selected).Updates(page).Error
 }
 

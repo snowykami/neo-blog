@@ -2692,7 +2692,15 @@
         "validation_empty": "翻訳タイトルと本文の両方を空にはできません",
         "batch_partial": "一括翻訳が完了しました：成功 {ok} 件、失敗 {failed} 件",
         "delete_confirm_title": "翻訳を削除",
-        "delete_confirm_desc": "{lang} の翻訳を削除しますか？手動編集した内容は元に戻せません。"
+        "delete_confirm_desc": "{lang} の翻訳を削除しますか？手動編集した内容は元に戻せません。",
+        "source_lang_label": "原文の言語",
+        "source_lang_auto": "自動判定",
+        "source_lang_auto_detected": "自動判定：{lang}（翻訳や AI 要約生成時にも自動更新されます）",
+        "source_lang_auto_unknown": "未判定です。公開後または要約生成時に自動で判定されます",
+        "source_lang_manual_hint": "手動で固定済み（自動判定で上書きされません）",
+        "source_lang_saved": "原文の言語を更新しました",
+        "source_lang_failed": "原文の言語の更新に失敗しました",
+        "badge_source_lang": "原文"
       }
     },
     "menu": {

@@ -9,6 +9,7 @@ import { PostList } from '@/components/blog-home/post-list'
 import { PaginationController } from '@/components/common/pagination'
 import { localizePath } from '@/i18n/routing'
 import { OrderBy } from '@/models/common'
+import { localeToTranslationLang } from '@/models/translation'
 
 function CategoryPageQueryBridge({
   onSync,
@@ -61,7 +62,7 @@ export function CategoryPostsClient({
   const pendingRetryRef = useRef(false)
 
   const pageRef = useRef(1)
-  const loadedKeyRef = useRef<string>(`${slug}:1`)
+  const loadedKeyRef = useRef<string>(`${locale}:${slug}:1`)
   const setUrlPageRef = useRef<((page: number | null) => unknown) | null>(null)
   const reqSeqRef = useRef(0)
   const serverPostsRef = useRef(initialPosts)
@@ -73,19 +74,19 @@ export function CategoryPostsClient({
     loadedKeyRef.current = ''
     if (pageRef.current === 1) {
       ++reqSeqRef.current
-      loadedKeyRef.current = `${slug}:1`
+      loadedKeyRef.current = `${locale}:${slug}:1`
       setPosts(initialPosts)
       setTotal(initialTotal)
       setLoadError(false)
       setLoading(false)
     }
-  }, [initialPosts, initialTotal, slug])
+  }, [initialPosts, initialTotal, locale, slug])
 
   const applyNextPage = useCallback((nextPage: number) => {
     if (pageRef.current !== nextPage) {
       pageRef.current = nextPage
       setPage(prev => (prev === nextPage ? prev : nextPage))
-      const nextKey = `${slug}:${nextPage}`
+      const nextKey = `${locale}:${slug}:${nextPage}`
       if (nextKey !== loadedKeyRef.current) {
         if (nextPage === 1) {
           ++reqSeqRef.current
@@ -112,7 +113,7 @@ export function CategoryPostsClient({
       return
     const forceRetry = pendingRetryRef.current
     pendingRetryRef.current = false
-    const key = `${slug}:${page}`
+    const key = `${locale}:${slug}:${page}`
     if (page === 1 && !forceRetry) {
       if (loadedKeyRef.current !== key) {
         ++reqSeqRef.current
@@ -131,12 +132,14 @@ export function CategoryPostsClient({
     const seq = ++reqSeqRef.current
     setLoading(true)
     setLoadError(false)
+    const lang = localeToTranslationLang(locale)
     listPosts({
       page,
       size: pageSize,
       category: slug,
       orderBy: OrderBy.CreatedAt,
       desc: true,
+      lang,
     })
       .then((res) => {
         if (seq !== reqSeqRef.current)
@@ -152,7 +155,7 @@ export function CategoryPostsClient({
         setLoadError(true)
         setLoading(false)
       })
-  }, [initialPosts, initialTotal, page, pageSize, querySynced, reloadKey, slug])
+  }, [initialPosts, initialTotal, locale, page, pageSize, querySynced, reloadKey, slug])
 
   return (
     <>

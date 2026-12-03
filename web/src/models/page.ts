@@ -73,4 +73,6 @@ export interface PageModel {
   htmlBundle?: PageHtmlBundle | null // 仅单页详情返回，未上传时为空
   createdAt: string
   updatedAt: string
+  language?: string
+  languageManual?: boolean
 }

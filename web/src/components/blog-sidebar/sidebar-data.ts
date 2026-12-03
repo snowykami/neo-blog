@@ -2,6 +2,7 @@ import type { SidebarCard } from './sidebar-cards'
 import type { Label } from '@/models/label'
 import type { MisskeyFeed } from '@/models/misskey'
 import type { Post } from '@/models/post'
+import { getLocale } from 'next-intl/server'
 import { cacheLife, cacheTag } from 'next/cache'
 import { getLabels } from '@/api/label'
 import { getCachedSiteInfo } from '@/api/misc.server'
@@ -9,6 +10,7 @@ import { getMisskeyFeed } from '@/api/misskey'
 import { listPosts } from '@/api/post'
 import { CacheTag, skipBackendAtBuild } from '@/lib/cache-tags'
 import { OrderBy } from '@/models/common'
+import { localeToTranslationLang } from '@/models/translation'
 import { getSidebarCards } from './sidebar-cards'
 
 export interface SidebarInitialData {
@@ -18,11 +20,11 @@ export interface SidebarInitialData {
   misskeyFeed?: MisskeyFeed
 }
 
-async function loadSidebarPosts(orderBy: OrderBy.Heat | OrderBy.CreatedAt): Promise<Post[]> {
+async function loadSidebarPosts(orderBy: OrderBy.Heat | OrderBy.CreatedAt, lang: string): Promise<Post[]> {
   'use cache'
   cacheLife('site')
   cacheTag(CacheTag.Posts)
-  const res = await listPosts({ orderBy, page: 1, size: 5, desc: true, noContent: true })
+  const res = await listPosts({ orderBy, page: 1, size: 5, desc: true, noContent: true, lang })
   return res.data.posts ?? []
 }
 
@@ -55,7 +57,8 @@ async function loadSidebarMisskey(): Promise<MisskeyFeed | undefined> {
  */
 export async function getCachedSidebarData(exclude?: SidebarCard['type'][]): Promise<SidebarInitialData> {
   skipBackendAtBuild()
-  const siteInfo = await getCachedSiteInfo()
+  const [siteInfo, locale] = await Promise.all([getCachedSiteInfo(), getLocale()])
+  const lang = localeToTranslationLang(locale)
   const types = new Set(
     getSidebarCards(siteInfo)
       .filter(card => !exclude?.includes(card.type))
@@ -63,8 +66,8 @@ export async function getCachedSidebarData(exclude?: SidebarCard['type'][]): Pro
   )
 
   const [hotPosts, latestPosts, labels, misskeyFeed] = await Promise.all([
-    types.has('hot_posts') ? loadSidebarPosts(OrderBy.Heat).catch(() => undefined) : Promise.resolve(undefined),
-    types.has('latest_posts') ? loadSidebarPosts(OrderBy.CreatedAt).catch(() => undefined) : Promise.resolve(undefined),
+    types.has('hot_posts') ? loadSidebarPosts(OrderBy.Heat, lang).catch(() => undefined) : Promise.resolve(undefined),
+    types.has('latest_posts') ? loadSidebarPosts(OrderBy.CreatedAt, lang).catch(() => undefined) : Promise.resolve(undefined),
     types.has('labels') ? loadSidebarLabels().catch(() => undefined) : Promise.resolve(undefined),
     types.has('misskey') ? loadSidebarMisskey().catch(() => undefined) : Promise.resolve(undefined),
   ])

@@ -58,8 +58,9 @@ func registerPostRoutes(group *route.RouterGroup) {
 		postGroupWithAuth.POST("/p/:id/ai-write", controller.AIWrite.Stream(constant.TargetTypePost))
 		postGroupWithAuth.POST("/p/:id/ai-titles", controller.AIWrite.Titles(constant.TargetTypePost))
 		postGroupWithAuth.POST("/p/:id/ai-taxonomy", controller.AIWrite.Taxonomy)
-		// 多语言译文：列表、AI 生成/重翻、人工精修保存、删除
+		// 多语言译文：列表、原文语言设置、AI 生成/重翻、人工精修保存、删除
 		postGroupWithAuth.GET("/p/:id/translations", controller.ContentTranslation.ListForEdit(constant.TargetTypePost))
+		postGroupWithAuth.PUT("/p/:id/translations/source-language", controller.ContentTranslation.UpdateSourceLanguage(constant.TargetTypePost))
 		postGroupWithAuth.POST("/p/:id/translations/:lang/ai", controller.ContentTranslation.GenerateForEdit(constant.TargetTypePost))
 		postGroupWithAuth.PUT("/p/:id/translations/:lang", controller.ContentTranslation.SaveManual(constant.TargetTypePost))
 		postGroupWithAuth.DELETE("/p/:id/translations/:lang", controller.ContentTranslation.DeleteForEdit(constant.TargetTypePost))

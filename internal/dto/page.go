@@ -34,8 +34,10 @@ type PageDto struct {
 	ID     uint `json:"id"`
 	UserID uint `json:"user_id"`
 	// 草稿版本号，只随草稿一起返回给作者与管理员；保存正文时作为 base_draft_version 传回
-	DraftVersion uint64 `json:"draft_version,omitempty"`
-	HasDraft     bool   `json:"has_draft,omitempty"`
+	DraftVersion   uint64 `json:"draft_version,omitempty"`
+	HasDraft       bool   `json:"has_draft,omitempty"`
+	Language       string `json:"language,omitempty"`
+	LanguageManual bool   `json:"language_manual,omitempty"`
 }
 
 type CreateOrUpdatePageReq struct {
@@ -66,6 +68,7 @@ type CreateOrUpdatePageReq struct {
 
 type ListPageReq struct {
 	Query string `query:"query"`
+	Lang  string `query:"lang" json:"-"` // 可选：目标展示语言，存在对应译文时叠加标题与简介（不进入原文列表缓存键）
 	PaginationParams
 	UserID    uint `query:"user_id"`
 	NoContent bool `query:"no_content" default:"false"`

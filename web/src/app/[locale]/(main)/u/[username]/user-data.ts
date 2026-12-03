@@ -1,5 +1,6 @@
 import type { Post } from '@/models/post'
 import type { User } from '@/models/user'
+import { getLocale } from 'next-intl/server'
 import { cacheLife, cacheTag } from 'next/cache'
 import { notFound } from 'next/navigation'
 import { cache } from 'react'
@@ -7,6 +8,7 @@ import { listPosts } from '@/api/post'
 import { getUserByUsername } from '@/api/user'
 import { CacheTag, skipBackendAtBuild } from '@/lib/cache-tags'
 import { OrderBy } from '@/models/common'
+import { localeToTranslationLang } from '@/models/translation'
 import { isNotFoundLikeError } from '@/utils/common/error'
 
 // 跨请求缓存（各语言的页面共用一条）：用户页按地址缓存，按链接预取与重新生成先读这里；用户资料变化时 users 标签失效。
@@ -51,7 +53,7 @@ function slimUserPost(post: Post): Post {
   return post.description || post.excerpt ? { ...post, content: '' } : post
 }
 
-async function loadUserFirstPagePosts(userId: number, pageSize: number): Promise<UserInitialPostsData> {
+async function loadUserFirstPagePosts(userId: number, pageSize: number, lang: string): Promise<UserInitialPostsData> {
   'use cache'
   cacheLife('detail')
   cacheTag(CacheTag.Posts, CacheTag.Users)
@@ -61,6 +63,7 @@ async function loadUserFirstPagePosts(userId: number, pageSize: number): Promise
     size: pageSize,
     orderBy: OrderBy.CreatedAt,
     desc: true,
+    lang,
   })
   return {
     posts: (res.data.posts || []).map(slimUserPost),
@@ -68,7 +71,8 @@ async function loadUserFirstPagePosts(userId: number, pageSize: number): Promise
   }
 }
 
-export const getCachedUserFirstPagePosts = cache((userId: number, pageSize: number): Promise<UserInitialPostsData> => {
+export const getCachedUserFirstPagePosts = cache(async (userId: number, pageSize: number): Promise<UserInitialPostsData> => {
   skipBackendAtBuild()
-  return loadUserFirstPagePosts(userId, pageSize)
+  const lang = localeToTranslationLang(await getLocale())
+  return loadUserFirstPagePosts(userId, pageSize, lang)
 })

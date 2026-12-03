@@ -2692,7 +2692,15 @@
         "validation_empty": "譯文標題與正文不能同時為空",
         "batch_partial": "批次翻譯結束：成功 {ok} 種，失敗 {failed} 種",
         "delete_confirm_title": "確認刪除譯文",
-        "delete_confirm_desc": "確定要刪除 {lang} 譯文嗎？人工精修的內容刪除後無法復原。"
+        "delete_confirm_desc": "確定要刪除 {lang} 譯文嗎？人工精修的內容刪除後無法復原。",
+        "source_lang_label": "原文語言",
+        "source_lang_auto": "自動偵測",
+        "source_lang_auto_detected": "目前自動識別為：{lang}（翻譯或生成摘要時也會自動校準）",
+        "source_lang_auto_unknown": "暫未識別出原文語言，發佈正文或生成摘要後將自動識別",
+        "source_lang_manual_hint": "已手動指定，不再被自動識別覆蓋",
+        "source_lang_saved": "已更新原文語言",
+        "source_lang_failed": "更新原文語言失敗",
+        "badge_source_lang": "原文語言"
       }
     },
     "menu": {

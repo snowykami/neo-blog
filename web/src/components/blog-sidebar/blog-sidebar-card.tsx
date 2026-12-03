@@ -6,7 +6,7 @@ import type { MisskeyFeed, MisskeyNote } from '@/models/misskey'
 import type { Post } from '@/models/post'
 import type { OwnerLink, SiteInfo } from '@/utils/common/siteinfo'
 import { ChevronDownIcon, ChevronUpIcon, ExternalLinkIcon, Eye, HeartIcon, ImageIcon, MessageCircleIcon, Repeat2Icon } from 'lucide-react'
-import { useFormatter, useTranslations } from 'next-intl'
+import { useFormatter, useLocale, useTranslations } from 'next-intl'
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { getLabels } from '@/api/label'
 import { getMisskeyFeed } from '@/api/misskey'
@@ -26,6 +26,7 @@ import { OwnerLinkIcon } from '@/lib/social-icons/icon-spec-svg'
 import { DEFAULT_OWNER_LINK_ICON, fallbackLabelFromIconName, isSafeOwnerLinkUrl } from '@/lib/social-icons/types'
 import { cn } from '@/lib/utils'
 import { OrderBy } from '@/models/common'
+import { localeToTranslationLang } from '@/models/translation'
 import { getGravatarUrl } from '@/utils/common/gravatar'
 import { getLabelUrl, getPostUrl } from '@/utils/common/route'
 import { isLikeEnabled } from '@/utils/common/siteinfo'
@@ -188,6 +189,7 @@ export function BlogMobileOwnerBanner() {
 export function BlogSidebarHotPosts({ posts: initialPosts, orderType = OrderBy.Heat }: { posts?: Post[], orderType?: OrderBy.Heat | OrderBy.CreatedAt }) {
   const { siteInfo } = useSiteInfo()
   const likeEnabled = isLikeEnabled(siteInfo)
+  const locale = useLocale()
   const blogHomeT = useTranslations('BlogHome')
   const metricsT = useTranslations('Metrics')
   const [posts, setPosts] = useState<Post[]>(initialPosts ?? [])
@@ -198,7 +200,7 @@ export function BlogSidebarHotPosts({ posts: initialPosts, orderType = OrderBy.H
       return
     }
     let cancelled = false
-    listPosts({ orderBy: orderType, page: 1, size: 5, noContent: true })
+    listPosts({ orderBy: orderType, page: 1, size: 5, noContent: true, lang: localeToTranslationLang(locale) })
       .then((res) => {
         if (!cancelled)
           setPosts(res.data.posts || [])
@@ -207,7 +209,7 @@ export function BlogSidebarHotPosts({ posts: initialPosts, orderType = OrderBy.H
     return () => {
       cancelled = true
     }
-  }, [initialPosts, orderType])
+  }, [initialPosts, locale, orderType])
   if (posts.length === 0)
     return null
   return (

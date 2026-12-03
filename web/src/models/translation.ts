@@ -22,6 +22,8 @@ export interface ContentTranslationListResp {
   targetType: ContentTranslationTargetType
   targetId: number
   currentSourceHash: string
+  sourceLanguage: string
+  sourceLanguageManual: boolean
   supportedLanguages: string[]
   translations: ContentTranslation[]
   aiAvailable: boolean

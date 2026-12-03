@@ -12,6 +12,7 @@ import { resolveRouteLocale } from '@/i18n/routing'
 import { CacheTag, skipBackendAtBuild } from '@/lib/cache-tags'
 import { buildPublicPageMetadata } from '@/lib/seo'
 import { OrderBy } from '@/models/common'
+import { localeToTranslationLang } from '@/models/translation'
 import { getPostUrl, mainPath } from '@/utils/common/route'
 import { Archive } from './archive'
 
@@ -69,11 +70,11 @@ function groupByYear(posts: Post[]): ArchiveGroup[] {
 }
 
 // 全量归档文章列表跨请求缓存，文章、分类、标签变化时 posts 标签失效；?label= / ?category= 在客户端无延迟过滤
-async function loadAllPosts(): Promise<Post[]> {
+async function loadAllPosts(lang: string): Promise<Post[]> {
   'use cache'
   cacheLife('site')
   cacheTag(CacheTag.Posts)
-  return listPosts({ page: 1, size: 500, orderBy: OrderBy.CreatedAt, desc: true, noContent: true })
+  return listPosts({ page: 1, size: 500, orderBy: OrderBy.CreatedAt, desc: true, noContent: true, lang })
     .then(res => res.data.posts)
 }
 
@@ -82,7 +83,7 @@ export default async function ArchivesPage() {
   setRequestLocale(locale)
   skipBackendAtBuild()
   const [posts, sidebarData] = await Promise.all([
-    loadAllPosts(),
+    loadAllPosts(localeToTranslationLang(locale)),
     getCachedSidebarData(),
   ])
   return <Archive groups={groupByYear(posts)} sidebarData={sidebarData} />

@@ -20,12 +20,14 @@ import {
   generateContentTranslationForEdit,
   listContentTranslationsForEdit,
   saveContentTranslationManual,
+  updateContentSourceLanguage,
 } from '@/api/translation'
 import { ConfirmDialog } from '@/components/common/confirm-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
 import { CONTENT_TRANSLATION_LANGUAGES, formatTranslationLangName } from '@/models/translation'
@@ -65,6 +67,7 @@ export function EditorTranslationSheet({
   const [batchBusy, setBatchBusy] = useState(false)
   const [editing, setEditing] = useState<EditingDraft | null>(null)
   const [savingManual, setSavingManual] = useState(false)
+  const [savingSourceLang, setSavingSourceLang] = useState(false)
   const [deleteTargetLang, setDeleteTargetLang] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -101,7 +104,25 @@ export function EditorTranslationSheet({
     : [...CONTENT_TRANSLATION_LANGUAGES]
 
   const aiAvailable = Boolean(data?.aiAvailable)
-  const anyBusy = batchBusy || busyLang !== null || savingManual
+  const sourceLanguage = data?.sourceLanguage || ''
+  const anyBusy = batchBusy || busyLang !== null || savingManual || savingSourceLang
+
+  const handleChangeSourceLang = async (value: string) => {
+    const nextLang = value === 'auto' ? '' : value
+    setSavingSourceLang(true)
+    try {
+      await updateContentSourceLanguage(target, docId, nextLang)
+      setEditing(null)
+      toast.success(t('source_lang_saved'))
+      await load()
+    }
+    catch {
+      toast.error(t('source_lang_failed'))
+    }
+    finally {
+      setSavingSourceLang(false)
+    }
+  }
 
   const handleGenerate = async (lang: string, force: boolean) => {
     setBusyLang(lang)
@@ -129,6 +150,8 @@ export function EditorTranslationSheet({
     let failCount = 0
     try {
       for (const lang of supportedLangs) {
+        if (sourceLanguage && lang === sourceLanguage)
+          continue
         const existing = byLang.get(lang)
         // 已有最新译文或人工精修译文时跳过，避免覆盖人工版本与浪费预算
         if (existing && (!existing.isStale || existing.isManual))
@@ -219,7 +242,7 @@ export function EditorTranslationSheet({
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
           <SheetHeader className="border-b px-5 py-4">
-            <div className="flex items-center justify-between gap-3 pr-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 pr-6">
               <div className="space-y-1">
                 <SheetTitle className="flex items-center gap-2 text-base">
                   <LanguagesIcon className="size-4 text-primary" />
@@ -253,6 +276,38 @@ export function EditorTranslationSheet({
               </div>
             )}
 
+            {data && (
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-muted/30 px-3.5 py-2.5">
+                <div className="space-y-0.5">
+                  <div className="text-xs font-medium text-foreground/90">{t('source_lang_label')}</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {data.sourceLanguageManual
+                      ? t('source_lang_manual_hint')
+                      : sourceLanguage
+                        ? t('source_lang_auto_detected', { lang: formatTranslationLangName(sourceLanguage, locale) })
+                        : t('source_lang_auto_unknown')}
+                  </div>
+                </div>
+                <Select
+                  value={data.sourceLanguageManual && sourceLanguage && supportedLangs.includes(sourceLanguage) ? sourceLanguage : 'auto'}
+                  onValueChange={handleChangeSourceLang}
+                  disabled={readOnly || anyBusy}
+                >
+                  <SelectTrigger className="h-8 w-full text-xs sm:w-40">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto">{t('source_lang_auto')}</SelectItem>
+                    {supportedLangs.map(lang => (
+                      <SelectItem key={lang} value={lang}>
+                        {`${formatTranslationLangName(lang, locale)} (${lang})`}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
             {loading && !data
               ? (
                   <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">
@@ -266,6 +321,7 @@ export function EditorTranslationSheet({
                       const item = byLang.get(lang)
                       const isBusy = busyLang === lang
                       const isEditingThis = editing?.lang === lang
+                      const isSourceLang = Boolean(sourceLanguage && lang === sourceLanguage)
                       const langName = formatTranslationLangName(lang, locale)
 
                       return (
@@ -274,7 +330,12 @@ export function EditorTranslationSheet({
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="text-sm font-medium">{langName}</span>
                               <span className="text-xs text-muted-foreground">{lang}</span>
-                              {!item && (
+                              {isSourceLang && (
+                                <Badge variant="secondary" className="text-[11px] text-primary">
+                                  {t('badge_source_lang')}
+                                </Badge>
+                              )}
+                              {!item && !isSourceLang && (
                                 <Badge variant="outline" className="text-[11px] text-muted-foreground">
                                   {t('status_missing')}
                                 </Badge>
@@ -298,9 +359,9 @@ export function EditorTranslationSheet({
                               )}
                             </div>
 
-                            {!readOnly && (
+                            {!readOnly && (!isSourceLang || item) && (
                               <div className="flex items-center gap-1">
-                                {aiAvailable && (
+                                {!isSourceLang && aiAvailable && (
                                   <Button
                                     type="button"
                                     size="sm"
@@ -317,17 +378,19 @@ export function EditorTranslationSheet({
                                     {item ? t('retranslate') : t('ai_translate')}
                                   </Button>
                                 )}
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-7 gap-1 px-2 text-xs"
-                                  disabled={anyBusy}
-                                  onClick={() => isEditingThis ? setEditing(null) : handleStartEdit(lang)}
-                                >
-                                  <PencilIcon className="size-3.5" />
-                                  {isEditingThis ? t('cancel') : t('edit')}
-                                </Button>
+                                {!isSourceLang && (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    className="h-7 gap-1 px-2 text-xs"
+                                    disabled={anyBusy}
+                                    onClick={() => isEditingThis ? setEditing(null) : handleStartEdit(lang)}
+                                  >
+                                    <PencilIcon className="size-3.5" />
+                                    {isEditingThis ? t('cancel') : t('edit')}
+                                  </Button>
+                                )}
                                 {item && (
                                   <Button
                                     type="button"

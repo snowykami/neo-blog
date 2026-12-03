@@ -41,14 +41,22 @@ type ContentTranslationDto struct {
 	SameLanguage bool      `json:"same_language,omitempty"`
 }
 
-// ContentTranslationSummaryDto 后台列表用的译文摘要项（含全文供编辑器直接编辑）
+// UpdateSourceLanguageReq 后台编辑器设置文章 / 页面原文语言（空字符串表示恢复自动检测）
+type UpdateSourceLanguageReq struct {
+	Language string `json:"language"`
+	ID       uint   `path:"id"`
+}
+
+// ContentTranslationListResp 后台列表用的译文摘要项（含全文供编辑器直接编辑）
 type ContentTranslationListResp struct {
-	TargetType         string                  `json:"target_type"`
-	CurrentSourceHash  string                  `json:"current_source_hash"`
-	SupportedLanguages []string                `json:"supported_languages"`
-	Translations       []ContentTranslationDto `json:"translations"`
-	TargetID           uint                    `json:"target_id"`
-	AIAvailable        bool                    `json:"ai_available"`
+	TargetType           string                  `json:"target_type"`
+	CurrentSourceHash    string                  `json:"current_source_hash"`
+	SourceLanguage       string                  `json:"source_language"`
+	SupportedLanguages   []string                `json:"supported_languages"`
+	Translations         []ContentTranslationDto `json:"translations"`
+	TargetID             uint                    `json:"target_id"`
+	SourceLanguageManual bool                    `json:"source_language_manual"`
+	AIAvailable          bool                    `json:"ai_available"`
 }
 
 // PublicContentTranslationResp 前台获取某语言译文缓存的响应

@@ -76,10 +76,16 @@ type Page struct {
 	DraftVersion uint64 `gorm:"not null;default:0"`
 	// HasDraft 是否存在尚未发布的草稿改动，保存时自动计算
 	HasDraft bool `gorm:"not null;default:false"`
+	// Language 页面原文语言代码（zh / zh-tw / en / ja / ko），LanguageManual 为 true 时不被自动回写覆盖
+	Language       string `gorm:"type:varchar(16);default:''"`
+	LanguageManual bool   `gorm:"not null;default:false"`
 }
 
 func (p *Page) BeforeSave(tx *gorm.DB) error {
 	p.HasDraft = p.DraftContent != nil && *p.DraftContent != "" && *p.DraftContent != p.Content
+	if !p.LanguageManual && p.Language == "" && (p.Title != "" || p.Content != "") {
+		p.Language = DetectContentLanguage(p.Title, p.Content)
+	}
 	return nil
 }
 
@@ -140,6 +146,13 @@ func (p *Page) ToDto() *dto.PageDto {
 		UpdatedAt:    p.UpdatedAt,
 		DraftVersion: p.DraftVersion,
 		HasDraft:     p.HasDraft || (p.DraftContent != nil && *p.DraftContent != "" && *p.DraftContent != p.Content),
+		Language: func() string {
+			if p.Language != "" {
+				return p.Language
+			}
+			return DetectContentLanguage(p.Title, p.Content)
+		}(),
+		LanguageManual: p.LanguageManual,
 	}
 }
 

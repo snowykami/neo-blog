@@ -361,6 +361,9 @@ func updatePostTx(tx *gorm.DB, post *model.Post, columns []string, replaceLabels
 		if slices.Contains(columns, "content") || slices.Contains(columns, "draft_content") {
 			selected = append(selected, "has_draft")
 		}
+		if (slices.Contains(columns, "content") || slices.Contains(columns, "title")) && !post.LanguageManual && post.Language == "" {
+			selected = append(selected, "language")
+		}
 		// 关联字段不随更新写入，否则已加载的 Category 会把清空的 category_id 写回去
 		if err := tx.Model(post).Omit(omitted...).Select(selected).Updates(post).Error; err != nil {
 			return err
@@ -458,7 +461,8 @@ func (p *postRepo) ListPostsContext(ctx context.Context, includePrivate bool, qu
 var postListColumns = []string{"posts.id", "posts.created_at", "posts.updated_at", "posts.deleted_at", "posts.user_id",
 	"posts.category_id", "posts.cover", "posts.description", "posts.is_private", "posts.is_draft", "posts.has_draft", "posts.slug", "posts.title",
 	"posts.type", "posts.pinned_at", "posts.pinned_until", "posts.like_count", "posts.comment_count", "posts.view_count", "posts.heat",
-	"posts.content_hash", "posts.ai_summary", "posts.ai_summary_source_hash", "posts.ai_summary_at"}
+	"posts.content_hash", "posts.ai_summary", "posts.ai_summary_source_hash", "posts.ai_summary_at",
+	"posts.language", "posts.language_manual"}
 
 // postCardColumns 文章引用卡片需要的字段：不读正文、草稿与背景
 var postCardColumns = []string{

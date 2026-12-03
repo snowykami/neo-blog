@@ -99,3 +99,13 @@ export async function deleteContentTranslationForEdit(
   const res = await axiosClient.delete(`${basePath(targetType, id)}/${encodeURIComponent(lang)}`)
   return res.data
 }
+
+/** 后台编辑器：设置原文语言（传空字符串表示恢复自动检测） */
+export async function updateContentSourceLanguage(
+  targetType: ContentTranslationTargetType,
+  id: number,
+  language: string,
+): Promise<BaseResponse<{ sourceLanguage: string, sourceLanguageManual: boolean }>> {
+  const res = await axiosClient.put(`${basePath(targetType, id)}/source-language`, { language })
+  return res.data
+}
