@@ -3,5 +3,7 @@
   --hue: 85;
   /* 黄色高彩度时对比度不足且容易超出色域：降低彩度、暗色下提高亮度 */
   --chroma: 0.11;
+  --primary-l: 0.68;
   --primary-l-dark: 0.78;
+  --primary-solid-l: 0.54;
 }

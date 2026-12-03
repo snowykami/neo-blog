@@ -91,9 +91,10 @@
 :where(:root, [data-user-color]) {
   --hue: 250;
   --chroma: 0.14;
-  /* 白底上作文字时对比度 ≥ 4.5:1 */
-  --primary-l: 0.55;
+  /* 对齐 Fuwari 原版浅色明度（0.70）与暗色明度（0.75）；实心白字按钮与后台文本独立走 --primary-solid-l 保持对比度 */
+  --primary-l: 0.7;
   --primary-l-dark: 0.75;
+  --primary-solid-l: 0.56;
 }
 
 :root,
@@ -102,7 +103,7 @@
   color-scheme: light;
   --radius: 0.625rem;
 
-  --background: oklch(0.96 0.01 var(--hue));
+  --background: oklch(0.955 0.01 var(--hue));
   --foreground: oklch(0.22 0.02 var(--hue));
   --card: oklch(1 0 0);
   --card-foreground: var(--foreground);
@@ -111,7 +112,7 @@
   --primary: oklch(var(--primary-l) var(--chroma) var(--hue));
   --primary-foreground: oklch(0.98 0.01 var(--hue));
   --secondary: oklch(0.95 0.025 var(--hue));
-  --secondary-foreground: oklch(0.45 var(--chroma) var(--hue));
+  --secondary-foreground: oklch(0.55 calc(var(--chroma) * 0.86) var(--hue));
   --muted: oklch(0.95 0.01 var(--hue));
   --muted-foreground: oklch(0.5 0.02 var(--hue));
   --accent: oklch(0.95 0.025 var(--hue));
@@ -251,6 +252,8 @@ html[data-console],
   --card-foreground: var(--foreground);
   --popover: oklch(1 0 0);
   --popover-foreground: var(--foreground);
+  --primary: oklch(var(--primary-solid-l) var(--chroma) var(--hue));
+  --secondary-foreground: oklch(0.45 var(--chroma) var(--hue));
   --muted: oklch(0.962 0 0);
   --muted-foreground: oklch(0.5 0 0);
   --accent: oklch(0.948 0 0);
@@ -272,6 +275,8 @@ html.dark[data-console],
   --card-foreground: var(--foreground);
   --popover: oklch(0.195 0 0);
   --popover-foreground: var(--foreground);
+  --primary: oklch(var(--primary-l-dark) var(--chroma) var(--hue));
+  --secondary-foreground: oklch(0.85 0.08 var(--hue));
   --muted: oklch(0.24 0 0);
   --muted-foreground: oklch(0.68 0 0);
   --accent: oklch(0.255 0 0);
@@ -285,13 +290,13 @@ html.dark[data-console],
   --post-summary-fg: oklch(0.78 0 0);
 }
 
-/* Kumo UI 强调按钮表面变量（由当前主题 --primary / --destructive 动态派生，兼容全部配色方案与节日主题） */
+/* Kumo UI 强调按钮表面变量（由当前主题 --primary-solid-l / --destructive 动态派生，兼容全部配色方案与节日主题） */
 .kumo-btn-primary {
-  --kumo-btn-token: var(--primary);
+  --kumo-btn-token: oklch(var(--primary-solid-l) var(--chroma) var(--hue));
 }
 
 .dark .kumo-btn-primary {
-  --kumo-btn-token: oklch(calc(var(--primary-l) - 0.02) calc(var(--chroma) * 1.15) var(--hue));
+  --kumo-btn-token: color-mix(in oklch, oklch(var(--primary-solid-l) var(--chroma) var(--hue)), black 10%);
 }
 
 .kumo-btn-destructive {
@@ -328,7 +333,7 @@ html[data-console] body::after {
 html[data-theme] {
   --hue: var(--theme-hue);
   --chroma: var(--theme-chroma, 0.14);
-  --primary-l: var(--theme-primary-l, 0.55);
+  --primary-l: var(--theme-primary-l, 0.7);
   --primary-l-dark: var(--theme-primary-l-dark, 0.75);
 }
 
