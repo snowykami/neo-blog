@@ -18,12 +18,42 @@ const rejectedCommentSubtreeCTE = `WITH RECURSIVE rejected_tree(id) AS (
 	SELECT c.id FROM comments c INNER JOIN rejected_tree rt ON c.reply_id = rt.id WHERE c.deleted_at IS NULL
 ) SELECT id FROM rejected_tree`
 
-// NonRejectedComments 使用递归 CTE（兼容 SQLite 与 PostgreSQL）排除已判定违规屏蔽的评论及其任意深度的整棵后代回复子树，
-// 保证前台评论区、个人主页、评论计数、点赞列表、热度与全站检索完全不露出违规内容或悬空孤立子孙回复
+const hiddenPendingCommentSubtreeCTE = `WITH RECURSIVE hidden_tree(id) AS (
+	SELECT id FROM comments WHERE deleted_at IS NULL AND COALESCE(moderation_status, '') IN (?, ?)
+	UNION
+	SELECT c.id FROM comments c INNER JOIN hidden_tree ht ON c.reply_id = ht.id WHERE c.deleted_at IS NULL
+) SELECT id FROM hidden_tree`
+
+var shouldHidePendingComments func() bool
+
+// SetHidePendingCommentsProvider 注入「审核后展示」开关读取函数（避免 repo 反向依赖 config/tools）
+func SetHidePendingCommentsProvider(fn func() bool) {
+	shouldHidePendingComments = fn
+}
+
+func isHidePendingCommentsEnabled() bool {
+	return shouldHidePendingComments != nil && shouldHidePendingComments()
+}
+
+func isHiddenModerationStatus(status string) bool {
+	if status == constant.CommentModerationRejected {
+		return true
+	}
+	return isHidePendingCommentsEnabled() && status == constant.CommentModerationPending
+}
+
+// NonRejectedComments 使用递归 CTE（兼容 SQLite 与 PostgreSQL）排除已判定违规屏蔽的评论及其任意深度的整棵后代回复子树；
+// 当开启「审核后展示」策略时，同步排除尚未审核通过的 pending 评论及其后代子树，
+// 保证前台评论区、个人主页、评论计数、点赞列表、热度与全站检索不露出未过审或违规内容
 func NonRejectedComments(query *gorm.DB, columnPrefix ...string) *gorm.DB {
 	p := ""
 	if len(columnPrefix) > 0 && columnPrefix[0] != "" {
 		p = columnPrefix[0] + "."
+	}
+	if isHidePendingCommentsEnabled() {
+		return query.
+			Where("COALESCE("+p+"moderation_status, '') NOT IN (?, ?)", constant.CommentModerationRejected, constant.CommentModerationPending).
+			Where(p+"id NOT IN ("+hiddenPendingCommentSubtreeCTE+")", constant.CommentModerationRejected, constant.CommentModerationPending)
 	}
 	return query.
 		Where("COALESCE("+p+"moderation_status, '') <> ?", constant.CommentModerationRejected).
@@ -375,12 +405,12 @@ func (cr *CommentRepo) GetComment(commentID uint) (*model.Comment, error) {
 	return &comment, nil
 }
 
-// IsCommentOrAncestorRejected 判断当前评论自身或其任意层级祖先是否已被判定为违规屏蔽
+// IsCommentOrAncestorRejected 判断当前评论自身或其任意层级祖先是否因审核状态需要隐藏（违规屏蔽，或开启「审核后展示」时的待审状态）
 func (cr *CommentRepo) IsCommentOrAncestorRejected(comment *model.Comment) (bool, error) {
 	if comment == nil {
 		return false, nil
 	}
-	if comment.IsRejected() {
+	if isHiddenModerationStatus(comment.ModerationStatus) {
 		return true, nil
 	}
 	curID := comment.ReplyID
@@ -405,7 +435,7 @@ func (cr *CommentRepo) IsCommentOrAncestorRejected(comment *model.Comment) (bool
 			}
 			return false, err
 		}
-		if row.ModerationStatus == constant.CommentModerationRejected {
+		if isHiddenModerationStatus(row.ModerationStatus) {
 			return true, nil
 		}
 		curID = row.ReplyID

@@ -169,6 +169,11 @@ export function CommentSection({
         isPrivate,
         showClientInfo,
       })
+      if (res.data.pending) {
+        notifySuccess(t('comment_pending_review'), { key: 'comment', icon: <MessageCircleHeartIcon aria-hidden className="text-sky-400" /> })
+        setActiveInput(null)
+        return
+      }
       notifySuccess(t('comment_success'), { key: 'comment', icon: <MessageCircleHeartIcon aria-hidden className="text-sky-400" /> })
       setTotalCommentCount(c => c + 1)
       setActiveInput(null)

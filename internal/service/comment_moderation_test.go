@@ -670,3 +670,111 @@ func TestVisionContentFilterDoesNotStripImageOrPoisonModel(t *testing.T) {
 		t.Fatal("content_filter 400 must NOT mark model as vision-unsupported")
 	}
 }
+
+// 验证「审核后展示」开关（ai_comment_moderation_hide_pending）：
+// 1) 默认关闭（false）；
+// 2) 开启后普通用户新评论在 pending 期间对前台列表、GetComment 与评论计数均不可见，但管理员后台可见；
+// 3) 管理员本人评论豁免，立即展示且不进入待审；
+// 4) 待审评论经 AI 审核通过后，前台立即可见且文章评论计数同步更新。
+func TestCommentModerationHidePending(t *testing.T) {
+	author, admin, other, _, _ := setupEditTest(t)
+	postID := createPublicPost(t, author, nil)
+
+	if tools.GetAICommentModerationHidePending() {
+		t.Fatal("ai_comment_moderation_hide_pending must default to false")
+	}
+
+	for k, v := range map[string]any{
+		"ai_api_base_url":                    "https://example.com/v1",
+		"ai_api_key":                         "sk-test",
+		"ai_model":                           "mod-model",
+		"ai_comment_moderation_enabled":      true,
+		"ai_comment_moderation_hide_pending": true,
+	} {
+		if err := repo.KV.SetKV(k, v); err != nil {
+			t.Fatalf("set kv %s: %v", k, err)
+		}
+	}
+
+	prevRaw := commentModerator.rawComplete
+	t.Cleanup(func() { commentModerator.rawComplete = prevRaw })
+
+	gate := make(chan struct{})
+	var releaseOnce sync.Once
+	defer releaseOnce.Do(func() { close(gate) })
+
+	commentModerator.rawComplete = func(ctx context.Context, cfg tools.AIConfig, system, user string, images []VisionImage, temperature float64, effort string) ([]byte, error) {
+		<-gate
+		return []byte(`{"choices":[{"finish_reason":"stop","message":{"content":"{\"pass\":true}"}}]}`), nil
+	}
+
+	svc := NewCommentService()
+	depthZero := 0
+
+	// 1. 普通用户评论：pending 期间对访客/非管理员隐藏，不计入公开评论数
+	userCommentID, svcerr := svc.CreateComment(other, &dto.CreateCommentReq{
+		TargetType: constant.TargetTypePost,
+		TargetID:   postID,
+		Content:    "等待审核通过后再展示的正常评论",
+	})
+	if svcerr != nil {
+		t.Fatalf("user create comment: %v", svcerr)
+	}
+
+	publicList, svcerr := svc.GetCommentList(context.Background(), &dto.GetCommentListReq{
+		TargetType:       constant.TargetTypePost,
+		TargetID:         postID,
+		Depth:            &depthZero,
+		PaginationParams: dto.PaginationParams{Page: 1, Size: 10, OrderBy: constant.OrderByCreatedAt},
+	})
+	if svcerr != nil {
+		t.Fatalf("public list comments: %v", svcerr)
+	}
+	if len(publicList) != 0 {
+		t.Fatalf("pending comment must be hidden from public list when hide_pending=true, got len=%d", len(publicList))
+	}
+	if _, svcerr := svc.GetComment(other, userCommentID, ""); svcerr == nil || svcerr.Code != http.StatusNotFound {
+		t.Fatalf("pending comment must return 404 on public GetComment when hide_pending=true, got %v", svcerr)
+	}
+	adminList, adminTotal, svcerr := svc.ListCommentsAdmin(admin, &dto.PaginationParams{Page: 1, Size: 10}, "", constant.CommentModerationPending)
+	if svcerr != nil || adminTotal != 1 || len(adminList) != 1 || adminList[0].ID != userCommentID {
+		t.Fatalf("admin pending filter must include pending comment, got total=%d len=%d err=%v", adminTotal, len(adminList), svcerr)
+	}
+
+	// 2. 管理员评论：直接豁免放行，不等待审核即可在前台看到
+	adminCommentID, svcerr := svc.CreateComment(admin, &dto.CreateCommentReq{
+		TargetType: constant.TargetTypePost,
+		TargetID:   postID,
+		Content:    "管理员即时可见评论",
+	})
+	if svcerr != nil {
+		t.Fatalf("admin create comment: %v", svcerr)
+	}
+	publicList, svcerr = svc.GetCommentList(context.Background(), &dto.GetCommentListReq{
+		TargetType:       constant.TargetTypePost,
+		TargetID:         postID,
+		Depth:            &depthZero,
+		PaginationParams: dto.PaginationParams{Page: 1, Size: 10, OrderBy: constant.OrderByCreatedAt},
+	})
+	if svcerr != nil || len(publicList) != 1 || publicList[0].ID != adminCommentID {
+		t.Fatalf("admin comment must be immediately visible even when hide_pending=true, got len=%d err=%v", len(publicList), svcerr)
+	}
+
+	// 3. 放行后台 AI 审核：普通用户评论通过后立即在前台展示，评论计数变为 2
+	releaseOnce.Do(func() { close(gate) })
+	waitForModerationStatus(t, userCommentID, constant.CommentModerationApproved)
+
+	publicList, svcerr = svc.GetCommentList(context.Background(), &dto.GetCommentListReq{
+		TargetType:       constant.TargetTypePost,
+		TargetID:         postID,
+		Depth:            &depthZero,
+		PaginationParams: dto.PaginationParams{Page: 1, Size: 10, OrderBy: constant.OrderByCreatedAt},
+	})
+	if svcerr != nil || len(publicList) != 2 {
+		t.Fatalf("approved comment must appear in public list, got len=%d err=%v", len(publicList), svcerr)
+	}
+	post, err := repo.Post.GetPostByID(postID)
+	if err != nil || post.CommentCount != 2 {
+		t.Fatalf("post comment_count must sync to 2 after approval, got %d err=%v", post.CommentCount, err)
+	}
+}

@@ -23,7 +23,7 @@ export async function createComment({
   replyId: number | null
   isPrivate: boolean
   showClientInfo: boolean
-}): Promise<BaseResponse<{ id: number }>> {
+}): Promise<BaseResponse<{ id: number, pending?: boolean }>> {
   const res = await axiosClient.post('/comment/c', {
     targetType,
     targetId,

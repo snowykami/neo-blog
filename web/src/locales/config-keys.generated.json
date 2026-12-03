@@ -49,6 +49,8 @@
     "ai_api_key_desc",
     "ai_comment_moderation_enabled",
     "ai_comment_moderation_enabled_desc",
+    "ai_comment_moderation_hide_pending",
+    "ai_comment_moderation_hide_pending_desc",
     "ai_comment_moderation_prompt",
     "ai_comment_moderation_prompt_desc",
     "ai_comment_moderation_prompt_placeholder",

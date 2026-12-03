@@ -130,8 +130,9 @@ function CommentItemImpl({
     : ''
 
   const onReply = async (target: Comment, { commentContent, attachments, mentionUserIds, isPrivate, showClientInfo }: CommentSubmitPayload) => {
+    let pending = false
     try {
-      await createComment({
+      const res = await createComment({
         targetType: root.targetType,
         targetId: root.targetId,
         content: commentContent,
@@ -141,11 +142,17 @@ function CommentItemImpl({
         isPrivate,
         showClientInfo,
       })
+      pending = Boolean(res.data?.pending)
     }
     catch (error) {
       toast.error(`${t('comment_failed')}: ${errorMessageT(error)}`)
       // 抛出以通知输入框保留内容
       throw error
+    }
+    if (pending) {
+      notifySuccess(t('comment_pending_review'), { key: 'comment', icon: <MessageCircleHeartIcon aria-hidden className="text-sky-400" /> })
+      setActiveInputId(null)
+      return
     }
     notifySuccess(t('comment_success'), { key: 'comment', icon: <MessageCircleHeartIcon aria-hidden className="text-sky-400" /> })
     setActiveInputId(null)

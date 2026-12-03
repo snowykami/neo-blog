@@ -260,6 +260,9 @@ func GetAICommentModerationThinking() string { return config.String("ai_thinking
 // GetAICommentModerationEnabled 是否启用评论 AI 内容审查（需同时已配置全站 AI 接口才会实际执行）
 func GetAICommentModerationEnabled() bool { return config.Bool("ai_comment_moderation_enabled") }
 
+// GetAICommentModerationHidePending 是否开启「审核后展示」：开启后待审评论（pending）在前台隐藏，审核通过后再展示；默认关闭
+func GetAICommentModerationHidePending() bool { return config.Bool("ai_comment_moderation_hide_pending") }
+
 // GetAICommentModerationPrompt 站点补充的评论审查规则说明（为空时只使用内置通用准则）
 func GetAICommentModerationPrompt() string { return config.String("ai_comment_moderation_prompt") }
 

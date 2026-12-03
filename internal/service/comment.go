@@ -92,8 +92,19 @@ func (cs *CommentService) CreateComment(ctx context.Context, req *dto.CreateComm
 
 	moderate := ShouldModerateComments()
 	initialModeration := ""
+	initialModerationSource := ""
+	var initialModeratedAt *time.Time
 	if moderate {
-		initialModeration = constant.CommentModerationPending
+		if currentUser.IsAdmin() {
+			// 管理员评论直接豁免并立即放行，避免开启「审核后展示」时管理员自己的评论也被短暂隐藏
+			now := time.Now()
+			initialModeration = constant.CommentModerationApproved
+			initialModerationSource = constant.CommentModerationSourceAdminExempt
+			initialModeratedAt = &now
+			moderate = false
+		} else {
+			initialModeration = constant.CommentModerationPending
+		}
 	}
 
 	// 评论归属地使用离线库在事务外解析，不再在写库事务里请求第三方接口
@@ -117,6 +128,8 @@ func (cs *CommentService) CreateComment(ctx context.Context, req *dto.CreateComm
 		UserAgent:        req.UserAgent,
 		ShowClientInfo:   req.ShowClientInfo,
 		ModerationStatus: initialModeration,
+		ModerationSource: initialModerationSource,
+		ModeratedAt:      initialModeratedAt,
 	}
 	// 评论与互动通知写在同一个事务里：评论成功就必须留下通知，崩溃也不会只留下其中一半（5.2 方案 A）
 	var commentID uint
@@ -168,7 +181,7 @@ func (cs *CommentService) CreateComment(ctx context.Context, req *dto.CreateComm
 		// 回复了 AI 用户的评论、或评论里 @ 了 AI 用户时，由调度器决定该 AI 是否回应（异步，不影响本次请求）
 		NotifyCommentCreated(commentID)
 	}
-	if !comment.IsPrivate && !target.isPrivate {
+	if !comment.IsPrivate && !target.isPrivate && !(initialModeration == constant.CommentModerationPending && tools.GetAICommentModerationHidePending()) {
 		SyncSearchComment(commentID)
 	}
 	return commentID, nil

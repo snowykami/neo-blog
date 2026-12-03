@@ -174,9 +174,18 @@ func ClearCommentModerationPendingState(commentID uint) {
 	_ = st.Delete(commentModerationNotifyEditKey(commentID))
 }
 
+func init() {
+	repo.SetHidePendingCommentsProvider(tools.GetAICommentModerationHidePending)
+}
+
 // ShouldModerateComments 当前站点是否启用且具备 AI 评论审查条件
 func ShouldModerateComments() bool {
 	return tools.GetAICommentModerationEnabled() && tools.GetAIConfig().Configured()
+}
+
+// ShouldHidePendingComments 当前站点是否开启「审核后展示」策略（需同时启用 AI 评论审查）
+func ShouldHidePendingComments() bool {
+	return tools.GetAICommentModerationHidePending() && ShouldModerateComments()
 }
 
 // EnqueueCommentModeration 异步触发单条评论的后台 AI 内容审查（多实例用共享状态去重，并发编辑打脏标记接力重审）
@@ -341,6 +350,8 @@ func (s *commentModerationService) run(commentID uint, lease *sharedstate.Lease)
 		_, notifyCreate, _ := st.Take(commentModerationNotifyCreateKey(updated.ID))
 		_, notifyEdit, _ := st.Take(commentModerationNotifyEditKey(updated.ID))
 		if !updated.IsPrivate {
+			// 「审核后展示」模式下待审评论创建时未建搜索索引，审核通过后补齐索引同步
+			SyncSearchComment(updated.ID)
 			if notifyCreate {
 				NotifyCommentCreated(updated.ID)
 			} else if notifyEdit {

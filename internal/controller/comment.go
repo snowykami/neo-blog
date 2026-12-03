@@ -37,7 +37,8 @@ func (cc *CommentController) CreateComment(ctx context.Context, c *app.RequestCo
 		resps.Error(c, svcerr)
 		return
 	}
-	resps.Ok(c, resps.Success, utils.H{"id": commentID})
+	pending := !ctxutils.IsAdmin(ctx) && service.ShouldHidePendingComments()
+	resps.Ok(c, resps.Success, utils.H{"id": commentID, "pending": pending})
 }
 
 func (cc *CommentController) UpdateComment(ctx context.Context, c *app.RequestContext) {

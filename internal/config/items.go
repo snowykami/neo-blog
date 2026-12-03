@@ -280,9 +280,10 @@ var sections = []*Section{
 	{Tab: "ai", Key: "ai_writing", Title: "section_ai_writing", Description: "section_ai_writing_desc", Items: []*Item{
 		{Key: "ai_writing_style", Type: TypeText, Label: "ai_writing_style", Description: "ai_writing_style_desc", PlaceholderKey: "ai_writing_style_placeholder", Rows: 6, Wide: true, Default: ""},
 	}},
-	// 评论 AI 内容审查：先展示再异步后台审查（含 AI 用户），违规评论保留入库但仅后台管理员可见
+	// 评论 AI 内容审查：支持先展示后审（默认）或审核后展示（含 AI 用户），违规评论保留入库但仅后台管理员可见
 	{Tab: "ai", Key: "ai_moderation", Title: "section_ai_moderation", Description: "section_ai_moderation_desc", Items: []*Item{
 		{Key: "ai_comment_moderation_enabled", Type: TypeBool, Label: "ai_comment_moderation_enabled", Description: "ai_comment_moderation_enabled_desc", Default: true},
+		{Key: "ai_comment_moderation_hide_pending", Type: TypeBool, Label: "ai_comment_moderation_hide_pending", Description: "ai_comment_moderation_hide_pending_desc", Default: false, ShowWhen: when("ai_comment_moderation_enabled", "true")},
 		{Key: "ai_comment_moderation_prompt", Type: TypeText, Label: "ai_comment_moderation_prompt", Description: "ai_comment_moderation_prompt_desc", PlaceholderKey: "ai_comment_moderation_prompt_placeholder", Rows: 4, Wide: true, Default: "", ShowWhen: when("ai_comment_moderation_enabled", "true")},
 	}},
 	// AI 思考强度：按任务独立控制 reasoning_effort / DeepSeek thinking；不支持的模型会自动降级重试
