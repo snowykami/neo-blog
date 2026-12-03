@@ -17,9 +17,9 @@ type UserPasskey struct {
 	LastUsedAt      *time.Time
 	Name            string `gorm:"type:varchar(64);not null;default:''"`         // 用户自定义设备名（如 "MacBook Pro"）
 	CredentialID    string `gorm:"type:varchar(512);not null;uniqueIndex"`       // Base64URL Raw 编码的凭据 ID
-	PublicKey       []byte `gorm:"type:blob;not null"`                           // COSE 公钥字节
+	PublicKey       []byte `gorm:"not null"`                                     // COSE 公钥字节（由 GORM 按方言映射为 SQLite blob / Postgres bytea）
 	AttestationType string `gorm:"type:varchar(64);not null;default:''"`         // none / packed / ...
-	AAGUID          []byte `gorm:"type:blob"`                                    // 认证器型号标识（16 字节）
+	AAGUID          []byte                                                       // 认证器型号标识（16 字节，由 GORM 按方言映射为 blob / bytea）
 	Transports      string `gorm:"type:varchar(128);not null;default:''"`        // 逗号分隔的传输方式（internal,hybrid,usb...）
 	UserID          uint   `gorm:"not null;index"`                               // 所属用户 ID
 	SignCount       uint32 `gorm:"not null;default:0"`                           // 签名计数器（防克隆重放）

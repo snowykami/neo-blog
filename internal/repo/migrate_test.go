@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -17,6 +19,7 @@ import (
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
+	"gorm.io/gorm/schema"
 )
 
 // testPostgresDSNEnv 配置后额外在 Postgres 上跑迁移测试，需为 key=value 格式，如
@@ -1065,4 +1068,31 @@ func TestMigrateMCPOAuth(t *testing.T) {
 			}
 		}
 	})
+}
+
+// TestModelsPostgresColumnTypes 离线校验所有已注册模型在 PostgreSQL 方言下的列类型合法性，
+// 防止写入仅 SQLite/MySQL 支持的类型（如 blob/tinyint/datetime）导致生产 Postgres AutoMigrate 崩溃。
+func TestModelsPostgresColumnTypes(t *testing.T) {
+	pg := postgres.Dialector{}
+	namer := schema.NamingStrategy{}
+	cache := &sync.Map{}
+	invalidTypes := []string{"blob", "longblob", "mediumblob", "tinyblob", "tinyint", "datetime"}
+
+	for _, m := range models {
+		s, err := schema.Parse(m, cache, namer)
+		if err != nil {
+			t.Fatalf("parse schema for %T: %v", m, err)
+		}
+		for _, f := range s.Fields {
+			if f.DBName == "" {
+				continue
+			}
+			dt := strings.ToLower(strings.TrimSpace(pg.DataTypeOf(f)))
+			for _, bad := range invalidTypes {
+				if dt == bad || strings.HasPrefix(dt, bad+"(") {
+					t.Errorf("model %s.%s resolves to invalid PostgreSQL type %q (remove hardcoded gorm type tag to let GORM map per dialect)", s.Name, f.Name, dt)
+				}
+			}
+		}
+	}
 }
