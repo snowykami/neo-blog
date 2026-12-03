@@ -246,8 +246,11 @@ export function MomentsFeed({
 
   const [loading, setLoading] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [loadMoreFailed, setLoadMoreFailed] = useState(false)
   const requestSeqRef = useRef(0)
   const didMountFilterRef = useRef(false)
+  const loadingMoreRef = useRef(false)
+  const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null)
 
   const resolveGroupLabel = useCallback((group: { presetKey?: FriendFeedGroup['presetKey'], name?: string }) => {
     return translatePreset.groupName(group.presetKey ?? 'custom', group.name ?? '')
@@ -256,11 +259,15 @@ export function MomentsFeed({
   const fetchFeed = useCallback(async (opts: { cursor?: string, append?: boolean, groupId: number, linkId: number, q: string }) => {
     const seq = ++requestSeqRef.current
     if (opts.append) {
+      loadingMoreRef.current = true
       setLoadingMore(true)
+      setLoadMoreFailed(false)
     }
     else {
+      loadingMoreRef.current = false
       setLoading(true)
       setLoadingMore(false)
+      setLoadMoreFailed(false)
     }
 
     try {
@@ -284,11 +291,15 @@ export function MomentsFeed({
       }
     }
     catch (err) {
-      if (seq === requestSeqRef.current)
+      if (seq === requestSeqRef.current) {
+        if (opts.append)
+          setLoadMoreFailed(true)
         toast.error(errorMessageT(err))
+      }
     }
     finally {
       if (seq === requestSeqRef.current) {
+        loadingMoreRef.current = false
         setLoading(false)
         setLoadingMore(false)
       }
@@ -324,7 +335,7 @@ export function MomentsFeed({
   }, [])
 
   const handleLoadMore = useCallback(() => {
-    if (!hasMore || !nextCursor || loadingMore)
+    if (!hasMore || !nextCursor || loadingMoreRef.current || loading)
       return
     void fetchFeed({
       cursor: nextCursor,
@@ -333,7 +344,25 @@ export function MomentsFeed({
       linkId: selectedFriend?.id ?? 0,
       q: debouncedSearch.trim(),
     })
-  }, [hasMore, nextCursor, loadingMore, fetchFeed, selectedGroupId, selectedFriend, debouncedSearch])
+  }, [hasMore, nextCursor, loading, fetchFeed, selectedGroupId, selectedFriend, debouncedSearch])
+
+  // 滚动到底部自动加载下一页（距视口底部 320px 时提前预拉；失败后暂停自动触发改由手动点击重试，防死循环）
+  useEffect(() => {
+    const sentinel = loadMoreSentinelRef.current
+    if (!sentinel || !hasMore || !nextCursor || loading || loadingMore || loadMoreFailed)
+      return
+    if (typeof IntersectionObserver === 'undefined')
+      return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some(entry => entry.isIntersecting))
+          handleLoadMore()
+      },
+      { rootMargin: '0px 0px 320px 0px' },
+    )
+    observer.observe(sentinel)
+    return () => observer.disconnect()
+  }, [hasMore, nextCursor, loading, loadingMore, loadMoreFailed, handleLoadMore])
 
   // 按时间桶分组：今天 / 昨天 / 本周 / YYYY-MM
   const buckets = useMemo(() => {
@@ -595,17 +624,24 @@ export function MomentsFeed({
                     ))}
 
                     {hasMore && (
-                      <div className="flex justify-center pt-1">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={handleLoadMore}
-                          disabled={loadingMore}
-                          className="min-w-40 rounded-xl"
-                        >
-                          {loadingMore && <Loader2Icon className="size-4 animate-spin" aria-hidden />}
-                          {loadingMore ? t('loading') : t('load_more')}
-                        </Button>
+                      <div ref={loadMoreSentinelRef} className="flex justify-center pt-1">
+                        {loadingMore
+                          ? (
+                              <div className="inline-flex h-9 items-center gap-2 text-sm text-muted-foreground">
+                                <Loader2Icon className="size-4 animate-spin" aria-hidden />
+                                <span>{t('loading')}</span>
+                              </div>
+                            )
+                          : (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                onClick={handleLoadMore}
+                                className="min-w-40 rounded-xl"
+                              >
+                                {t('load_more')}
+                              </Button>
+                            )}
                       </div>
                     )}
                   </div>
