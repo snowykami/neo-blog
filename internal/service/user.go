@@ -135,6 +135,13 @@ func (s *UserService) UserRegister(req *dto.UserRegisterReq) (*dto.UserRegisterR
 	if svcerr := checkUsernameEmailFree(req.Username, req.Email, 0); svcerr != nil {
 		return nil, svcerr
 	}
+	// 用户公开资料 AI 合规审查（在消耗一次性邮箱验证码之前执行，避免误扣验证码）
+	if svcerr := ModerateUserProfile(context.Background(), UserProfileModerationInput{
+		Username: req.Username,
+		Nickname: req.Nickname,
+	}); svcerr != nil {
+		return nil, svcerr
+	}
 	// 开启邮箱验证时，注册必须验证邮箱所有权，防止抢注他人邮箱
 	if EmailVerifyEnabled() && !utils.VerifyEmailCode(req.Email, req.VerifyCode) {
 		return nil, errs.NewUnauthorized("invalid_verify_code")
@@ -417,6 +424,28 @@ func (s *UserService) UpdateUser(req *dto.UpdateUserReq) (*dto.UpdateUserResp, *
 		var ok bool
 		if gender, ok = normalizeGender(*req.Gender); !ok {
 			return nil, errs.NewBadRequest("invalid_gender")
+		}
+	}
+	// 读取当前用户以判断管理员豁免并仅对发生变更的公开资料字段做 AI 合规审查
+	if existing, gErr := repo.User.GetUserByID(req.ID); gErr == nil && existing != nil && !existing.IsAdmin() {
+		modIn := UserProfileModerationInput{}
+		if req.Username != "" && req.Username != existing.Username {
+			modIn.Username = req.Username
+		}
+		if req.Nickname != "" && req.Nickname != existing.Nickname {
+			modIn.Nickname = req.Nickname
+		}
+		if req.Gender != nil && gender != "" && gender != existing.Gender {
+			modIn.Gender = gender
+		}
+		if req.AvatarUrl != "" && req.AvatarUrl != existing.AvatarUrl {
+			modIn.AvatarURL = req.AvatarUrl
+		}
+		if req.BackgroundUrl != "" && req.BackgroundUrl != existing.BackgroundUrl {
+			modIn.BackgroundURL = req.BackgroundUrl
+		}
+		if svcerr := ModerateUserProfile(context.Background(), modIn); svcerr != nil {
+			return nil, svcerr
 		}
 	}
 	user := &model.User{

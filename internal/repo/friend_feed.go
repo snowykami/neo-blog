@@ -118,6 +118,24 @@ func (n *nullableSQLTime) parseString(raw string) error {
 	return nil
 }
 
+// ListExistingGuidHashes 批量查询指定友链下已存在的 guid_hash 集合（用于仅对新抓取条目执行 AI 合规审查）
+func (r *friendFeedRepo) ListExistingGuidHashes(ctx context.Context, linkID uint, hashes []string) (map[string]struct{}, error) {
+	result := make(map[string]struct{})
+	if linkID == 0 || len(hashes) == 0 {
+		return result, nil
+	}
+	var existing []string
+	if err := DB(ctx).Model(&model.FriendFeedItem{}).
+		Where("friend_link_id = ? AND guid_hash IN ?", linkID, hashes).
+		Pluck("guid_hash", &existing).Error; err != nil {
+		return nil, err
+	}
+	for _, h := range existing {
+		result[h] = struct{}{}
+	}
+	return result, nil
+}
+
 // UpsertItems 按 (friend_link_id, guid_hash) 幂等写入或刷新条目，不覆盖管理员手动设置的 hidden 标记
 func (r *friendFeedRepo) UpsertItems(ctx context.Context, items []model.FriendFeedItem) error {
 	if len(items) == 0 {

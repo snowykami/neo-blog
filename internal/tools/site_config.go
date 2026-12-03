@@ -257,11 +257,28 @@ func GetAICommentTranslateThinking() string { return config.String("ai_thinking_
 // GetAICommentModerationThinking 评论 AI 内容审查的思考强度
 func GetAICommentModerationThinking() string { return config.String("ai_thinking_comment_moderation") }
 
-// GetAICommentModerationEnabled 是否启用评论 AI 内容审查（需同时已配置全站 AI 接口才会实际执行）
-func GetAICommentModerationEnabled() bool { return config.Bool("ai_comment_moderation_enabled") }
+// GetAIModerationEnabled 全站 AI 内容合规审查总开关（关闭后所有子审查均暂停）
+func GetAIModerationEnabled() bool { return config.Bool("ai_moderation_enabled") }
+
+// GetAICommentModerationEnabled 是否启用评论 AI 内容审查（需总开关与子开关同时开启，且已配置全站 AI 接口才会实际执行）
+func GetAICommentModerationEnabled() bool {
+	return GetAIModerationEnabled() && config.Bool("ai_comment_moderation_enabled")
+}
 
 // GetAICommentModerationHidePending 是否开启「审核后展示」：开启后待审评论（pending）在前台隐藏，审核通过后再展示；默认关闭
-func GetAICommentModerationHidePending() bool { return config.Bool("ai_comment_moderation_hide_pending") }
+func GetAICommentModerationHidePending() bool {
+	return GetAICommentModerationEnabled() && config.Bool("ai_comment_moderation_hide_pending")
+}
+
+// GetAIUserProfileModerationEnabled 是否启用用户公开资料（用户名、昵称、性别、头像、背景）AI 合规审查
+func GetAIUserProfileModerationEnabled() bool {
+	return GetAIModerationEnabled() && config.Bool("ai_user_profile_moderation_enabled")
+}
+
+// GetAIFriendFeedModerationEnabled 是否启用朋友圈 RSS 抓取条目 AI 合规审查
+func GetAIFriendFeedModerationEnabled() bool {
+	return GetAIModerationEnabled() && config.Bool("ai_friend_feed_moderation_enabled")
+}
 
 // GetAICommentModerationPrompt 站点补充的评论审查规则说明（为空时只使用内置通用准则）
 func GetAICommentModerationPrompt() string { return config.String("ai_comment_moderation_prompt") }

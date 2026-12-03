@@ -905,6 +905,7 @@ func syncSingleFriendLinkFeed(ctx context.Context, link *model.FriendLink, setti
 	}
 
 	if len(items) > 0 {
+		items = ModerateFriendFeedItems(ctx, fresh, items)
 		if err := repo.FriendFeed.UpsertItems(ctx, items); err != nil {
 			logrus.Warnf("upsert friend feed items (link_id=%d): %v", link.ID, err)
 			_, _ = repo.FriendFeed.UpdateLinkFeedState(ctx, link.ID, expectedRSS, link.FeedETag, link.FeedLastModified, now, "db_upsert_failed", link.FeedFailCount+1)

@@ -35,6 +35,7 @@ var tabs = []Tab{
 	{Key: "content", Title: "tab_content"},
 	{Key: "account", Title: "tab_account"},
 	{Key: "ai", Title: "tab_ai"},
+	{Key: "moderation", Title: "tab_moderation"},
 	{Key: "security", Title: "tab_security"},
 }
 
@@ -280,11 +281,21 @@ var sections = []*Section{
 	{Tab: "ai", Key: "ai_writing", Title: "section_ai_writing", Description: "section_ai_writing_desc", Items: []*Item{
 		{Key: "ai_writing_style", Type: TypeText, Label: "ai_writing_style", Description: "ai_writing_style_desc", PlaceholderKey: "ai_writing_style_placeholder", Rows: 6, Wide: true, Default: ""},
 	}},
-	// 评论 AI 内容审查：支持先展示后审（默认）或审核后展示（含 AI 用户），违规评论保留入库但仅后台管理员可见
-	{Tab: "ai", Key: "ai_moderation", Title: "section_ai_moderation", Description: "section_ai_moderation_desc", Items: []*Item{
-		{Key: "ai_comment_moderation_enabled", Type: TypeBool, Label: "ai_comment_moderation_enabled", Description: "ai_comment_moderation_enabled_desc", Default: true},
+	// ---- 内容审查 ----
+	// 统一内容合规审查策略（需先在「AI」页签配置可用的 AI 接口；管理员本人操作默认豁免）
+	{Tab: "moderation", Key: "ai_moderation", Title: "section_ai_moderation", Description: "section_ai_moderation_desc", Items: []*Item{
+		{Key: "ai_moderation_enabled", Type: TypeBool, Label: "ai_moderation_enabled", Description: "ai_moderation_enabled_desc", Default: true},
+		{Key: "ai_comment_moderation_prompt", Type: TypeText, Label: "ai_comment_moderation_prompt", Description: "ai_comment_moderation_prompt_desc", PlaceholderKey: "ai_comment_moderation_prompt_placeholder", Rows: 4, Wide: true, Default: "", ShowWhen: when("ai_moderation_enabled", "true")},
+	}},
+	{Tab: "moderation", Key: "ai_moderation_comment", Title: "section_ai_moderation_comment", Description: "section_ai_moderation_comment_desc", Items: []*Item{
+		{Key: "ai_comment_moderation_enabled", Type: TypeBool, Label: "ai_comment_moderation_enabled", Description: "ai_comment_moderation_enabled_desc", Default: true, ShowWhen: when("ai_moderation_enabled", "true")},
 		{Key: "ai_comment_moderation_hide_pending", Type: TypeBool, Label: "ai_comment_moderation_hide_pending", Description: "ai_comment_moderation_hide_pending_desc", Default: false, ShowWhen: when("ai_comment_moderation_enabled", "true")},
-		{Key: "ai_comment_moderation_prompt", Type: TypeText, Label: "ai_comment_moderation_prompt", Description: "ai_comment_moderation_prompt_desc", PlaceholderKey: "ai_comment_moderation_prompt_placeholder", Rows: 4, Wide: true, Default: "", ShowWhen: when("ai_comment_moderation_enabled", "true")},
+	}},
+	{Tab: "moderation", Key: "ai_moderation_user", Title: "section_ai_moderation_user", Description: "section_ai_moderation_user_desc", Items: []*Item{
+		{Key: "ai_user_profile_moderation_enabled", Type: TypeBool, Label: "ai_user_profile_moderation_enabled", Description: "ai_user_profile_moderation_enabled_desc", Default: true, ShowWhen: when("ai_moderation_enabled", "true")},
+	}},
+	{Tab: "moderation", Key: "ai_moderation_feed", Title: "section_ai_moderation_feed", Description: "section_ai_moderation_feed_desc", Items: []*Item{
+		{Key: "ai_friend_feed_moderation_enabled", Type: TypeBool, Label: "ai_friend_feed_moderation_enabled", Description: "ai_friend_feed_moderation_enabled_desc", Default: true, ShowWhen: when("ai_moderation_enabled", "true")},
 	}},
 	// AI 思考强度：按任务独立控制 reasoning_effort / DeepSeek thinking；不支持的模型会自动降级重试
 	{Tab: "ai", Key: "ai_thinking", Title: "section_ai_thinking", Description: "section_ai_thinking_desc", Items: []*Item{
