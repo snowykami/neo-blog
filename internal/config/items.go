@@ -281,6 +281,10 @@ var sections = []*Section{
 	{Tab: "ai", Key: "ai_writing", Title: "section_ai_writing", Description: "section_ai_writing_desc", Items: []*Item{
 		{Key: "ai_writing_style", Type: TypeText, Label: "ai_writing_style", Description: "ai_writing_style_desc", PlaceholderKey: "ai_writing_style_placeholder", Rows: 6, Wide: true, Default: ""},
 	}},
+	{Tab: "ai", Key: "ai_content_translation", Title: "section_ai_content_translation", Description: "section_ai_content_translation_desc", Items: []*Item{
+		{Key: "ai_content_translation_enabled", Type: TypeBool, Label: "ai_content_translation_enabled", Description: "ai_content_translation_enabled_desc", Default: true},
+		{Key: "ai_content_translation_allow_anonymous", Type: TypeBool, Label: "ai_content_translation_allow_anonymous", Description: "ai_content_translation_allow_anonymous_desc", Default: false, ShowWhen: when("ai_content_translation_enabled", "true")},
+	}},
 	// ---- 内容审查 ----
 	// 统一内容合规审查策略（需先在「AI」页签配置可用的 AI 接口；管理员本人操作默认豁免）
 	{Tab: "moderation", Key: "ai_moderation", Title: "section_ai_moderation", Description: "section_ai_moderation_desc", Items: []*Item{
@@ -302,6 +306,7 @@ var sections = []*Section{
 		{Key: "ai_thinking_summary", Type: TypeEnum, Label: "ai_thinking_summary", Description: "ai_thinking_summary_desc", Options: aiThinkingModes, Default: "none"},
 		{Key: "ai_thinking_writing", Type: TypeEnum, Label: "ai_thinking_writing", Description: "ai_thinking_writing_desc", Options: aiThinkingModes, Default: ""},
 		{Key: "ai_thinking_comment_translate", Type: TypeEnum, Label: "ai_thinking_comment_translate", Description: "ai_thinking_comment_translate_desc", Options: aiThinkingModes, Default: "low"},
+		{Key: "ai_thinking_content_translate", Type: TypeEnum, Label: "ai_thinking_content_translate", Description: "ai_thinking_content_translate_desc", Options: aiThinkingModes, Default: "none"},
 		{Key: "ai_thinking_comment_moderation", Type: TypeEnum, Label: "ai_thinking_comment_moderation", Description: "ai_thinking_comment_moderation_desc", Options: aiThinkingModes, Default: "none"},
 		{Key: "ai_thinking_lyric_translation", Type: TypeEnum, Label: "ai_thinking_lyric_translation", Description: "ai_thinking_lyric_translation_desc", Options: aiThinkingModes, Default: ""},
 		{Key: "ai_thinking_lyric_annotation", Type: TypeEnum, Label: "ai_thinking_lyric_annotation", Description: "ai_thinking_lyric_annotation_desc", Options: aiThinkingModes, Default: "none"},

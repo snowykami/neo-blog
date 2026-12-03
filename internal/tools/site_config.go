@@ -254,6 +254,17 @@ func GetAIWritingThinking() string { return config.String("ai_thinking_writing")
 // GetAICommentTranslateThinking 评论即时翻译的思考强度
 func GetAICommentTranslateThinking() string { return config.String("ai_thinking_comment_translate") }
 
+// GetAIContentTranslateThinking 文章 / 页面翻译的思考强度（默认 none，避免推理输出抬高长文翻译成本）
+func GetAIContentTranslateThinking() string { return config.String("ai_thinking_content_translate") }
+
+// GetAIContentTranslationEnabled 是否启用文章 / 页面级 AI 多语言翻译
+func GetAIContentTranslationEnabled() bool { return config.Bool("ai_content_translation_enabled") }
+
+// GetAIContentTranslationAllowAnonymous 是否允许未登录匿名访客在前台按需触发文章 / 页面 AI 翻译（默认关闭，防止刷爆 AI 预算）
+func GetAIContentTranslationAllowAnonymous() bool {
+	return GetAIContentTranslationEnabled() && config.Bool("ai_content_translation_allow_anonymous")
+}
+
 // GetAICommentModerationThinking 评论 AI 内容审查的思考强度
 func GetAICommentModerationThinking() string { return config.String("ai_thinking_comment_moderation") }
 

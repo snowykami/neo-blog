@@ -1,3 +1,4 @@
+import type { InitialTranslationMeta } from '@/components/blog-post/content-translation-bar.client'
 import type { PageModel } from '@/models/page'
 import { getLocale, getTranslations } from 'next-intl/server'
 import { redirect } from 'next/navigation'
@@ -10,6 +11,7 @@ import { ContentImageFallback } from '@/components/blog-post/content-image-fallb
 import { ContentImageViewer } from '@/components/blog-post/content-image-viewer-lazy'
 import { ContentKatexStyles } from '@/components/blog-post/content-katex-styles'
 import { ContentThemeStyles } from '@/components/blog-post/content-theme-styles'
+import { ContentTranslationBar } from '@/components/blog-post/content-translation-bar.client'
 import { PageInfoCard } from '@/components/blog-post/page-info-card'
 import { PostToc } from '@/components/blog-post/post-toc.client'
 import { LinkPreviewScopeProvider } from '@/components/common/link-preview-context'
@@ -35,7 +37,7 @@ import '@/components/tiptap-node/inline-icon-node/inline-icon.scss'
  */
 
 // isDraft：后台预览（/console/pages/preview/[id]）渲染草稿正文、不上报访问；前台页面不传
-export async function PageView({ page, isDraft = false, locale }: { page: PageModel, isDraft?: boolean, locale?: string }) {
+export async function PageView({ page, isDraft = false, locale, translation = null }: { page: PageModel, isDraft?: boolean, locale?: string, translation?: InitialTranslationMeta | null }) {
   // 链接页面：跳转到其地址（站内路径或站外地址），导航中已直接链接，这里处理直接访问 /page/{slug} 的情况；站内前台地址保持当前语言
   if (page.kind === 'link' && page.linkUrl)
     redirect(localizePath(page.linkUrl, locale ?? await getLocale()))
@@ -59,13 +61,13 @@ export async function PageView({ page, isDraft = false, locale }: { page: PageMo
       <ContentFontLinks fonts={contentWebFonts(theme, html)} />
       <ContentThemeStyles theme={theme} />
       <ContentKatexStyles html={html} />
-      <HtmlEnhancer containerId="page-content" />
+      <HtmlEnhancer containerId="page-content" observe />
       <LinkPreviewScopeProvider targetType="page" targetId={page.id}>
         <ComponentIslands containerId="page-content" />
         <ContentHoverCard containerId="page-content" />
       </LinkPreviewScopeProvider>
       <ContentImageFallback containerId="page-content" />
-      <ContentHdrText containerId="page-content" />
+      <ContentHdrText containerId="page-content" observe />
       <ContentImageViewer containerId="page-content" />
       {!isDraft && <VisitReporter key={page.id} targetType="page" targetId={page.id} />}
     </>
@@ -119,11 +121,21 @@ export async function PageView({ page, isDraft = false, locale }: { page: PageMo
             />
           </div>
         )}
-        <h1 className="pangu-autospace relative mb-3 pl-4 text-2xl font-bold text-foreground/90 [text-wrap:balance] before:absolute before:top-[0.4375rem] before:left-0 before:h-4.5 before:w-1 before:rounded-full before:bg-primary sm:text-3xl sm:before:top-2 sm:before:h-5 md:pl-5 md:text-[2.125rem] md:leading-[2.65rem] md:before:top-[0.6375rem] md:before:h-5.5">
+        <h1 id="page-title" className="pangu-autospace relative mb-3 pl-4 text-2xl font-bold text-foreground/90 [text-wrap:balance] before:absolute before:top-[0.4375rem] before:left-0 before:h-4.5 before:w-1 before:rounded-full before:bg-primary sm:text-3xl sm:before:top-2 sm:before:h-5 md:pl-5 md:text-[2.125rem] md:leading-[2.65rem] md:before:top-[0.6375rem] md:before:h-5.5">
           {page.title}
         </h1>
-        {page.description && <p className="pangu-autospace mb-5 text-foreground/75">{page.description}</p>}
+        {page.description && <p id="page-description" className="pangu-autospace mb-5 text-foreground/75">{page.description}</p>}
         <div className="mb-6 border-b border-dashed border-foreground/10" />
+        {!isDraft && (
+          <ContentTranslationBar
+            targetType="page"
+            targetId={page.id}
+            containerId="page-content"
+            titleId="page-title"
+            descriptionId="page-description"
+            initialTranslation={translation}
+          />
+        )}
         {/* 先自动匹配再净化，与文章正文保持一致 */}
         <article
           id="page-content"

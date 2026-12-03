@@ -1592,7 +1592,15 @@
       "outbound_ssrf_apply_to_friends": "相互リンク死活監視・アイコン取得にも適用",
       "outbound_ssrf_apply_to_friends_desc": "既定で有効。相互リンクの疎通確認・RSS 取得・アバターキャッシュにも上の許可リストを適用します。一般ユーザーのリンク申請から内部サービスへのアクセスを防ぎたい場合はオフにしてください。",
       "invalid_outbound_domain_whitelist": "ドメイン許可リストの形式が無効です: 完全一致ホストまたは *.sub.example.com 形式で入力してください（*、*.com、IP、スキーム、ポート、パスは不可）",
-      "invalid_outbound_cidr_whitelist": "IP / CIDR 許可リストの形式が無効です: 有効な IPv4/IPv6 アドレスまたは CIDR 範囲を入力してください（% ゾーン ID 不可）"
+      "invalid_outbound_cidr_whitelist": "IP / CIDR 許可リストの形式が無効です: 有効な IPv4/IPv6 アドレスまたは CIDR 範囲を入力してください（% ゾーン ID 不可）",
+      "section_ai_content_translation": "記事・ページの多言語翻訳",
+      "section_ai_content_translation_desc": "記事と固定ページの多言語翻訳キャッシュを生成し、原文の SHA-256 ハッシュと紐付けます。原文更新時は期限切れとしてマークされ、手動編集版は上書きされません。",
+      "ai_content_translation_enabled": "記事・ページの AI 翻訳を有効化",
+      "ai_content_translation_enabled_desc": "有効にするとエディタで AI 翻訳を生成でき、公開ページでキャッシュ済み翻訳を表示できます。",
+      "ai_content_translation_allow_anonymous": "未ログイン訪問者のオンデマンド翻訳を許可",
+      "ai_content_translation_allow_anonymous_desc": "デフォルトはオフ。有効にすると未ログイン訪問者もボタンから AI 翻訳を実行できます（IP レート制限あり）。オフでも既存キャッシュは閲覧可能です。",
+      "ai_thinking_content_translate": "記事・ページ翻訳",
+      "ai_thinking_content_translate_desc": "記事・ページ翻訳の思考強度（長文コストを抑えるためデフォルトはオフ）。"
     },
     "labels": {
       "title": "タグ管理",
@@ -2651,7 +2659,41 @@
       "leave_uploading_title": "アップロード中のファイルがあります",
       "leave_uploading_description": "今移動するとアップロードは中止され、完了していない画像や動画は下書きに保存されません。移動しますか？",
       "leave_uploading_confirm": "移動する",
-      "status_draft": "下書き"
+      "status_draft": "下書き",
+      "translation": {
+        "title": "多言語翻訳",
+        "description": "公開済みコンテンツの SHA-256 ハッシュに紐付けて各言語の翻訳を管理します。AI 生成と手動編集に対応しています。",
+        "translate_all": "すべて翻訳",
+        "loading": "翻訳を読み込み中...",
+        "status_missing": "未翻訳",
+        "status_fresh": "最新",
+        "status_stale": "原文更新あり",
+        "badge_manual": "手動編集",
+        "ai_translate": "AI 翻訳",
+        "retranslate": "再翻訳",
+        "edit": "編集",
+        "cancel": "キャンセル",
+        "delete": "翻訳を削除",
+        "field_title": "翻訳タイトル",
+        "field_description": "翻訳概要",
+        "field_content": "翻訳本文（HTML）",
+        "save_manual": "手動翻訳として保存",
+        "same_language": "原文はすでに {lang} です",
+        "generate_success": "{lang} の翻訳を生成しました",
+        "generate_failed": "AI 翻訳に失敗しました",
+        "batch_done": "一括翻訳が完了しました（{count} 言語を更新）",
+        "save_success": "手動翻訳を保存しました",
+        "save_failed": "翻訳の保存に失敗しました",
+        "delete_success": "翻訳を削除しました",
+        "delete_failed": "翻訳の削除に失敗しました",
+        "load_failed": "翻訳一覧の読み込みに失敗しました",
+        "unpublished_warning": "まだ公開されていません。AI 翻訳を実行する前に公開してください。",
+        "draft_changes_notice": "未公開の下書き変更があります。翻訳は最新の公開済みバージョンを基に生成されます。",
+        "validation_empty": "翻訳タイトルと本文の両方を空にはできません",
+        "batch_partial": "一括翻訳が完了しました：成功 {ok} 件、失敗 {failed} 件",
+        "delete_confirm_title": "翻訳を削除",
+        "delete_confirm_desc": "{lang} の翻訳を削除しますか？手動編集した内容は元に戻せません。"
+      }
     },
     "menu": {
       "notifications": "通知",
@@ -5689,5 +5731,18 @@
     "empty_desc": "条件に一致する RSS 更新はまだありません。",
     "disabled_title": "モーメントは無効です",
     "disabled_desc": "現在このサイトではモーメント機能が無効になっています。"
+  },
+  "Translation": {
+    "viewing_ai": "{lang} の AI 翻訳を表示中",
+    "viewing_manual": "{lang} の手動翻訳を表示中",
+    "stale_badge": "原文が更新されました",
+    "viewing_original_with_cache": "原文を表示中（{lang} の翻訳あり）",
+    "translate_hint": "{lang} に翻訳して読む",
+    "show_original": "原文を表示",
+    "show_translation": "{lang} の翻訳を表示",
+    "translate_now": "{lang} に翻訳",
+    "same_language": "すでに同じ言語のため翻訳は不要です",
+    "translate_failed": "翻訳に失敗しました。後ほど再試行してください",
+    "load_original_failed": "原文の読み込みに失敗しました"
   }
 }

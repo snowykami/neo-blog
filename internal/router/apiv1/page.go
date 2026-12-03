@@ -16,6 +16,8 @@ func registerPageRoutes(group *route.RouterGroup) {
 		// 前台接口只返回公开页面，不认登录身份放开私密页面；私密页面与草稿只在下方的后台接口返回
 		postGroupWithoutAuth.GET("/p/:slug_or_id", controller.Page.Get)
 		postGroupWithoutAuth.GET("/list", controller.Page.List)
+		postGroupWithoutAuth.GET("/p/:id/translations/:lang", controller.ContentTranslation.GetPublic(constant.TargetTypePage))
+		postGroupWithoutAuth.POST("/p/:id/translations/:lang/translate", controller.ContentTranslation.TriggerPublic(constant.TargetTypePage))
 
 		// 后台读取：编辑器与预览读取页面（含私密页面与草稿），作者本人的页面列表（含私密页面）；所有人的页面见 /admin/pages
 		postGroup.GET("/p/:id/draft", controller.Page.GetForEdit)
@@ -40,6 +42,11 @@ func registerPageRoutes(group *route.RouterGroup) {
 		// AI 写作：编辑器内帮写 / 润色（SSE 流式），以及一键生成候选标题
 		postGroup.POST("/p/:id/ai-write", controller.AIWrite.Stream(constant.TargetTypePage))
 		postGroup.POST("/p/:id/ai-titles", controller.AIWrite.Titles(constant.TargetTypePage))
+		// 多语言译文：列表、AI 生成/重翻、人工精修保存、删除
+		postGroup.GET("/p/:id/translations", controller.ContentTranslation.ListForEdit(constant.TargetTypePage))
+		postGroup.POST("/p/:id/translations/:lang/ai", controller.ContentTranslation.GenerateForEdit(constant.TargetTypePage))
+		postGroup.PUT("/p/:id/translations/:lang", controller.ContentTranslation.SaveManual(constant.TargetTypePage))
+		postGroup.DELETE("/p/:id/translations/:lang", controller.ContentTranslation.DeleteForEdit(constant.TargetTypePage))
 	}
 
 	// HTML 页面：上传静态文件包与版本管理只开放给管理员

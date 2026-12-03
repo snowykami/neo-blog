@@ -1592,7 +1592,15 @@
       "outbound_ssrf_apply_to_friends": "對友鏈撥測與頭像拉取生效",
       "outbound_ssrf_apply_to_friends_desc": "預設開啟，使友鏈連通性撥測、RSS 抓取與頭像快取同步適用上方白名單；若站點開放一般註冊用戶自助申請友鏈且不希望其指向已豁免的內網服務，可關閉此開關（外鏈預覽與系統內部抓取仍繼續適用白名單）。",
       "invalid_outbound_domain_whitelist": "網域白名單格式無效：僅支援精確網域或 *.sub.example.com 萬用字元，禁止填寫 *、頂級域萬用字元（如 *.com）、IP 位址、協定、連接埠或路徑",
-      "invalid_outbound_cidr_whitelist": "IP / CIDR 白名單格式無效：請填寫合法的 IPv4/IPv6 位址或 CIDR 網段（禁止攜帶 % Zone ID）"
+      "invalid_outbound_cidr_whitelist": "IP / CIDR 白名單格式無效：請填寫合法的 IPv4/IPv6 位址或 CIDR 網段（禁止攜帶 % Zone ID）",
+      "section_ai_content_translation": "文章與頁面多語言翻譯",
+      "section_ai_content_translation_desc": "為文章與獨立頁面生成多語言譯文快取，並與原文內容摘要（SHA-256）掛鉤；原文變更時標記過期並保留人工精修版本。",
+      "ai_content_translation_enabled": "啟用文章與頁面 AI 翻譯",
+      "ai_content_translation_enabled_desc": "開啟後可在編輯器中一鍵 AI 翻譯文章與獨立頁面，並在前台顯示已快取的譯文。",
+      "ai_content_translation_allow_anonymous": "允許未登入訪客按需觸發翻譯",
+      "ai_content_translation_allow_anonymous_desc": "預設關閉。開啟後未登入訪客可在前台點擊按鈕按需觸發 AI 翻譯（受 IP 限流保護）；關閉時匿名訪客仍可瀏覽已快取的譯文。",
+      "ai_thinking_content_translate": "文章 / 頁面翻譯",
+      "ai_thinking_content_translate_desc": "文章與獨立頁面長文翻譯的思考強度（預設不思考，避免額外推理輸出抬高長文成本）。"
     },
     "labels": {
       "title": "標籤管理",
@@ -2651,7 +2659,41 @@
       "leave_uploading_title": "還有檔案正在上傳",
       "leave_uploading_description": "現在離開會取消上傳，尚未傳完的圖片或影片不會儲存到草稿。確定要離開嗎？",
       "leave_uploading_confirm": "仍要離開",
-      "status_draft": "草稿"
+      "status_draft": "草稿",
+      "translation": {
+        "title": "多語言譯文",
+        "description": "按已發佈內容的 SHA-256 摘要管理各語言譯文；支援 AI 一鍵生成與人工精修。",
+        "translate_all": "一鍵翻譯全部",
+        "loading": "正在載入譯文...",
+        "status_missing": "未翻譯",
+        "status_fresh": "最新",
+        "status_stale": "原文已更新",
+        "badge_manual": "人工精修",
+        "ai_translate": "AI 翻譯",
+        "retranslate": "重新翻譯",
+        "edit": "編輯",
+        "cancel": "取消",
+        "delete": "刪除譯文",
+        "field_title": "譯文標題",
+        "field_description": "譯文簡介",
+        "field_content": "譯文正文（HTML）",
+        "save_manual": "儲存為人工譯文",
+        "same_language": "原文已是 {lang}，無需翻譯",
+        "generate_success": "已生成 {lang} 譯文",
+        "generate_failed": "AI 翻譯失敗，請稍後重試",
+        "batch_done": "批次翻譯完成，已更新 {count} 種語言",
+        "save_success": "已儲存人工譯文",
+        "save_failed": "儲存譯文失敗",
+        "delete_success": "已刪除譯文",
+        "delete_failed": "刪除譯文失敗",
+        "load_failed": "載入譯文清單失敗",
+        "unpublished_warning": "目前內容尚未首次發佈，請先發佈後再進行 AI 翻譯。",
+        "draft_changes_notice": "目前存在未發佈的草稿改動；翻譯將基於最近一次已發佈的內容執行。",
+        "validation_empty": "譯文標題與正文不能同時為空",
+        "batch_partial": "批次翻譯結束：成功 {ok} 種，失敗 {failed} 種",
+        "delete_confirm_title": "確認刪除譯文",
+        "delete_confirm_desc": "確定要刪除 {lang} 譯文嗎？人工精修的內容刪除後無法復原。"
+      }
     },
     "menu": {
       "notifications": "通知",
@@ -5689,5 +5731,18 @@
     "empty_desc": "還沒有符合條件的友鏈 RSS 更新，稍後再來看看吧。",
     "disabled_title": "朋友圈暫未開啟",
     "disabled_desc": "站長目前已關閉友鏈朋友圈彙整展示。"
+  },
+  "Translation": {
+    "viewing_ai": "目前顯示 {lang} AI 譯文",
+    "viewing_manual": "目前顯示 {lang} 人工譯文",
+    "stale_badge": "原文已更新",
+    "viewing_original_with_cache": "目前顯示原文，可切換至 {lang} 譯文",
+    "translate_hint": "支援翻譯為 {lang} 閱讀",
+    "show_original": "檢視原文",
+    "show_translation": "檢視 {lang} 譯文",
+    "translate_now": "翻譯為 {lang}",
+    "same_language": "目前內容已是該語言，無需翻譯",
+    "translate_failed": "翻譯失敗，請稍後重試",
+    "load_original_failed": "載入原文失敗，請稍後重試"
   }
 }

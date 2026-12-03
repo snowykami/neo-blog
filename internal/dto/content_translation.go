@@ -1,0 +1,62 @@
+package dto
+
+import "time"
+
+// ContentTranslationTargetReq 路径参数：目标 ID 与语言代码
+type ContentTranslationTargetReq struct {
+	ID         uint   `path:"id"`
+	TargetLang string `path:"lang"`
+}
+
+// TriggerContentTranslationReq 触发 AI 翻译请求
+type TriggerContentTranslationReq struct {
+	ID         uint   `path:"id"`
+	TargetLang string `path:"lang"`
+	Force      bool   `json:"force"` // 强制重新翻译（覆盖已有过期或人工译文，仅后台编辑器接口生效）
+}
+
+// SaveContentTranslationReq 后台人工保存/精修译文请求
+type SaveContentTranslationReq struct {
+	ID          uint   `path:"id"`
+	TargetLang  string `path:"lang"`
+	SourceLang  string `json:"source_lang"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Content     string `json:"content"`
+}
+
+// ContentTranslationDto 单条译文详情
+type ContentTranslationDto struct {
+	UpdatedAt    time.Time `json:"updated_at"`
+	TargetType   string    `json:"target_type"`
+	TargetLang   string    `json:"target_lang"`
+	SourceLang   string    `json:"source_lang"`
+	SourceHash   string    `json:"source_hash"`
+	Title        string    `json:"title"`
+	Description  string    `json:"description"`
+	Content      string    `json:"content"`
+	TargetID     uint      `json:"target_id"`
+	IsManual     bool      `json:"is_manual"`
+	IsStale      bool      `json:"is_stale"`
+	SameLanguage bool      `json:"same_language,omitempty"`
+}
+
+// ContentTranslationSummaryDto 后台列表用的译文摘要项（含全文供编辑器直接编辑）
+type ContentTranslationListResp struct {
+	TargetType         string                  `json:"target_type"`
+	CurrentSourceHash  string                  `json:"current_source_hash"`
+	SupportedLanguages []string                `json:"supported_languages"`
+	Translations       []ContentTranslationDto `json:"translations"`
+	TargetID           uint                    `json:"target_id"`
+	AIAvailable        bool                    `json:"ai_available"`
+}
+
+// PublicContentTranslationResp 前台获取某语言译文缓存的响应
+type PublicContentTranslationResp struct {
+	Translation        *ContentTranslationDto `json:"translation"`
+	AvailableLanguages []string               `json:"available_languages"`
+	TargetType         string                 `json:"target_type"`
+	TargetLang         string                 `json:"target_lang"`
+	TargetID           uint                   `json:"target_id"`
+	CanTrigger         bool                   `json:"can_trigger"`
+}

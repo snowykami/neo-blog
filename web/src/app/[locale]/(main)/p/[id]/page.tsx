@@ -11,7 +11,7 @@ import { getCategoryUrl, getPostShareImageUrl, getPostUrl, getUserUrl } from '@/
 import { absoluteSiteUrl, safeMetadataBase } from '@/utils/common/siteinfo'
 import { formatDisplayName as formatFullName } from '@/utils/common/username'
 import { BlogPost } from './blog-post'
-import { getCanonicalPost } from './post-data'
+import { applyPostTranslation, getCachedPostTranslation, getCanonicalPost } from './post-data'
 
 // metaDescription 页面描述（meta / Open Graph / 结构化数据）：作者填写的描述优先，其次从正文纯文本智能提取（句末自然收尾，避免截断在半个引号或标题前缀）
 function metaDescription(post: Post): string {
@@ -44,11 +44,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   setRequestLocale(locale)
   // 与页面共用同一次文章读取（post-data.ts 的 React cache）；浏览量由前台访问上报计数，与此无关
   // 文章与站点信息并行取（都已跨请求缓存）；设置请求级 locale 避免触发 headers()。404 与 slug 跳转与页面同样判定
-  const [post, siteInfo, t] = await Promise.all([
+  const [rawPost, siteInfo, t] = await Promise.all([
     getCanonicalPost(id, locale),
     getCachedSiteInfo(),
     getTranslations('Common'),
   ])
+  const translation = await getCachedPostTranslation(rawPost.id, locale)
+  const post = applyPostTranslation(rawPost, translation)
   // 分享图上的文字跟随页面语言
   const shareImage = localizePath(getPostShareImageUrl(post), locale)
   // 标题为空时用「无标题」；描述依次取作者描述、正文摘要、标题；站点名为空时不输出
@@ -109,7 +111,9 @@ export default async function PostPage({ params }: Props) {
   const locale = resolveRouteLocale(rawLocale)
   setRequestLocale(locale)
   // 不存在 → 404，用 id 访问有 slug 的文章 → 308（见 post-data.ts）；之后拿到的一定是规范地址上的公开文章
-  const [post, siteInfo] = await Promise.all([getCanonicalPost(id, locale), getCachedSiteInfo()])
+  const [rawPost, siteInfo] = await Promise.all([getCanonicalPost(id, locale), getCachedSiteInfo()])
+  const translation = await getCachedPostTranslation(rawPost.id, locale)
+  const post = applyPostTranslation(rawPost, translation)
   const localeMode = siteInfo?.seo?.localeIndexMode ?? 'canonical_default'
   const canonicalLocale = localeMode === 'independent' ? locale : routing.defaultLocale
   const articleImage = post.cover?.trim()
@@ -176,7 +180,17 @@ export default async function PostPage({ params }: Props) {
 
   return (
     <div className="flex flex-col">
-      <BlogPost post={post} />
+      <BlogPost
+        post={post}
+        translation={translation
+          ? {
+              targetLang: translation.targetLang,
+              sourceLang: translation.sourceLang,
+              isManual: translation.isManual,
+              isStale: translation.isStale,
+            }
+          : null}
+      />
       {/* 结构化数据必须直接出现在 SSR 的 HTML 里：用 next/script 只会进 __next_s 队列，需执行 JS 才注入 */}
       <script
         id="json-ld"

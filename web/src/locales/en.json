@@ -1592,7 +1592,15 @@
       "outbound_ssrf_apply_to_friends": "Apply to Friend Link Probing & Avatars",
       "outbound_ssrf_apply_to_friends_desc": "Enabled by default so friend link health probes, RSS polling, and avatar caching honor the allowlists above. Turn off if public users can submit friend links and you want to prevent them from targeting exempted internal services.",
       "invalid_outbound_domain_whitelist": "Invalid domain allowlist: use exact hostnames or *.sub.example.com wildcards; *, TLD wildcards (*.com), literal IPs, schemes, ports, and paths are not allowed",
-      "invalid_outbound_cidr_whitelist": "Invalid IP / CIDR allowlist: enter valid IPv4/IPv6 addresses or CIDR prefixes (without % zone IDs)"
+      "invalid_outbound_cidr_whitelist": "Invalid IP / CIDR allowlist: enter valid IPv4/IPv6 addresses or CIDR prefixes (without % zone IDs)",
+      "section_ai_content_translation": "Post & Page Multilingual Translation",
+      "section_ai_content_translation_desc": "Generate cached multilingual translations for posts and pages bound to the source content SHA-256 hash. Updates mark old translations stale without overwriting manual edits.",
+      "ai_content_translation_enabled": "Enable AI Post & Page Translation",
+      "ai_content_translation_enabled_desc": "Allow generating AI translations in the editor and serving cached translations on public pages.",
+      "ai_content_translation_allow_anonymous": "Allow anonymous visitors to trigger translation",
+      "ai_content_translation_allow_anonymous_desc": "Off by default. When enabled, logged-out visitors can trigger on-demand AI translation (rate-limited by IP). Cached translations remain visible either way.",
+      "ai_thinking_content_translate": "Post / Page Translation",
+      "ai_thinking_content_translate_desc": "Reasoning effort for long-form post/page translation (defaults to none to avoid extra reasoning output tokens)."
     },
     "labels": {
       "title": "Tags",
@@ -2651,7 +2659,41 @@
       "leave_uploading_title": "Files are still uploading",
       "leave_uploading_description": "Leaving now cancels the upload, and images or videos that haven’t finished won’t be saved to the draft. Leave anyway?",
       "leave_uploading_confirm": "Leave anyway",
-      "status_draft": "Draft"
+      "status_draft": "Draft",
+      "translation": {
+        "title": "Translations",
+        "description": "Manage multilingual translations tied to the published content SHA-256 hash. Supports AI generation and manual editing.",
+        "translate_all": "Translate All",
+        "loading": "Loading translations...",
+        "status_missing": "Not translated",
+        "status_fresh": "Up to date",
+        "status_stale": "Source updated",
+        "badge_manual": "Manual",
+        "ai_translate": "AI Translate",
+        "retranslate": "Retranslate",
+        "edit": "Edit",
+        "cancel": "Cancel",
+        "delete": "Delete translation",
+        "field_title": "Translated Title",
+        "field_description": "Translated Description",
+        "field_content": "Translated Content (HTML)",
+        "save_manual": "Save Manual Translation",
+        "same_language": "Source is already in {lang}",
+        "generate_success": "Generated {lang} translation",
+        "generate_failed": "AI translation failed",
+        "batch_done": "Batch translation complete ({count} updated)",
+        "save_success": "Saved manual translation",
+        "save_failed": "Failed to save translation",
+        "delete_success": "Translation deleted",
+        "delete_failed": "Failed to delete translation",
+        "load_failed": "Failed to load translations",
+        "unpublished_warning": "This item has not been published yet. Publish it before generating AI translations.",
+        "draft_changes_notice": "You have unpublished draft changes. Translations are generated from the latest published version.",
+        "validation_empty": "Translated title and content cannot both be empty",
+        "batch_partial": "Batch translation finished: {ok} succeeded, {failed} failed",
+        "delete_confirm_title": "Delete translation",
+        "delete_confirm_desc": "Are you sure you want to delete the {lang} translation? Manual edits cannot be undone."
+      }
     },
     "menu": {
       "notifications": "Notifications",
@@ -5689,5 +5731,18 @@
     "empty_desc": "No matching RSS updates from friends yet. Check back soon.",
     "disabled_title": "Moments is disabled",
     "disabled_desc": "The site owner has turned off the friend RSS moments stream."
+  },
+  "Translation": {
+    "viewing_ai": "Viewing AI translation ({lang})",
+    "viewing_manual": "Viewing curated translation ({lang})",
+    "stale_badge": "Source updated",
+    "viewing_original_with_cache": "Viewing original. {lang} translation is available",
+    "translate_hint": "Translate this content into {lang}",
+    "show_original": "View original",
+    "show_translation": "View {lang}",
+    "translate_now": "Translate to {lang}",
+    "same_language": "This content is already in the selected language",
+    "translate_failed": "Translation failed, please try again later",
+    "load_original_failed": "Failed to load original content"
   }
 }

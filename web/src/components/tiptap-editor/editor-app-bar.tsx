@@ -11,6 +11,7 @@ import {
   FocusIcon,
   FullscreenIcon,
   HistoryIcon,
+  LanguagesIcon,
   LockIcon,
   MinimizeIcon,
   MoonIcon,
@@ -90,6 +91,7 @@ export interface EditorAppBarProps {
   onRevertSession: () => void
   onDiscardUnpublished: () => void
   onOpenHistory: () => void
+  onOpenTranslations: () => void
   settingsLabel: string
   className?: string
 }
@@ -147,6 +149,7 @@ export function EditorAppBar(props: EditorAppBarProps) {
     onRevertSession,
     onDiscardUnpublished,
     onOpenHistory,
+    onOpenTranslations,
     settingsLabel,
     className,
   } = props
@@ -285,6 +288,10 @@ export function EditorAppBar(props: EditorAppBarProps) {
           <DropdownMenuItem onSelect={onOpenHistory}>
             <HistoryIcon />
             {t('revision.title')}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={onOpenTranslations}>
+            <LanguagesIcon />
+            {t('translation.title')}
           </DropdownMenuItem>
           <DropdownMenuItem disabled={!canRevertSession} onSelect={onRevertSession}>
             <Undo2Icon />

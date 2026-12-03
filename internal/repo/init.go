@@ -306,6 +306,7 @@ var models = []any{
 	&model.Comment{},
 	&model.CommentTranslation{},
 	&model.ContentRevision{},
+	&model.ContentTranslation{},
 	&model.EditSession{},
 	&model.ErrorEvent{},
 	&model.ErrorIssue{},

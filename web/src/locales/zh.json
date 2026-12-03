@@ -1592,7 +1592,15 @@
       "outbound_ssrf_apply_to_friends": "对友链拨测与头像拉取生效",
       "outbound_ssrf_apply_to_friends_desc": "默认开启，使友链连通性拨测、RSS 抓取与头像缓存同步适用上方白名单；若站点开放普通注册用户自助申请友链且不希望其指向已豁免的内网服务，可关闭此开关（外链预览与系统内部抓取仍继续适用白名单）。",
       "invalid_outbound_domain_whitelist": "域名白名单格式无效：仅支持精确域名或 *.sub.example.com 通配，禁止填写 *、顶级域通配（如 *.com）、IP 地址、协议、端口或路径",
-      "invalid_outbound_cidr_whitelist": "IP / CIDR 白名单格式无效：请填写合法的 IPv4/IPv6 地址或 CIDR 网段（禁止携带 % Zone ID）"
+      "invalid_outbound_cidr_whitelist": "IP / CIDR 白名单格式无效：请填写合法的 IPv4/IPv6 地址或 CIDR 网段（禁止携带 % Zone ID）",
+      "section_ai_content_translation": "文章与页面多语言翻译",
+      "section_ai_content_translation_desc": "为文章与独立页面生成多语言译文缓存，并与原文内容摘要（SHA-256）挂钩；原文变更时标记过期并保留人工精修版本。",
+      "ai_content_translation_enabled": "启用文章与页面 AI 翻译",
+      "ai_content_translation_enabled_desc": "开启后可在编辑器中一键 AI 翻译文章与独立页面，并在前台展示已缓存的译文。",
+      "ai_content_translation_allow_anonymous": "允许未登录访客按需触发翻译",
+      "ai_content_translation_allow_anonymous_desc": "默认关闭。开启后未登录访客可在前台点击按钮按需触发 AI 翻译（受 IP 限流保护）；关闭时匿名访客仍可浏览已缓存的译文。",
+      "ai_thinking_content_translate": "文章 / 页面翻译",
+      "ai_thinking_content_translate_desc": "文章与独立页面长文翻译的思考强度（默认不思考，避免额外推理输出抬高长文成本）。"
     },
     "labels": {
       "title": "标签管理",
@@ -2651,7 +2659,41 @@
       "leave_uploading_title": "还有文件在上传",
       "leave_uploading_description": "现在离开会取消上传，还没传完的图片或视频不会保存到草稿。确定要离开吗？",
       "leave_uploading_confirm": "仍要离开",
-      "status_draft": "草稿"
+      "status_draft": "草稿",
+      "translation": {
+        "title": "多语言译文",
+        "description": "按已发布内容的 SHA-256 摘要管理各语言译文；支持 AI 一键生成与人工精修。",
+        "translate_all": "一键翻译全部",
+        "loading": "正在加载译文...",
+        "status_missing": "未翻译",
+        "status_fresh": "最新",
+        "status_stale": "原文已更新",
+        "badge_manual": "人工精修",
+        "ai_translate": "AI 翻译",
+        "retranslate": "重新翻译",
+        "edit": "编辑",
+        "cancel": "取消",
+        "delete": "删除译文",
+        "field_title": "译文标题",
+        "field_description": "译文简介",
+        "field_content": "译文正文（HTML）",
+        "save_manual": "保存为人工译文",
+        "same_language": "原文已是 {lang}，无需翻译",
+        "generate_success": "已生成 {lang} 译文",
+        "generate_failed": "AI 翻译失败，请稍后重试",
+        "batch_done": "批量翻译完成，已更新 {count} 种语言",
+        "save_success": "已保存人工译文",
+        "save_failed": "保存译文失败",
+        "delete_success": "已删除译文",
+        "delete_failed": "删除译文失败",
+        "load_failed": "加载译文列表失败",
+        "unpublished_warning": "当前内容尚未首次发布，请先发布后再进行 AI 翻译。",
+        "draft_changes_notice": "当前存在未发布的草稿改动；翻译将基于最近一次已发布的内容执行。",
+        "validation_empty": "译文标题与正文不能同时为空",
+        "batch_partial": "批量翻译结束：成功 {ok} 种，失败 {failed} 种",
+        "delete_confirm_title": "确认删除译文",
+        "delete_confirm_desc": "确定要删除 {lang} 译文吗？人工精修的内容删除后无法恢复。"
+      }
     },
     "menu": {
       "notifications": "通知",
@@ -5689,5 +5731,18 @@
     "empty_desc": "还没有匹配条件的友链 RSS 更新，稍后再来看看吧。",
     "disabled_title": "朋友圈暂未开启",
     "disabled_desc": "站长当前关闭了友链朋友圈聚合展示。"
+  },
+  "Translation": {
+    "viewing_ai": "当前显示 {lang} AI 译文",
+    "viewing_manual": "当前显示 {lang} 人工译文",
+    "stale_badge": "原文已更新",
+    "viewing_original_with_cache": "当前显示原文，可切换至 {lang} 译文",
+    "translate_hint": "支持翻译为 {lang} 阅读",
+    "show_original": "查看原文",
+    "show_translation": "查看 {lang} 译文",
+    "translate_now": "翻译为 {lang}",
+    "same_language": "当前内容已是该语言，无需翻译",
+    "translate_failed": "翻译失败，请稍后重试",
+    "load_original_failed": "加载原文失败，请稍后重试"
   }
 }

@@ -74,10 +74,12 @@ export const SCOPES = {
     'Order',
     'Role',
     'Share',
+    'Translation',
   ],
   '(main)/page/[id]': [
     'HtmlPage',
     'ImageViewer',
+    'Translation',
   ],
   '(main)/privacy': [
     'Privacy',
@@ -270,6 +272,7 @@ export const SCOPES = {
     'Search',
     'ThemePack',
     'TopbarIsland',
+    'Translation',
   ],
   'console/posts': [
     'AssetPicker',
@@ -312,6 +315,7 @@ export const SCOPES = {
     'Share',
     'ThemePack',
     'TopbarIsland',
+    'Translation',
   ],
   'console/runtime': [
     'Console.ai_usage',

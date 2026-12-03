@@ -1,10 +1,13 @@
 import type { Post, PostNeighbors } from '@/models/post'
+import type { ContentTranslation } from '@/models/translation'
 import { cacheLife, cacheTag } from 'next/cache'
 import { notFound } from 'next/navigation'
 import { cache } from 'react'
 import { getPostByIdServer, getPostNeighborsServer } from '@/api/post.server'
+import { getPublicContentTranslation } from '@/api/translation'
 import { permanentRedirect } from '@/i18n/navigation'
 import { CacheTag, skipBackendAtBuild } from '@/lib/cache-tags'
+import { localeToTranslationLang } from '@/models/translation'
 import { isNotFoundLikeError } from '@/utils/common/error'
 import { getPostUrl } from '@/utils/common/route'
 
@@ -68,3 +71,32 @@ export const getCachedPostNeighbors = cache((postId: number) => {
   skipBackendAtBuild()
   return loadPostNeighbors(postId)
 })
+
+async function loadPostTranslation(postId: number, lang: string): Promise<ContentTranslation | null> {
+  'use cache'
+  cacheLife('detail')
+  cacheTag(CacheTag.Posts)
+  try {
+    return (await getPublicContentTranslation('post', postId, lang)).data?.translation ?? null
+  }
+  catch {
+    cacheTag(CacheTag.NoStore)
+    return null
+  }
+}
+
+export const getCachedPostTranslation = cache((postId: number, locale: string) => {
+  skipBackendAtBuild()
+  return loadPostTranslation(postId, localeToTranslationLang(locale))
+})
+
+export function applyPostTranslation(post: Post, translation: ContentTranslation | null): Post {
+  if (!translation)
+    return post
+  return {
+    ...post,
+    title: translation.title || post.title,
+    description: translation.description || post.description,
+    content: translation.content || post.content,
+  }
+}

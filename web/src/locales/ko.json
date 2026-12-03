@@ -1592,7 +1592,15 @@
       "outbound_ssrf_apply_to_friends": "친구 링크 상태 점검 및 아바타 가져오기에 적용",
       "outbound_ssrf_apply_to_friends_desc": "기본값 켜짐. 친구 링크 연결 점검, RSS 수집 및 아바타 캐시에 위 허용 목록을 함께 적용합니다. 일반 사용자의 친구 링크 신청이 예외 처리된 내부 서비스에 접근하지 못하게 하려면 이 스위치를 끄세요.",
       "invalid_outbound_domain_whitelist": "도메인 허용 목록 형식이 올바르지 않습니다: 정확한 도메인 또는 *.sub.example.com 와일드카드만 허용됩니다(*, *.com, IP, 프로토콜, 포트, 경로 불가)",
-      "invalid_outbound_cidr_whitelist": "IP / CIDR 허용 목록 형식이 올바르지 않습니다: 유효한 IPv4/IPv6 주소 또는 CIDR 대역을 입력하세요(% 영역 ID 불가)"
+      "invalid_outbound_cidr_whitelist": "IP / CIDR 허용 목록 형식이 올바르지 않습니다: 유효한 IPv4/IPv6 주소 또는 CIDR 대역을 입력하세요(% 영역 ID 불가)",
+      "section_ai_content_translation": "게시글 및 페이지 다국어 번역",
+      "section_ai_content_translation_desc": "게시글과 독립 페이지의 다국어 번역 캐시를 생성하고 원문 SHA-256 해시에 연결합니다. 원문 수정 시 만료로 표시되며 수동 편집본은 보존됩니다.",
+      "ai_content_translation_enabled": "게시글 및 페이지 AI 번역 사용",
+      "ai_content_translation_enabled_desc": "활성화하면 에디터에서 AI 번역을 생성하고 공개 페이지에 캐시된 번역을 표시할 수 있습니다.",
+      "ai_content_translation_allow_anonymous": "비로그인 방문자의 번역 요청 허용",
+      "ai_content_translation_allow_anonymous_desc": "기본값은 꺼짐입니다. 켜면 비로그인 방문자도 온디맨드 AI 번역을 실행할 수 있습니다(IP 속도 제한 적용). 꺼져 있어도 캐시된 번역은 표시됩니다.",
+      "ai_thinking_content_translate": "게시글 / 페이지 번역",
+      "ai_thinking_content_translate_desc": "장문 게시글/페이지 번역의 추론 강도(비용 절감을 위해 기본값은 사용 안 함)."
     },
     "labels": {
       "title": "태그",
@@ -2651,7 +2659,41 @@
       "leave_uploading_title": "업로드 중인 파일이 있습니다",
       "leave_uploading_description": "지금 나가면 업로드가 취소되고, 완료되지 않은 이미지나 동영상은 초안에 저장되지 않습니다. 나가시겠습니까?",
       "leave_uploading_confirm": "그래도 나가기",
-      "status_draft": "초안"
+      "status_draft": "초안",
+      "translation": {
+        "title": "다국어 번역",
+        "description": "게시된 콘텐츠의 SHA-256 해시에 연결된 언어별 번역을 관리합니다. AI 생성과 수동 편집을 지원합니다.",
+        "translate_all": "전체 번역",
+        "loading": "번역 불러오는 중...",
+        "status_missing": "미번역",
+        "status_fresh": "최신",
+        "status_stale": "원문 변경됨",
+        "badge_manual": "수동 편집",
+        "ai_translate": "AI 번역",
+        "retranslate": "다시 번역",
+        "edit": "편집",
+        "cancel": "취소",
+        "delete": "번역 삭제",
+        "field_title": "번역 제목",
+        "field_description": "번역 설명",
+        "field_content": "번역 본문 (HTML)",
+        "save_manual": "수동 번역으로 저장",
+        "same_language": "원문이 이미 {lang}입니다",
+        "generate_success": "{lang} 번역을 생성했습니다",
+        "generate_failed": "AI 번역에 실패했습니다",
+        "batch_done": "일괄 번역 완료 ({count}개 언어 업데이트)",
+        "save_success": "수동 번역을 저장했습니다",
+        "save_failed": "번역 저장에 실패했습니다",
+        "delete_success": "번역을 삭제했습니다",
+        "delete_failed": "번역 삭제에 실패했습니다",
+        "load_failed": "번역 목록을 불러오지 못했습니다",
+        "unpublished_warning": "아직 처음 게시되지 않았습니다. 게시한 후 AI 번역을 실행해 주세요.",
+        "draft_changes_notice": "게시되지 않은 초안 변경 사항이 있습니다. 번역은 최신 게시 버전을 기준으로 생성됩니다.",
+        "validation_empty": "번역 제목과 본문을 모두 비워 둘 수 없습니다",
+        "batch_partial": "일괄 번역 완료: 성공 {ok}개, 실패 {failed}개",
+        "delete_confirm_title": "번역 삭제",
+        "delete_confirm_desc": "{lang} 번역을 삭제하시겠습니까? 수동으로 편집한 내용은 복구할 수 없습니다."
+      }
     },
     "menu": {
       "notifications": "알림",
@@ -5689,5 +5731,18 @@
     "empty_desc": "조건에 맞는 이웃 RSS 업데이트가 아직 없습니다.",
     "disabled_title": "모멘트가 비활성화되어 있습니다",
     "disabled_desc": "사이트 관리자가 모멘트 피드 기능을 꺼 두었습니다."
+  },
+  "Translation": {
+    "viewing_ai": "{lang} AI 번역본을 보고 있습니다",
+    "viewing_manual": "{lang} 수동 번역본을 보고 있습니다",
+    "stale_badge": "원문 업데이트됨",
+    "viewing_original_with_cache": "원문을 보고 있습니다 ({lang} 번역본 있음)",
+    "translate_hint": "{lang}(으)로 번역하여 읽기",
+    "show_original": "원문 보기",
+    "show_translation": "{lang} 번역 보기",
+    "translate_now": "{lang}(으)로 번역",
+    "same_language": "이미 선택한 언어의 콘텐츠입니다",
+    "translate_failed": "번역에 실패했습니다. 잠시 후 다시 시도해 주세요",
+    "load_original_failed": "원문을 불러오지 못했습니다"
   }
 }

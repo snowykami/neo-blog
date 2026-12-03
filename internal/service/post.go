@@ -153,6 +153,9 @@ func (p *PostService) DeletePost(ctx context.Context, postId uint) *errs.Service
 	if err := repo.Revision.DeleteByTarget(constant.TargetTypePost, postId); err != nil {
 		logrus.Warnf("delete revisions of post %d failed: %v", postId, err)
 	}
+	if err := repo.ContentTranslation.DeleteByTarget(ctx, constant.TargetTypePost, postId); err != nil {
+		logrus.Warnf("delete translations of post %d failed: %v", postId, err)
+	}
 	SyncSearchPost(postId, post.UserID, true)
 	return nil
 }

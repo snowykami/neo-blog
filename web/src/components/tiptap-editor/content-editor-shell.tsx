@@ -65,6 +65,10 @@ const EditorRevisionSheet = dynamic(
   () => import('./editor-revision-sheet').then(m => m.EditorRevisionSheet),
   { ssr: false },
 )
+const EditorTranslationSheet = dynamic(
+  () => import('./editor-translation-sheet').then(m => m.EditorTranslationSheet),
+  { ssr: false },
+)
 
 export interface EditorShellPanelProps {
   open: boolean
@@ -152,6 +156,7 @@ function LoadedShell({
 
   const [settingsOpen, setSettingsOpen] = React.useState(false)
   const [previewOpen, setPreviewOpen] = React.useState(false)
+  const [translationsOpen, setTranslationsOpen] = React.useState(false)
   const [focusMode, setFocusMode] = React.useState(false)
   const shellRef = React.useRef<HTMLDivElement>(null)
   const containerRef = React.useRef<HTMLDivElement>(null)
@@ -398,6 +403,7 @@ function LoadedShell({
             onRevertSession={() => setRevisionConfirm('session')}
             onDiscardUnpublished={() => setRevisionConfirm('unpublished')}
             onOpenHistory={() => setHistoryOpen(true)}
+            onOpenTranslations={() => setTranslationsOpen(true)}
           />
 
           <ConfirmDialog
@@ -438,6 +444,17 @@ function LoadedShell({
                 toast.success(t('revision.restored'))
               }}
               onDelete={controller.deleteRevisions}
+            />
+          )}
+          {translationsOpen && controller.doc && (
+            <EditorTranslationSheet
+              open
+              onOpenChange={setTranslationsOpen}
+              target={controller.kind}
+              docId={controller.doc.id}
+              readOnly={readOnly}
+              isUnpublished={controller.isUnpublished}
+              hasUnpublishedChanges={controller.hasUnpublishedChanges}
             />
           )}
 

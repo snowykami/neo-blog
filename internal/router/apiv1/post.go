@@ -20,6 +20,8 @@ func registerPostRoutes(group *route.RouterGroup) {
 		postGroupPublic.GET("/p/:slug_or_id", postController.Get)          // 获取文章
 		postGroupPublic.GET("/p/:id/stats", postController.GetStats)       // 文章的浏览量、点赞数、评论数（前台页面缓存的是快照，浏览器另取最新值）
 		postGroupPublic.GET("/p/:id/neighbors", postController.Neighbors)  // 文章的上一篇、下一篇与相关推荐
+		postGroupPublic.GET("/p/:id/translations/:lang", controller.ContentTranslation.GetPublic(constant.TargetTypePost))
+		postGroupPublic.POST("/p/:id/translations/:lang/translate", controller.ContentTranslation.TriggerPublic(constant.TargetTypePost))
 		postGroupPublic.GET("/list", postController.List)                  // 获取文章列表
 		postGroupPublic.GET("/cards", postController.GetPostCards)       // 批量获取正文「文章引用」卡片
 		postGroupPublic.GET("/categories", postController.GetCategories) // 获取文章分类列表
@@ -56,5 +58,10 @@ func registerPostRoutes(group *route.RouterGroup) {
 		postGroupWithAuth.POST("/p/:id/ai-write", controller.AIWrite.Stream(constant.TargetTypePost))
 		postGroupWithAuth.POST("/p/:id/ai-titles", controller.AIWrite.Titles(constant.TargetTypePost))
 		postGroupWithAuth.POST("/p/:id/ai-taxonomy", controller.AIWrite.Taxonomy)
+		// 多语言译文：列表、AI 生成/重翻、人工精修保存、删除
+		postGroupWithAuth.GET("/p/:id/translations", controller.ContentTranslation.ListForEdit(constant.TargetTypePost))
+		postGroupWithAuth.POST("/p/:id/translations/:lang/ai", controller.ContentTranslation.GenerateForEdit(constant.TargetTypePost))
+		postGroupWithAuth.PUT("/p/:id/translations/:lang", controller.ContentTranslation.SaveManual(constant.TargetTypePost))
+		postGroupWithAuth.DELETE("/p/:id/translations/:lang", controller.ContentTranslation.DeleteForEdit(constant.TargetTypePost))
 	}
 }
