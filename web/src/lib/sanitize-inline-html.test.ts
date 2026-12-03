@@ -19,9 +19,18 @@ describe('sanitizeInlineHtml', () => {
     expect(out).toBe('<a>Click</a>')
   })
 
-  it('blocks protocol-relative URLs', () => {
-    const out = sanitizeInlineHtml('<a href="//evil.example/phish">Bad</a>')
-    expect(out).toBe('<a>Bad</a>')
+  it('blocks entity-encoded javascript protocols and protocol-relative URLs', () => {
+    expect(sanitizeInlineHtml('<a href="&#106;avascript:alert(1)">XSS</a>')).toBe('<a>XSS</a>')
+    expect(sanitizeInlineHtml('<a href="//evil.example/phish">Bad</a>')).toBe('<a>Bad</a>')
+  })
+
+  it('auto-closes unclosed tags and prevents nested anchors', () => {
+    expect(sanitizeInlineHtml('<a href="https://example.com"><strong>Hi')).toBe(
+      '<a href="https://example.com" target="_blank" rel="noopener noreferrer"><strong>Hi</strong></a>',
+    )
+    expect(sanitizeInlineHtml('<a href="https://a.test">A<a href="https://b.test">B</a></a>')).toBe(
+      '<a href="https://a.test" target="_blank" rel="noopener noreferrer">AB</a>',
+    )
   })
 
   it('detects leading copyright symbol accurately', () => {
