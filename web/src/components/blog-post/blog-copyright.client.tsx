@@ -48,7 +48,7 @@ function CopyrightCard({ post, className }: { post: Pick<Post, 'id' | 'slug' | '
             href={postUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="min-w-0 break-all text-primary underline decoration-dashed underline-offset-4 hover:decoration-solid"
+            className="min-w-0 break-all text-secondary-foreground underline decoration-dashed underline-offset-4 hover:decoration-solid"
           >
             {postUrl}
           </Link>
