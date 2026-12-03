@@ -1,9 +1,22 @@
-/* 配色方案：只设置色相（及必要时的彩度 / 亮度），具体 token 在 globals.css 中由 --hue 统一派生 */
+/* 配色方案：Radix Colors v3 — Amber（官方原版色阶；白字实心按钮使用 Step 11 #ab6400 保证可读性） */
 [data-user-color='yellow'] {
-  --hue: 85;
-  /* 黄色高彩度时对比度不足且容易超出色域：降低彩度、暗色下提高亮度 */
-  --chroma: 0.11;
-  --primary-l: 0.68;
-  --primary-l-dark: 0.78;
-  --primary-solid-l: 0.54;
+  --hue: 84;
+  --radix-3: #fff7c2;
+  --radix-4: #ffee9c;
+  --radix-5: #fbe577;
+  --radix-7: #e9c162;
+  --radix-9: #e5a000;
+  --radix-11: #ab6400;
+  --radix-btn: #ab6400;
+}
+
+.dark[data-user-color='yellow'],
+.dark [data-user-color='yellow'] {
+  --radix-3: #302008;
+  --radix-4: #3f2700;
+  --radix-5: #4d3000;
+  --radix-7: #714f19;
+  --radix-9: #ffc53d;
+  --radix-11: #ffca16;
+  --radix-btn: #ab6400;
 }

@@ -1,4 +1,20 @@
-/* 配色方案：只设置色相（及必要时的彩度 / 亮度），具体 token 在 globals.css 中由 --hue 统一派生 */
+/* 配色方案：Radix Colors v3 — Crimson（官方原版色阶） */
 [data-user-color='rose'] {
   --hue: 10;
+  --radix-3: #ffe9f0;
+  --radix-4: #fedce7;
+  --radix-5: #facedd;
+  --radix-7: #eaacc3;
+  --radix-9: #e93d82;
+  --radix-11: #cb1d63;
+}
+
+.dark[data-user-color='rose'],
+.dark [data-user-color='rose'] {
+  --radix-3: #381525;
+  --radix-4: #4d122f;
+  --radix-5: #5c1839;
+  --radix-7: #873356;
+  --radix-9: #e93d82;
+  --radix-11: #ff92ad;
 }

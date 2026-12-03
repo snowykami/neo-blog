@@ -1,4 +1,22 @@
-/* 配色方案：只设置色相（及必要时的彩度 / 亮度），具体 token 在 globals.css 中由 --hue 统一派生 */
+/* 配色方案：Radix Colors v3 — Blue（官方原版色阶） */
+:root:not([data-user-color]),
 [data-user-color='blue'] {
-  --hue: 250;
+  --hue: 255;
+  --radix-3: #e6f4fe;
+  --radix-4: #d5efff;
+  --radix-5: #c2e5ff;
+  --radix-7: #8ec8f6;
+  --radix-9: #0090ff;
+  --radix-11: #0d74ce;
+}
+
+.dark:not([data-user-color]),
+.dark[data-user-color='blue'],
+.dark [data-user-color='blue'] {
+  --radix-3: #0d2847;
+  --radix-4: #003362;
+  --radix-5: #004074;
+  --radix-7: #205d9e;
+  --radix-9: #0090ff;
+  --radix-11: #70b8ff;
 }

@@ -1,4 +1,20 @@
-/* 配色方案：只设置色相（及必要时的彩度 / 亮度），具体 token 在 globals.css 中由 --hue 统一派生 */
+/* 配色方案：Radix Colors v3 — Violet（官方原版色阶） */
 [data-user-color='violet'] {
-  --hue: 290;
+  --hue: 285;
+  --radix-3: #f4f0fe;
+  --radix-4: #ebe4ff;
+  --radix-5: #e1d9ff;
+  --radix-7: #c2b5f5;
+  --radix-9: #6e56cf;
+  --radix-11: #6550b9;
+}
+
+.dark[data-user-color='violet'],
+.dark [data-user-color='violet'] {
+  --radix-3: #291f43;
+  --radix-4: #33255b;
+  --radix-5: #3c2e69;
+  --radix-7: #56468b;
+  --radix-9: #6e56cf;
+  --radix-11: #baa7ff;
 }

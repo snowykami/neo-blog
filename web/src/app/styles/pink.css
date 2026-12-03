@@ -1,4 +1,20 @@
-/* 配色方案：只设置色相（及必要时的彩度 / 亮度），具体 token 在 globals.css 中由 --hue 统一派生 */
+/* 配色方案：Radix Colors v3 — Pink（官方原版色阶） */
 [data-user-color='pink'] {
   --hue: 350;
+  --radix-3: #fee9f5;
+  --radix-4: #fbdcef;
+  --radix-5: #f6cee7;
+  --radix-7: #e7acd0;
+  --radix-9: #d6409f;
+  --radix-11: #c2298a;
+}
+
+.dark[data-user-color='pink'],
+.dark [data-user-color='pink'] {
+  --radix-3: #37172f;
+  --radix-4: #4b143d;
+  --radix-5: #591c47;
+  --radix-7: #833869;
+  --radix-9: #d6409f;
+  --radix-11: #ff8dcc;
 }
