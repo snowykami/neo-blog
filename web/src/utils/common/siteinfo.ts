@@ -127,6 +127,11 @@ export interface SiteInfo {
   copyrightLink?: string
   footer: {
     text?: string
+    copyright?: string
+    poweredBy?: {
+      enabled?: boolean
+      text?: string
+    }
     icp?: {
       number?: string
       url?: string
@@ -184,6 +189,11 @@ export const fallbackSiteInfo: SiteInfo = {
   copyrightLink: '',
   footer: {
     text: '',
+    copyright: '',
+    poweredBy: {
+      enabled: true,
+      text: '',
+    },
     icp: {
       number: '',
       url: 'https://beian.miit.gov.cn/',

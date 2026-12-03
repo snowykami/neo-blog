@@ -79,6 +79,9 @@ var sections = []*Section{
 	{Tab: "site", Key: "footer", Title: "section_footer", Items: []*Item{
 		{Key: "copyright", Type: TypeString, Label: "copyright", Placeholder: "CC BY-NC-SA 4.0", Default: "", siteInfoPath: path("copyright")},
 		{Key: "copyright_link", Type: TypeURL, Label: "copyright_link", Default: "", siteInfoPath: path("copyright_link")},
+		{Key: "footer_copyright", Type: TypeString, Label: "footer_copyright", Description: "footer_copyright_desc", PlaceholderKey: "footer_copyright_placeholder", Wide: true, Default: "", siteInfoPath: path("footer.copyright")},
+		{Key: "footer_powered_by_enabled", Type: TypeBool, Label: "footer_powered_by_enabled", Description: "footer_powered_by_enabled_desc", Default: true, siteInfoPath: path("footer.powered_by.enabled")},
+		{Key: "footer_powered_by", Type: TypeString, Label: "footer_powered_by", Description: "footer_powered_by_desc", Placeholder: `Powered by <a href="https://github.com/snowykami/neo-blog">Neo Blog</a>`, Wide: true, Default: "", ShowWhen: when("footer_powered_by_enabled", "true"), siteInfoPath: path("footer.powered_by.text")},
 		{Key: "footer_text", Type: TypeString, Label: "footer_text", Wide: true, Default: "", siteInfoPath: path("footer.text")},
 		{Key: "icp_number", Type: TypeString, Label: "icp_number", Description: "icp_number_desc", Placeholder: "京ICP备00000000号-1", Default: "", siteInfoPath: path("footer.icp.number")},
 		{Key: "icp_url", Type: TypeURL, Label: "icp_url", Placeholder: "https://beian.miit.gov.cn/", Default: "https://beian.miit.gov.cn/", siteInfoPath: path("footer.icp.url")},

@@ -1,14 +1,16 @@
 'use client'
 import { useTranslations } from 'next-intl'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { getVisitorRegion } from '@/api/misc'
 import { LocaleSwitcher } from '@/components/layout/locale-switcher'
 import { useSiteInfo } from '@/contexts/site-info-context'
 import { Link } from '@/i18n/navigation'
+import { hasLeadingCopyrightSymbol, sanitizeInlineHtml } from '@/lib/sanitize-inline-html'
 import { mainPath } from '@/utils/common/route'
 
 // 手机上链接上下各加 8px 内边距（行内的「Neo Blog」改为行内块，内边距才算进排版），热区到 36px，不易点偏（桌面端不变）
 const footerLinkClass = 'rounded-sm underline decoration-dashed underline-offset-4 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:inline-block max-sm:py-2'
+const footerInlineHtmlClass = '[&_a]:rounded-sm [&_a]:underline [&_a]:decoration-dashed [&_a]:underline-offset-4 [&_a]:hover:text-primary [&_a]:focus-visible:outline-none [&_a]:focus-visible:ring-2 [&_a]:focus-visible:ring-ring [&_a]:max-sm:inline-block [&_a]:max-sm:py-2'
 const DEFAULT_ICP_URL = 'https://beian.miit.gov.cn/'
 
 const subscribeNever = () => () => {}
@@ -39,6 +41,22 @@ export default function Footer() {
     }
   }, [icpNumber, icpOnlyCnMainland])
 
+  const rawCustomCopyright = siteInfo?.footer?.copyright?.trim() ?? ''
+  const customCopyrightHtml = useMemo(
+    () => (rawCustomCopyright ? sanitizeInlineHtml(rawCustomCopyright) : ''),
+    [rawCustomCopyright],
+  )
+  const customCopyrightHasSymbol = useMemo(
+    () => (rawCustomCopyright ? hasLeadingCopyrightSymbol(rawCustomCopyright) : false),
+    [rawCustomCopyright],
+  )
+  const poweredByEnabled = siteInfo?.footer?.poweredBy?.enabled !== false
+  const rawCustomPoweredBy = siteInfo?.footer?.poweredBy?.text?.trim() ?? ''
+  const customPoweredByHtml = useMemo(
+    () => (poweredByEnabled && rawCustomPoweredBy ? sanitizeInlineHtml(rawCustomPoweredBy) : ''),
+    [poweredByEnabled, rawCustomPoweredBy],
+  )
+
   if (!siteInfo)
     return null
   const footerText = siteInfo.footer?.text?.trim()
@@ -51,17 +69,42 @@ export default function Footer() {
       {/* 各段之间用间距分隔，不再用「·」拼接 */}
       <div className="flex flex-col items-center gap-2 text-center text-sm text-muted-foreground">
         <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-          <span>
-            ©
-            {' '}
-            {year !== null && `${year} `}
-            {siteInfo?.metadata?.name}
-          </span>
-          <span>
-            Powered by
-            {' '}
-            <Link href="https://github.com/snowykami/neo-blog" target="_blank" rel="noopener noreferrer" className={footerLinkClass}>Neo Blog</Link>
-          </span>
+          {customCopyrightHtml
+            ? (
+                <span className={footerInlineHtmlClass}>
+                  {!customCopyrightHasSymbol && (
+                    <>
+                      ©
+                      {' '}
+                      {year !== null && `${year} `}
+                    </>
+                  )}
+                  {/* 已通过 sanitizeInlineHtml 严格白名单净化 */}
+                  <span dangerouslySetInnerHTML={{ __html: customCopyrightHtml }} />
+                </span>
+              )
+            : (
+                <span>
+                  ©
+                  {' '}
+                  {year !== null && `${year} `}
+                  {siteInfo?.metadata?.name}
+                </span>
+              )}
+          {poweredByEnabled && (
+            customPoweredByHtml
+              ? (
+                  /* 已通过 sanitizeInlineHtml 严格白名单净化 */
+                  <span className={footerInlineHtmlClass} dangerouslySetInnerHTML={{ __html: customPoweredByHtml }} />
+                )
+              : (
+                  <span>
+                    Powered by
+                    {' '}
+                    <Link href="https://github.com/snowykami/neo-blog" target="_blank" rel="noopener noreferrer" className={footerLinkClass}>Neo Blog</Link>
+                  </span>
+                )
+          )}
           {footerText && <span>{footerText}</span>}
         </div>
         <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
