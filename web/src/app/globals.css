@@ -167,6 +167,23 @@
   --surface-shadow-scrolled:
     0px 0px 0px 1px rgba(15, 23, 42, 0.065),
     0px 10px 24px -4px rgba(15, 23, 42, 0.1);
+
+  /* Kumo UI 控件发丝线边框、微投影与浮层阴影 token */
+  --control-line: oklch(0.145 0 0 / 0.1);
+  --control-line-hover: oklch(0.145 0 0 / 0.18);
+  --control-shadow: oklch(0 0 0 / 0.08);
+  --secondary-border: oklch(var(--primary-l) var(--chroma) var(--hue) / 0.24);
+  --raised-shadow:
+    0 1px 1px -0.5px rgb(0 0 0 / 0.06),
+    0 3px 3px -1.5px rgb(0 0 0 / 0.06),
+    0 6px 6px -3px rgb(0 0 0 / 0.06),
+    0 12px 12px -6px rgb(0 0 0 / 0.06);
+  --overlay-shadow:
+    0 2.8px 2.2px rgb(0 0 0 / 0.034),
+    0 6.7px 5.3px rgb(0 0 0 / 0.048),
+    0 12.5px 10px rgb(0 0 0 / 0.06),
+    0 22.3px 17.9px rgb(0 0 0 / 0.072),
+    0 41.8px 33.4px rgb(0 0 0 / 0.086);
 }
 
 .dark,
@@ -211,54 +228,85 @@
   --surface-shadow-scrolled:
     0px 0px 0px 1px rgba(255, 255, 255, 0.095),
     0px 12px 24px -6px rgba(0, 0, 0, 0.5);
+
+  --control-line: oklch(0.32 0 0);
+  --control-line-hover: oklch(0.38 0 0);
+  --control-shadow: oklch(0 0 0 / 0.3);
+  --secondary-border: oklch(var(--primary-l-dark) var(--chroma) var(--hue) / 0.32);
+  --raised-shadow: 0 8px 20px -6px rgb(0 0 0 / 0.5);
+  --overlay-shadow: 0 24px 48px -12px rgb(0 0 0 / 0.65);
 }
 
 /* ---------------------------------------------------------------------------
- * 后台控制台：中性专业底盘 + 品牌强调色
+ * 后台控制台：纯净无彩色中性灰底盘（对齐 luna-devops / Kumo UI）+ 品牌强调色
  * 后台用于高频管理、数据图表与长时写作，表面与边框解耦前台的高彩度色相与节日背景装饰，
  * 仅在主按钮、选中指示条与图表（--primary / --secondary / --ring / --chart-*）保留站点品牌色。
  * SSR 首帧由 [data-slot='sidebar-wrapper'] 兜底，水合后 html[data-console] 同步覆盖 body 与所有 Radix Portal 弹层
  * ------------------------------------------------------------------------- */
 html[data-console],
 [data-slot='sidebar-wrapper'] {
-  --background: oklch(0.965 0.002 260);
-  --foreground: oklch(0.2 0.006 260);
+  --background: oklch(0.96 0 0);
+  --foreground: oklch(0.19 0.004 260);
   --card: oklch(1 0 0);
   --card-foreground: var(--foreground);
   --popover: oklch(1 0 0);
   --popover-foreground: var(--foreground);
-  --muted: oklch(0.945 0.003 260);
-  --muted-foreground: oklch(0.48 0.008 260);
-  --accent: oklch(0.945 0.004 260);
-  --accent-foreground: oklch(0.2 0.006 260);
-  --border: oklch(0.905 0.003 260);
-  --input: oklch(0.885 0.004 260);
-  --sidebar: oklch(0.975 0.002 260);
+  --muted: oklch(0.962 0 0);
+  --muted-foreground: oklch(0.5 0 0);
+  --accent: oklch(0.948 0 0);
+  --accent-foreground: var(--foreground);
+  --border: oklch(0.915 0 0);
+  --input: oklch(0.865 0 0);
+  --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: var(--foreground);
   --sidebar-border: var(--border);
-  --card-pinned: oklch(0.985 0.002 260);
-  --post-summary-fg: oklch(0.43 0.007 260);
+  --card-pinned: oklch(0.985 0 0);
+  --post-summary-fg: oklch(0.45 0 0);
 }
 
 html.dark[data-console],
 .dark [data-slot='sidebar-wrapper'] {
-  --background: oklch(0.145 0.004 260);
-  --foreground: oklch(0.94 0.004 260);
-  --card: oklch(0.195 0.005 260);
+  --background: oklch(0.14 0 0);
+  --foreground: oklch(0.96 0 0);
+  --card: oklch(0.195 0 0);
   --card-foreground: var(--foreground);
-  --popover: oklch(0.195 0.005 260);
+  --popover: oklch(0.195 0 0);
   --popover-foreground: var(--foreground);
-  --muted: oklch(0.24 0.005 260);
-  --muted-foreground: oklch(0.68 0.006 260);
-  --accent: oklch(0.255 0.006 260);
-  --accent-foreground: oklch(0.94 0.004 260);
-  --border: oklch(1 0 0 / 9%);
-  --input: oklch(1 0 0 / 13%);
-  --sidebar: oklch(0.165 0.004 260);
+  --muted: oklch(0.24 0 0);
+  --muted-foreground: oklch(0.68 0 0);
+  --accent: oklch(0.255 0 0);
+  --accent-foreground: var(--foreground);
+  --border: oklch(0.285 0 0);
+  --input: oklch(0.32 0 0);
+  --sidebar: oklch(0.165 0 0);
   --sidebar-foreground: var(--foreground);
   --sidebar-border: var(--border);
-  --card-pinned: oklch(0.215 0.005 260);
-  --post-summary-fg: oklch(0.78 0.005 260);
+  --card-pinned: oklch(0.215 0 0);
+  --post-summary-fg: oklch(0.78 0 0);
+}
+
+/* Kumo UI 强调按钮表面变量（由当前主题 --primary / --destructive 动态派生，兼容全部配色方案与节日主题） */
+.kumo-btn-primary {
+  --kumo-btn-token: var(--primary);
+}
+
+.dark .kumo-btn-primary {
+  --kumo-btn-token: oklch(calc(var(--primary-l) - 0.02) calc(var(--chroma) * 1.15) var(--hue));
+}
+
+.kumo-btn-destructive {
+  --kumo-btn-token: var(--destructive);
+}
+
+.dark .kumo-btn-destructive {
+  --kumo-btn-token: oklch(0.55 0.22 25);
+}
+
+.kumo-btn-emphasis {
+  --kumo-btn-ring: color-mix(in oklch, var(--kumo-btn-token), black 10%);
+  --kumo-btn-bg: color-mix(in oklch, var(--kumo-btn-token), white 30%);
+  --kumo-btn-grad-start: color-mix(in oklch, var(--kumo-btn-token), white 15%);
+  --kumo-btn-grad-end: var(--kumo-btn-token);
 }
 
 html[data-console] body {
