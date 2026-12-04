@@ -29,6 +29,21 @@ export interface ImageAvatarProps {
 
 type LoadStatus = 'loading' | 'loaded' | 'error'
 
+const FIXED_PX_SIZE_RE = /^(\d+(?:\.\d+)?)px$/i
+
+/**
+ * 解析固定像素 sizes（如 "48px"、"80px"）：
+ * 头像为固定尺寸正方形，给 next/image 传显式 width/height（而非 fill+sizes）时仅输出 1x/2x 两档 srcSet，
+ * 可避免每个小头像都吐出 16 档完整响应式 srcSet（单张从 ~3 KB 降至 ~400 B）；响应式 sizes 仍回退 fill+sizes。
+ */
+function parseFixedPixelSize(sizes?: string): number | undefined {
+  const matched = FIXED_PX_SIZE_RE.exec(sizes?.trim() ?? '')
+  if (!matched)
+    return undefined
+  const px = Math.round(Number(matched[1]))
+  return Number.isFinite(px) && px > 0 ? px : undefined
+}
+
 /**
  * 通用图片头像：任意图片 + 兜底内容，不限于用户
  * 用于第三方登录提供商图标、站点图标等；用户头像请使用 UserAvatar
@@ -60,6 +75,7 @@ export function ImageAvatar({ src, fallbackSrc, alt = '', fallback, className, i
     return () => window.clearTimeout(timer)
   }, [fallbackDelayMs, activeSrc])
   const showFallback = status === 'error' || (status === 'loading' && (failedCount > 0 || delayPassed))
+  const fixedPixelSize = parseFixedPixelSize(sizes)
 
   return (
     <span data-slot="avatar" className={cn('relative flex size-8 shrink-0 overflow-hidden rounded-full', className)}>
@@ -77,15 +93,16 @@ export function ImageAvatar({ src, fallbackSrc, alt = '', fallback, className, i
           key={activeSrc}
           src={activeSrc}
           alt={alt}
-          fill
-          sizes={sizes}
+          {...(fixedPixelSize
+            ? { width: fixedPixelSize, height: fixedPixelSize }
+            : { fill: true, sizes })}
           quality={quality ?? defaultAvatarQuality(sizes)}
           loading={eager ? 'eager' : undefined}
           // 失败时不显示 SafeImage 的占位块，换成本组件的兜底内容
           fallback={null}
           data-slot="avatar-image"
           // text-transparent：水合前就加载失败时不露出替代文字（水合后换成兜底内容）
-          className={cn('aspect-square size-full object-cover text-transparent', imageClassName)}
+          className={cn(fixedPixelSize && 'absolute inset-0', 'aspect-square size-full object-cover text-transparent', imageClassName)}
           // 水合前就结束的图片由 next/image 重放回调：有固有尺寸直接标记成功；naturalWidth === 0 时用 img.decode() 区分合法无宽高 SVG 与水合前 404 坏图
           onLoad={(event) => {
             const imgEl = event.currentTarget

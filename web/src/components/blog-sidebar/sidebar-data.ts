@@ -36,8 +36,8 @@ async function loadSidebarLabels(): Promise<Label[]> {
   return (res.data.labels ?? []).filter(l => (l.postCount ?? 0) > 0)
 }
 
-// 首屏 SSR 仅预取前 12 条动态（约 3～4 屏可视高度），控制 RSC HTML 体积与首屏 DOM 规模；用户下滑时按需从后端内存缓存加载后续批次
-export const SIDEBAR_MISSKEY_SSR_LIMIT = 12
+// 首屏 SSR 预取前 5 条动态（约 1.5～2 屏可视高度），显著降低侧栏 DOM 与 RSC HTML 体积；用户下滑时按需从后端内存缓存加载后续批次
+export const SIDEBAR_MISSKEY_SSR_LIMIT = 5
 
 async function loadSidebarMisskey(): Promise<MisskeyFeed | undefined> {
   'use cache'

@@ -444,7 +444,7 @@ export function isColdUnpopulatedMisskeyFeed(feed?: MisskeyFeed): boolean {
 }
 
 const MISSKEY_COLD_RETRY_DELAY_MS = 1500
-const MISSKEY_INITIAL_LIMIT = 12
+const MISSKEY_INITIAL_LIMIT = 5
 const MISSKEY_PAGE_LIMIT = 20
 const MISSKEY_SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000
 
@@ -748,7 +748,7 @@ function MisskeyNoteItem({
 
 /**
  * 侧边栏个人动态流卡片（Misskey 驱动的轻量级个人动态区域）：
- * - 后端定时缓存最多 100 条公开动态；首屏 SSR 仅注入前 12 条控制 HTML/DOM 规模，用户在受限高度视口内滚动时按需分批渐进加载
+ * - 后端定时缓存最多 100 条公开动态；首屏 SSR 仅注入前 5 条控制 HTML/DOM 规模，用户在受限高度视口内滚动或点击按钮时按需分批渐进加载
  * - 采用时间轴左轨与单次顶部身份条排布，支持长文原地展开、结构化引用卡片与 CW 折叠保护，无 iframe、无 dangerouslySetInnerHTML、无常驻轮询
  */
 export function BlogSidebarMisskey({ initialFeed }: { initialFeed?: MisskeyFeed }) {
@@ -760,6 +760,7 @@ export function BlogSidebarMisskey({ initialFeed }: { initialFeed?: MisskeyFeed 
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const sentinelRef = useRef<HTMLDivElement | null>(null)
   const loadingMoreRef = useRef(false)
+  const userScrolledRef = useRef(false)
   const feedEpochRef = useRef(0)
   const mountedRef = useRef(true)
 
@@ -867,15 +868,26 @@ export function BlogSidebarMisskey({ initialFeed }: { initialFeed?: MisskeyFeed 
     if (!rootEl || !targetEl)
       return
 
+    // 仅在用户主动滚动过动态容器后才触发自动分页，避免首屏 5 条短动态在水合首帧（含爬虫渲染）即自动发起额外请求
+    let sentinelVisible = false
+    const onScroll = () => {
+      userScrolledRef.current = true
+      if (sentinelVisible)
+        loadMoreNotes()
+    }
+    rootEl.addEventListener('scroll', onScroll, { passive: true })
+
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some(entry => entry.isIntersecting))
+        sentinelVisible = entries.some(entry => entry.isIntersecting)
+        if (sentinelVisible && userScrolledRef.current)
           loadMoreNotes()
       },
-      { root: rootEl, rootMargin: '140px 0px' },
+      { root: rootEl, rootMargin: '60px 0px' },
     )
     observer.observe(targetEl)
     return () => {
+      rootEl.removeEventListener('scroll', onScroll)
       observer.disconnect()
     }
   }, [hasMore, loadMoreFailed, loadMoreNotes, loadingMore])

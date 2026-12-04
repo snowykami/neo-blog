@@ -261,7 +261,14 @@ describe('blogSidebarMisskey 侧边栏个人动态流卡片', () => {
           },
         }))
       })
-      // IntersectionObserver 首次进入可视区自动请求 1 次，失败后立即熔断，不会重建 Observer 触发第 2 次请求风暴
+      // 首屏水合阶段未发生用户滚动时，即使哨兵在观察区内也不自动发起额外分页请求
+      expect(getMisskeyFeedSpy).toHaveBeenCalledTimes(0)
+
+      // 模拟用户滚动动态容器：触发自动分页请求 1 次，失败后立即熔断，不会重建 Observer 触发第 2 次请求风暴
+      const viewport = container.querySelector('[class*="max-h-[25rem]"]')!
+      await act(async () => {
+        viewport.dispatchEvent(new Event('scroll'))
+      })
       expect(getMisskeyFeedSpy).toHaveBeenCalledTimes(1)
 
       const retryBtn = Array.from(container.querySelectorAll('button')).find(b => b.textContent?.includes('load_more'))!

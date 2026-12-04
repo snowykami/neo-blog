@@ -8,7 +8,7 @@ import { IMAGE_QUALITIES } from '@/utils/common/image'
 import { ImageAvatar } from './image-avatar'
 
 describe('image-avatar 服务端直出 <img>', () => {
-  it('传入站内图片时，SSR 直接输出带 srcSet 与 sizes 的 <img>，并根据 eager 控制加载时机', () => {
+  it('传入固定像素 sizes 时，SSR 输出精简 1x/2x srcSet（不膨胀 16 档响应式宽图），并根据 eager 控制加载时机', () => {
     const lazyHtml = renderToStaticMarkup(
       React.createElement(ImageAvatar, {
         src: '/uploads/avatar.png',
@@ -20,7 +20,11 @@ describe('image-avatar 服务端直出 <img>', () => {
     expect(lazyHtml).toContain('<img')
     expect(lazyHtml).toContain('data-slot="avatar-image"')
     expect(lazyHtml).toContain('srcSet="/_next/image?')
-    expect(lazyHtml).toContain('sizes="48px"')
+    expect(lazyHtml).toContain('width="48"')
+    expect(lazyHtml).toContain('height="48"')
+    expect(lazyHtml).toContain('1x')
+    expect(lazyHtml).toContain('2x')
+    expect(lazyHtml).not.toContain('3840w')
     expect(lazyHtml).toContain('loading="lazy"')
 
     const eagerHtml = renderToStaticMarkup(
@@ -33,7 +37,19 @@ describe('image-avatar 服务端直出 <img>', () => {
       }),
     )
     expect(eagerHtml).toContain('loading="eager"')
-    expect(eagerHtml).toContain('sizes="80px"')
+    expect(eagerHtml).toContain('width="80"')
+    expect(eagerHtml).toContain('height="80"')
+
+    // 传入响应式 sizes 时仍回退 fill + sizes 保证兼容
+    const responsiveHtml = renderToStaticMarkup(
+      React.createElement(ImageAvatar, {
+        src: '/uploads/avatar.png',
+        alt: 'Alice',
+        fallback: 'A',
+        sizes: '(min-width: 768px) 80px, 48px',
+      }),
+    )
+    expect(responsiveHtml).toContain('sizes="(min-width: 768px) 80px, 48px"')
   })
 
   it('设置 fallbackDelayMs 时 SSR 不先渲染兜底文字；无图片时直接输出兜底内容', () => {

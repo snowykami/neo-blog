@@ -131,6 +131,10 @@ export default (phase: string): NextConfig => {
     images: {
       formats: ['image/avif', 'image/webp'],
       qualities: [...IMAGE_QUALITIES],
+      // 精简响应宽度档位（默认 16 档缩减为 9 档）：减小每张 <Image fill> 的 HTML srcSet 体积（近减半），
+      // 同时减少 /_next/image 边缘缓存碎片，提升 Googlebot 与真实访客的图片缓存命中率
+      deviceSizes: [640, 1080, 1440, 1920],
+      imageSizes: [32, 64, 128, 256, 384],
       // 放行无 query 的本地图片，以及带 ?proxy=1 的站内文件（供 /_next/image 内部抓图跳过后端 302 重定向）
       localPatterns: [
         { pathname: '/**', search: '' },
