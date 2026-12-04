@@ -49,6 +49,7 @@ interface PostListItemInnerProps {
   priority: boolean
   likeEnabled: boolean
   commentEnabled: boolean
+  headingAs: 'h2' | 'h3'
 }
 
 const MemoPostListItem = memo(({
@@ -59,6 +60,7 @@ const MemoPostListItem = memo(({
   priority,
   likeEnabled,
   commentEnabled,
+  headingAs: HeadingTag,
 }: PostListItemInnerProps) => {
   const t = useTranslations()
   const url = getPostUrl({ post })
@@ -90,8 +92,8 @@ const MemoPostListItem = memo(({
         </div>
       )}
 
-      {/* 标题：桌面端左侧主色竖条采用脱离文档流的 static-position 绝对定位（h2 保持 static 定位），避免长连续词在行内块后断行孤立竖条，且仅用 opacity 过渡箭头 */}
-      <h2 className="post-title-peer pangu-autospace mb-3 text-xl leading-snug font-bold tracking-tight wrap-break-word text-card-foreground before:pointer-events-none before:absolute before:mt-1.5 before:-ml-4.5 before:hidden before:h-5 before:w-1 before:rounded-md before:bg-primary md:text-2xl md:leading-8 md:before:block">
+      {/* 标题：桌面端左侧主色竖条采用脱离文档流的 static-position 绝对定位（保持 static 定位），避免长连续词在行内块后断行孤立竖条，且仅用 opacity 过渡箭头 */}
+      <HeadingTag className="post-title-peer pangu-autospace mb-3 text-xl leading-snug font-bold tracking-tight wrap-break-word text-card-foreground before:pointer-events-none before:absolute before:mt-1.5 before:-ml-4.5 before:hidden before:h-5 before:w-1 before:rounded-md before:bg-primary md:text-2xl md:leading-8 md:before:block">
         <HoverPrefetchLink
           href={url}
           className="group/link rounded-sm transition-colors duration-150 outline-none after:absolute after:inset-0 after:z-0 after:rounded-2xl hover:text-primary focus-visible:text-primary focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset active:text-(--primary-active)"
@@ -102,7 +104,7 @@ const MemoPostListItem = memo(({
             className="ml-0.5 inline-block size-5 align-[-0.18em] text-primary md:ml-1 md:size-6 md:opacity-0 md:transition-opacity md:duration-150 md:group-hover/link:opacity-100 md:group-focus-visible/link:opacity-100"
           />
         </HoverPrefetchLink>
-      </h2>
+      </HeadingTag>
 
       {/* 元信息：柔和底色图标块 + 分类/标签药丸热区 */}
       <PostMeta post={post} showAuthor={showAuthor} authorAvatar maxLabels={4} className="mb-3" />
@@ -184,7 +186,7 @@ const MemoPostListItem = memo(({
  * highlight：搜索结果中要高亮的关键词（标题与摘要）
  * priority：首屏第一张封面图（手机上在卡片顶部，常是最大内容绘制的元素）：预加载、高优先级、不懒加载
  */
-export function PostListItem({ post, showAuthor = true, pinned = false, highlight, priority = false }: { post: Post, showAuthor?: boolean, pinned?: boolean, highlight?: string[], priority?: boolean }) {
+export function PostListItem({ post, showAuthor = true, pinned = false, highlight, priority = false, headingAs = 'h2' }: { post: Post, showAuthor?: boolean, pinned?: boolean, highlight?: string[], priority?: boolean, headingAs?: 'h2' | 'h3' }) {
   const { siteInfo } = useSiteInfo()
   return (
     <MemoPostListItem
@@ -195,6 +197,7 @@ export function PostListItem({ post, showAuthor = true, pinned = false, highligh
       priority={priority}
       likeEnabled={isLikeEnabled(siteInfo)}
       commentEnabled={isCommentEnabled(siteInfo)}
+      headingAs={headingAs}
     />
   )
 }
@@ -248,6 +251,7 @@ export function PostList({
   onClearFilter,
   highlight,
   prioritizeFirst = false,
+  headingAs = 'h2',
   className,
 }: {
   posts: Post[]
@@ -261,6 +265,7 @@ export function PostList({
   onClearFilter?: () => void
   highlight?: string[]
   prioritizeFirst?: boolean
+  headingAs?: 'h2' | 'h3'
   className?: string
 }) {
   const t = useTranslations('BlogHome')
@@ -330,6 +335,7 @@ export function PostList({
             priority={post.id === priorityPostId}
             likeEnabled={likeEnabled}
             commentEnabled={commentEnabled}
+            headingAs={headingAs}
           />
         </div>
       ))}
@@ -348,6 +354,7 @@ export function PostList({
             priority={post.id === priorityPostId}
             likeEnabled={likeEnabled}
             commentEnabled={commentEnabled}
+            headingAs={headingAs}
           />
         </div>
       ))}

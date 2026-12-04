@@ -433,7 +433,7 @@ export default function BlogHome({ initialData }: { initialData?: BlogHomeInitia
       {/* 列表标题与排序 */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-1.5 md:px-2">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2">
-          <SectionTitle as="h1" className="min-w-0 text-lg md:text-xl">
+          <SectionTitle as="h2" className="min-w-0 text-lg md:text-xl">
             {filter
               ? t.rich(filter.key as 'filtered_by_label', {
                   order,
@@ -442,7 +442,7 @@ export default function BlogHome({ initialData }: { initialData?: BlogHomeInitia
                 })
               : t(order === 'latest' ? 'latest_posts' : 'hottest_posts')}
           </SectionTitle>
-          {/* 全部文章数：放在 h1 外部，避免搜索引擎把数字拼入主标题文本 */}
+          {/* 全部文章数：放在标题外部，避免搜索引擎把数字拼入列表标题文本 */}
           {totalPosts + pinnedPosts.length > 0 && (
             <span className="text-sm font-medium text-muted-foreground tabular-nums">{totalPosts + pinnedPosts.length}</span>
           )}
@@ -499,6 +499,7 @@ export default function BlogHome({ initialData }: { initialData?: BlogHomeInitia
         onClearFilter={filter ? clearFilter : undefined}
         highlight={highlightTerms}
         prioritizeFirst={page === 1}
+        headingAs="h3"
       />
 
       {totalPosts > 0 && !loadError && (

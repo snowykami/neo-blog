@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { fallbackSiteInfo } from '@/utils/common/siteinfo'
 import {
   buildContentMetaDescription,
+  buildHomeJsonLd,
   buildPublicPageMetadata,
   buildRobotsTxtContent,
   buildSeoRobots,
@@ -57,6 +58,65 @@ describe('seo helpers', () => {
     expect(resolveHomeSeoTitle(overridden)).toBe('Custom Home Title')
     expect(resolveDefaultSeoDescription(overridden)).toBe('Custom Home Description')
     expect(resolveDefaultOgImage(overridden)).toBe('/og-custom.png')
+
+    // motto 为空时，简短单行站点简介作为副标题拼接；过长或多行简介不强塞进 title
+    const shortDescOnly = {
+      ...base,
+      owner: { ...base.owner, motto: '' },
+      metadata: { ...base.metadata, name: 'Snowykami\'s Blog', description: '写东西和记录的地方' },
+    }
+    expect(resolveHomeSeoTitle(shortDescOnly)).toBe('Snowykami\'s Blog - 写东西和记录的地方')
+
+    const longDescOnly = {
+      ...base,
+      owner: { ...base.owner, motto: '' },
+      metadata: { ...base.metadata, name: 'Snowykami\'s Blog', description: '这是一段超过三十六个字符的非常长的站点简介文本用来测试不会硬塞进首页标题中导致搜索引擎截断' },
+    }
+    expect(resolveHomeSeoTitle(longDescOnly)).toBe('Snowykami\'s Blog')
+  })
+
+  it('builds WebSite JSON-LD with brand alternateName, author sameAs, and standard query-input', () => {
+    const site = {
+      ...fallbackSiteInfo,
+      baseUrl: 'https://blog.sfkm.me/',
+      metadata: { ...fallbackSiteInfo.metadata, name: 'Snowykami\'s Blog', icon: '/icon.png' },
+      owner: {
+        ...fallbackSiteInfo.owner,
+        name: 'Snowykami 空间站',
+        links: [
+          { name: 'GitHub', url: 'https://github.com/snowykami', icon: 'github' },
+          { name: 'Self', url: 'https://blog.sfkm.me/about', icon: 'link' },
+          { name: 'Mail', url: 'mailto:hi@sfkm.me', icon: 'mail' },
+          { name: 'GitHub Dup', url: 'https://github.com/snowykami', icon: 'github' },
+        ],
+      },
+    }
+    const ld = buildHomeJsonLd(site, { description: 'Tech notes', locale: 'zh-CN' })
+    expect(ld['@type']).toBe('WebSite')
+    expect(ld.name).toBe('Snowykami\'s Blog')
+    expect(ld.alternateName).toEqual(['Snowykami 空间站', 'blog.sfkm.me'])
+    expect(ld.inLanguage).toBe('zh-CN')
+    expect(ld.author).toEqual({
+      '@type': 'Person',
+      'name': 'Snowykami 空间站',
+      'url': 'https://blog.sfkm.me',
+      'sameAs': ['https://github.com/snowykami'],
+    })
+    expect(ld.potentialAction).toEqual({
+      '@type': 'SearchAction',
+      'target': 'https://blog.sfkm.me/?query={search_term_string}',
+      'query-input': 'required name=search_term_string',
+    })
+
+    // baseUrl 缺失或无协议非法值时，不输出相对路径或非法 URL
+    const invalidBaseLd = buildHomeJsonLd({
+      ...site,
+      baseUrl: 'blog.sfkm.me',
+    })
+    expect(invalidBaseLd.url).toBeUndefined()
+    expect(invalidBaseLd.potentialAction).toBeUndefined()
+    expect((invalidBaseLd.author as Record<string, unknown>).url).toBeUndefined()
+    expect((invalidBaseLd.publisher as Record<string, unknown>).logo).toBeUndefined()
   })
 
   it('builds verification meta object for Google, Bing, and Baidu', () => {

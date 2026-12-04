@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import type { WebSite, WithContext } from 'schema-dts'
 import type { BlogHomeInitialData } from './blog-home-query'
 import type { Post } from '@/models/post'
 import { getTranslations, setRequestLocale } from 'next-intl/server'
@@ -12,10 +11,9 @@ import { getCachedSidebarData } from '@/components/blog-sidebar/sidebar-data'
 import { SiteShell } from '@/components/layout/site-shell'
 import { resolveRouteLocale } from '@/i18n/routing'
 import { CacheTag, skipBackendAtBuild } from '@/lib/cache-tags'
-import { buildPublicPageMetadata, resolveHomeSeoDescription, resolveHomeSeoTitle } from '@/lib/seo'
+import { buildHomeJsonLd, buildPublicPageMetadata, resolveHomeSeoDescription, resolveHomeSeoTitle } from '@/lib/seo'
 import { OrderBy } from '@/models/common'
 import { localeToTranslationLang } from '@/models/translation'
-import { absoluteSiteUrl } from '@/utils/common/siteinfo'
 import BlogHome from './blog-home'
 import { blogHomeQueryKey } from './blog-home-query'
 
@@ -77,37 +75,19 @@ export default async function Page() {
     total: defaultData.total,
     pinned: (defaultData.pinned ?? []).map(slimPost),
   }
+  const siteHeading = siteInfo.metadata.name?.trim() || 'My Blog'
   const description = resolveHomeSeoDescription(
     siteInfo,
     routeT('home_desc', { site: siteInfo.metadata.name || 'Blog' }),
   ) || siteInfo.metadata.description
-  const baseSiteUrl = (siteInfo.baseUrl ?? '').replace(/\/+$/, '')
-  const jsonLd: WithContext<WebSite> = {
-    '@context': 'https://schema.org',
-    '@type': 'WebSite',
-    'name': siteInfo.metadata.name,
-    'url': baseSiteUrl || '/',
-    'description': description,
-    'publisher': {
-      '@type': 'Organization',
-      'name': siteInfo.metadata.name,
-      'logo': {
-        '@type': 'ImageObject',
-        // 站点图标存的是站内相对路径，结构化数据要求绝对地址
-        'url': absoluteSiteUrl(siteInfo.metadata.icon || '/favicon.ico', baseSiteUrl),
-      },
-    },
-    'potentialAction': {
-      '@type': 'SearchAction',
-      'target': `${baseSiteUrl}/?query={search_term_string}`,
-      'query': 'required name=search_term_string',
-    },
-  }
+  const jsonLd = buildHomeJsonLd(siteInfo, { description, locale })
   return (
     <>
       <SiteShell
         sidebar={<BlogSidebar labelFromQuery initialData={sidebarData} />}
       >
+        {/* 首页唯一 H1 锚定站点品牌名（与 WebSite.name / og:site_name 一致，服务端直出零客户端开销），下方列表标题降级为 H2 */}
+        <h1 className="sr-only">{siteHeading}</h1>
         <BlogHome initialData={initialData} />
       </SiteShell>
       {/* 结构化数据直接输出在 SSR 的 HTML 里，不依赖 JS 注入 */}

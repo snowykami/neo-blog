@@ -3,7 +3,7 @@ import type { SiteInfo } from '@/utils/common/siteinfo'
 import { localeAlternates } from '@/i18n/alternates'
 import { LOCALE_PREFIXES, localizePath, resolveRouteLocale, routing } from '@/i18n/routing'
 import { stripInlineMarkdown } from '@/utils/common/inline-markdown'
-import { safeMetadataBase } from '@/utils/common/siteinfo'
+import { absoluteSiteUrl, safeMetadataBase } from '@/utils/common/siteinfo'
 
 const META_CONTENT_RE = /\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i
 const CJK_CHAR_RE = /[\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/u
@@ -51,8 +51,13 @@ export function normalizeTwitterHandle(raw?: string | null): string | undefined 
   return clean ? `@${clean}` : undefined
 }
 
+const HOME_TITLE_DESC_MAX_CHARS = 36
+
 /**
- * 首页完整 <title>：优先使用后台「首页 SEO 标题」，留空继承「站点名 - 站长签名」或站点名，避免弱语义的「首页 - 站点名」
+ * 首页完整 <title>：
+ * 1. 优先使用后台「首页 SEO 标题」；
+ * 2. 留空时继承「站点名 - 站长签名」；
+ * 3. 站长签名也留空时，若站点简介为简短单行文案（<= 36 字）则拼入作为副标题，强化品牌与主题识别，避免干巴巴的纯站点名或弱语义的「首页 - 站点名」
  */
 export function resolveHomeSeoTitle(siteInfo?: Partial<SiteInfo> | null): string {
   const custom = siteInfo?.seo?.homeTitle?.trim()
@@ -60,7 +65,121 @@ export function resolveHomeSeoTitle(siteInfo?: Partial<SiteInfo> | null): string
     return custom
   const siteName = siteInfo?.metadata?.name?.trim() || 'My Blog'
   const motto = siteInfo?.owner?.motto?.trim()
-  return motto ? `${siteName} - ${motto}` : siteName
+  if (motto)
+    return `${siteName} - ${motto}`
+
+  const rawDesc = siteInfo?.metadata?.description?.trim() ?? ''
+  if (rawDesc && !/[\r\n]/.test(rawDesc)) {
+    const cleanDesc = rawDesc.replace(/\s+/g, ' ')
+    const descLen = Array.from(cleanDesc).length
+    if (descLen > 0 && descLen <= HOME_TITLE_DESC_MAX_CHARS && cleanDesc.toLowerCase() !== siteName.toLowerCase())
+      return `${siteName} - ${cleanDesc}`
+  }
+
+  return siteName
+}
+
+/**
+ * 构造首页 WebSite JSON-LD 结构化数据：
+ * - 遵循 Google Search Central Site Names 规范输出 name / alternateName；
+ * - 通过 author.sameAs 关联站长社交主页（GitHub 等），强化品牌实体识别；
+ * - 使用标准 SearchAction 的 query-input 字段
+ */
+export function buildHomeJsonLd(
+  siteInfo: Partial<SiteInfo> | null | undefined,
+  options: { description?: string, locale?: string } = {},
+): Record<string, unknown> {
+  const siteName = siteInfo?.metadata?.name?.trim() || 'My Blog'
+  const parsedBase = safeMetadataBase(siteInfo?.baseUrl)
+  const baseSiteUrl = parsedBase ? parsedBase.toString().replace(/\/+$/, '') : ''
+  const siteHost = parsedBase ? parsedBase.hostname.toLowerCase() : ''
+  const ownerName = siteInfo?.owner?.name?.trim() ?? ''
+
+  const alternateNames: string[] = []
+  const seenAlt = new Set<string>([siteName.toLowerCase()])
+  const pushAlt = (candidate: string) => {
+    const trimmed = candidate.trim()
+    const key = trimmed.toLowerCase()
+    if (!trimmed || seenAlt.has(key))
+      return
+    seenAlt.add(key)
+    alternateNames.push(trimmed)
+  }
+  if (ownerName)
+    pushAlt(ownerName)
+  if (siteHost)
+    pushAlt(siteHost)
+
+  const sameAs: string[] = []
+  const seenSameAs = new Set<string>()
+  for (const link of siteInfo?.owner?.links ?? []) {
+    const rawUrl = link?.url?.trim()
+    if (!rawUrl || !/^https?:\/\//i.test(rawUrl))
+      continue
+    try {
+      const parsed = new URL(rawUrl)
+      if (siteHost && parsed.hostname.toLowerCase() === siteHost)
+        continue
+      const normalized = parsed.toString()
+      if (!seenSameAs.has(normalized)) {
+        seenSameAs.add(normalized)
+        sameAs.push(normalized)
+        if (sameAs.length >= 12)
+          break
+      }
+    }
+    catch {}
+  }
+
+  const rawLogoUrl = absoluteSiteUrl(siteInfo?.metadata?.icon || '/favicon.ico', baseSiteUrl)
+  const validLogoUrl = /^https?:\/\//i.test(rawLogoUrl) ? rawLogoUrl : ''
+
+  const jsonLd: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    'name': siteName,
+    ...(alternateNames.length === 1
+      ? { alternateName: alternateNames[0] }
+      : alternateNames.length > 1
+        ? { alternateName: alternateNames }
+        : {}),
+    ...(baseSiteUrl ? { url: baseSiteUrl } : {}),
+    ...(options.locale ? { inLanguage: options.locale } : {}),
+    ...(options.description ? { description: options.description } : {}),
+    ...(ownerName
+      ? {
+          author: {
+            '@type': 'Person',
+            'name': ownerName,
+            ...(baseSiteUrl ? { url: baseSiteUrl } : {}),
+            ...(sameAs.length > 0 ? { sameAs } : {}),
+          },
+        }
+      : {}),
+    'publisher': {
+      '@type': 'Organization',
+      'name': siteName,
+      ...(validLogoUrl
+        ? {
+            logo: {
+              '@type': 'ImageObject',
+              // 站点图标存的是站内相对路径，结构化数据要求绝对地址
+              'url': validLogoUrl,
+            },
+          }
+        : {}),
+    },
+  }
+
+  if (baseSiteUrl) {
+    jsonLd.potentialAction = {
+      '@type': 'SearchAction',
+      'target': `${baseSiteUrl}/?query={search_term_string}`,
+      'query-input': 'required name=search_term_string',
+    }
+  }
+
+  return jsonLd
 }
 
 /**
