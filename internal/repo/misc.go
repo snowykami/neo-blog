@@ -55,10 +55,10 @@ func (m *miscRepo) GetSitemapRaw(ctx context.Context, limit int) (*SitemapRawDat
 		return nil, err
 	}
 
-	// 公开的独立页面（链接页面只是导航入口，不列入）
+	// 公开的独立页面（链接页面与导航文件夹只是导航入口，不列入）
 	if err := db.Model(&model.Page{}).
 		Select("id, slug, updated_at").
-		Where("is_private = ? AND kind <> ?", false, model.PageKindLink).
+		Where("is_private = ? AND kind NOT IN ?", false, []string{model.PageKindLink, model.PageKindFolder}).
 		Order("updated_at DESC").
 		Limit(limit).
 		Find(&raw.Pages).Error; err != nil {

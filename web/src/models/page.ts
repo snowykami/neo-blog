@@ -6,8 +6,9 @@ export const PAGE_LAYOUTS = ['reading', 'wide'] as const
 export type PageLayout = typeof PAGE_LAYOUTS[number]
 
 // 页面类型：content 正文页面（用编辑器撰写）；link 链接页面，在导航中直接跳转到站内路径（/ 开头）或站外地址；
-// html HTML 页面（仅管理员），上传静态 HTML 包，前台在沙箱 iframe 中展示
-export const PAGE_KINDS = ['content', 'link', 'html'] as const
+// html HTML 页面（仅管理员），上传静态 HTML 包，前台在沙箱 iframe 中展示；
+// folder 导航文件夹（仅一层），用于在导航中收纳子页面，不作为独立正文页访问
+export const PAGE_KINDS = ['content', 'link', 'html', 'folder'] as const
 
 export type PageKind = typeof PAGE_KINDS[number]
 
@@ -67,6 +68,8 @@ export interface PageModel {
   linkUrl: string
   // 全屏页面：正文占满视口，顶栏收起为顶部的手势条
   fullscreen: boolean
+  // 所属导航文件夹 ID（仅一层，指向 kind=folder 的顶层页面；null/undefined 表示顶层）
+  parentId?: number | null
   htmlSizeMode: PageHtmlSizeMode
   htmlAspectRatio: string // 固定宽高比，如 16:9
   htmlHeight: number // 固定高度（px）

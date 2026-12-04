@@ -82,10 +82,31 @@ export function NavItemLink({
   )
 }
 
-// 一级菜单：带 href 的直接跳转，带 children 的展开子菜单
+// 导航下拉中的二级分组（如页面文件夹，仅支持一层嵌套）
+export interface NavGroupItem {
+  title: string
+  label?: string
+  icon?: LucideIcon | null
+  children: NavLinkItem[]
+}
+
+export type NavDropdownEntry = NavLinkItem | NavGroupItem
+
+export function isNavGroupItem(entry: NavDropdownEntry): entry is NavGroupItem {
+  return 'children' in entry && Array.isArray(entry.children)
+}
+
+// 一级菜单：带 href 的直接跳转，带 children 的展开子菜单（支持叶子链接与一层文件夹分组）
 export interface NavMenuItem extends Omit<NavLinkItem, 'href'> {
   href?: string
-  children?: NavLinkItem[]
+  children?: NavDropdownEntry[]
+}
+
+// 判断一个下拉条目（叶子链接或文件夹分组）是否命中当前路由
+export function isNavEntryActive(pathname: string, entry: NavDropdownEntry): boolean {
+  if (isNavGroupItem(entry))
+    return entry.children.some(child => isActivePath(pathname, child.href))
+  return isActivePath(pathname, entry.href)
 }
 
 // 导航中的图标按钮：移动端点击区域 ≥ 44px，悬停浅主色底

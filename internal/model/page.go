@@ -37,16 +37,18 @@ func NormalizePageLayout(layout string) string {
 }
 
 // 页面类型：content 为正文页面（默认，用编辑器撰写）；link 为链接页面，在导航中直接跳转到站内路径或站外地址；
-// html 为 HTML 页面，管理员上传静态 HTML 包，前台在沙箱 iframe 中展示
+// html 为 HTML 页面，管理员上传静态 HTML 包，前台在沙箱 iframe 中展示；
+// folder 为导航文件夹（仅支持一层），用于在导航中收纳子页面，不作为独立正文页访问
 const (
 	PageKindContent = "content"
 	PageKindLink    = "link"
 	PageKindHTML    = "html"
+	PageKindFolder  = "folder"
 )
 
 // NormalizePageKind 未设置或不认识的类型按正文页面处理
 func NormalizePageKind(kind string) string {
-	if kind == PageKindLink || kind == PageKindHTML {
+	if kind == PageKindLink || kind == PageKindHTML || kind == PageKindFolder {
 		return kind
 	}
 	return PageKindContent
@@ -114,6 +116,8 @@ type PageBase struct {
 	OpenInNewTab  bool `gorm:"default:false"`
 	// 全屏页面：正文占满视口，顶栏收起为顶部的手势条
 	Fullscreen bool `gorm:"default:false"`
+	// 所属导航文件夹 ID（仅一层，指向 kind=folder 的顶层页面；nil 表示位于顶层）
+	ParentID *uint `gorm:"index"`
 }
 
 func (p *Page) ToDto() *dto.PageDto {
@@ -138,6 +142,7 @@ func (p *Page) ToDto() *dto.PageDto {
 			Kind:            NormalizePageKind(p.Kind),
 			LinkURL:         p.LinkURL,
 			Fullscreen:      p.Fullscreen,
+			ParentID:        p.ParentID,
 			HTMLSizeMode:    NormalizePageHTMLSizeMode(p.HTMLSizeMode),
 			HTMLAspectRatio: p.HTMLAspectRatio,
 			HTMLHeight:      p.HTMLHeight,

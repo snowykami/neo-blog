@@ -1,6 +1,7 @@
 'use client'
 
-import type { NavMenuItem } from './nav-shared'
+import type { NavDropdownListHandle } from './nav-dropdown-list'
+import type { NavDropdownEntry, NavLinkItem, NavMenuItem } from './nav-shared'
 import type { PageModel } from '@/models/page'
 import {
   ArchiveIcon,
@@ -26,7 +27,6 @@ import {
   NavigationMenu,
   NavigationMenuContent,
   NavigationMenuItem,
-  NavigationMenuLink,
   NavigationMenuList,
   NavigationMenuTrigger,
 } from '@/components/ui/navigation-menu'
@@ -34,10 +34,11 @@ import { Link, usePathname } from '@/i18n/navigation'
 import { resolvePageNavIcon } from '@/lib/page-icons'
 import { cn } from '@/lib/utils'
 import { localeToTranslationLang } from '@/models/translation'
-import { NAV_PAGES_QUERY, toNavPages } from '@/utils/common/nav-pages'
+import { buildNavPageTree, NAV_PAGES_QUERY, toNavPages } from '@/utils/common/nav-pages'
 import { getPageUrl, mainPath } from '@/utils/common/route'
+import { NavDropdownList } from './nav-dropdown-list'
 import { useInitialNavPages } from './nav-pages-context'
-import { isActivePath, navIconButtonClass, NavItemLink } from './nav-shared'
+import { isActivePath, isNavEntryActive, navIconButtonClass } from './nav-shared'
 
 /** 站外或特殊协议地址：http(s)、mailto、tel、协议相对 // 等（站内路由页面路径以单斜杠 / 开头） */
 const isExternalHref = (href: string) => /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href)
@@ -127,32 +128,45 @@ function useNavPages() {
   return pages
 }
 
-// 合并静态菜单与自定义页面菜单；没有页面时不显示「页面」菜单
+function toPageNavLink(page: PageModel): NavLinkItem {
+  const isLink = page.kind === 'link' && !!page.linkUrl
+  const external = isLink && isExternalHref(page.linkUrl)
+  const resolvedHref = isLink ? page.linkUrl : getPageUrl(page)
+  return {
+    title: `page-${page.id}`,
+    label: page.title,
+    href: resolvedHref,
+    icon: resolvePageNavIcon(page),
+    external,
+    openInNewTab: Boolean(page.openInNewTab),
+    noPrefetch: !external && isRandomPathHref(resolvedHref),
+  }
+}
+
+// 合并静态菜单与自定义页面菜单；没有可见页面时不显示「页面」菜单
 function useNavMenuItems(): NavMenuItem[] {
   const pages = useNavPages()
   return useMemo(() => {
-    if (pages.length === 0)
+    const tree = buildNavPageTree(pages)
+    if (tree.length === 0)
       return staticMenuItems
+    const children: NavDropdownEntry[] = tree.map((node) => {
+      if (node.children && node.children.length > 0) {
+        return {
+          title: `folder-${node.page.id}`,
+          label: node.page.title,
+          icon: resolvePageNavIcon(node.page),
+          children: node.children.map(toPageNavLink),
+        }
+      }
+      return toPageNavLink(node.page)
+    })
     return [
       ...staticMenuItems,
       {
         title: 'page',
         icon: PanelsTopLeftIcon,
-        // 链接页面跳转到配置地址，其余跳转到 /page/{slug}；是否新标签页打开统一由 page.openInNewTab 控制
-        children: pages.map((page) => {
-          const isLink = page.kind === 'link' && !!page.linkUrl
-          const external = isLink && isExternalHref(page.linkUrl)
-          const resolvedHref = isLink ? page.linkUrl : getPageUrl(page)
-          return {
-            title: `page-${page.id}`,
-            label: page.title,
-            href: resolvedHref,
-            icon: resolvePageNavIcon(page),
-            external,
-            openInNewTab: Boolean(page.openInNewTab),
-            noPrefetch: !external && isRandomPathHref(resolvedHref),
-          }
-        }),
+        children,
       },
     ]
   }, [pages])
@@ -210,13 +224,14 @@ function NavMenuCenter({ items }: { items: NavMenuItem[] }) {
   const pathname = usePathname() || '/'
   // 受控的当前展开菜单：悬停打开后再点击触发器不应把子菜单关掉（Radix 默认点击会切换开关）
   const [openMenu, setOpenMenu] = useState('')
+  const dropdownRefs = useRef(new Map<string, NavDropdownListHandle | null>())
   return (
     <NavigationMenu viewport={false} value={openMenu} onValueChange={setOpenMenu}>
       <NavigationMenuList className="gap-1" key="navbar-menu">
         {items.map((item) => {
           const active = item.href
             ? isActivePath(pathname, item.href)
-            : !!item.children?.some(child => isActivePath(pathname, child.href))
+            : !!item.children?.some(child => isNavEntryActive(pathname, child))
           return (
             <NavigationMenuItem key={item.title} id={item.title} value={item.title}>
               {item.href
@@ -250,32 +265,24 @@ function NavMenuCenter({ items }: { items: NavMenuItem[] }) {
                           {item.icon && <item.icon aria-hidden className="size-5" />}
                           <span>{item.label ?? routeT(item.title)}</span>
                         </NavigationMenuTrigger>
-                        <NavigationMenuContent className="rounded-xl! p-1.5 shadow-lg!">
-                          <ul className="grid min-w-40 gap-0.5">
-                            {item.children.map((child) => {
-                              const childActive = isActivePath(pathname, child.href)
-                              return (
-                                <li key={child.title}>
-                                  <NavigationMenuLink asChild>
-                                    <NavItemLink
-                                      href={child.href}
-                                      external={child.external}
-                                      openInNewTab={child.openInNewTab}
-                                      noPrefetch={child.noPrefetch}
-                                      aria-current={childActive ? 'page' : undefined}
-                                      className={cn(
-                                        'flex-row! items-center gap-2! rounded-lg! px-3 py-2 text-sm font-medium text-foreground/75 hover:bg-primary/10! hover:text-primary! focus:bg-primary/10! focus:text-primary!',
-                                        childActive && 'bg-primary/10 font-semibold text-secondary-foreground',
-                                      )}
-                                    >
-                                      {child.icon && <child.icon aria-hidden className="size-4 text-current!" />}
-                                      <span className="truncate">{child.label ?? routeT(child.title)}</span>
-                                    </NavItemLink>
-                                  </NavigationMenuLink>
-                                </li>
-                              )
-                            })}
-                          </ul>
+                        <NavigationMenuContent
+                          className="overflow-visible! rounded-xl! p-1.5 shadow-lg!"
+                          onEscapeKeyDown={(event) => {
+                            const handle = dropdownRefs.current.get(item.title)
+                            if (handle?.hasOpenSubmenu()) {
+                              event.preventDefault()
+                              handle.closeSubmenu(true)
+                            }
+                          }}
+                        >
+                          <NavDropdownList
+                            ref={(el) => {
+                              dropdownRefs.current.set(item.title, el)
+                            }}
+                            entries={item.children}
+                            pathname={pathname}
+                            onNavigate={() => setOpenMenu('')}
+                          />
                         </NavigationMenuContent>
                       </>
                     )

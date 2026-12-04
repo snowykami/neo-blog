@@ -2070,7 +2070,11 @@
         "icon_none": "不显示图标",
         "icon_search_placeholder": "搜索图标（如 友链、音乐、代码、about…）",
         "icon_empty": "没有匹配的图标",
-        "nav_order_drag_hint": "保存后可在页面管理顶部的「页面菜单与拖拽排序」中直接拖拽调整顺序"
+        "nav_order_drag_hint": "保存后可在页面管理顶部的「页面菜单与拖拽排序」中直接拖拽调整顺序",
+        "kind_folder": "文件夹",
+        "parent_folder": "所属文件夹",
+        "parent_folder_hint": "将页面归入指定导航文件夹（仅支持一层）；选「顶层」时直接显示在页面菜单一级列表",
+        "parent_folder_root": "顶层（不放入文件夹）"
       },
       "search_pages": "搜索页面",
       "create_page": "创建页面",
@@ -2126,7 +2130,8 @@
       "nav_drag_handle": "拖拽调整菜单顺序",
       "nav_move_up": "上移",
       "nav_move_down": "下移",
-      "nav_remove_switch": "在导航菜单中展示"
+      "nav_remove_switch": "在导航菜单中展示",
+      "folder_badge": "文件夹"
     },
     "post_manage_ai": {
       "generate": "生成 AI 摘要",
@@ -4510,7 +4515,8 @@
       "passkey_name_required": "通行密钥名称不能为空",
       "passkey_name_too_long": "通行密钥名称过长",
       "passkey_clone_detected": "检测到该通行密钥存在复制异常，已阻止本次登录，请移除并重新添加",
-      "request_body_too_large": "请求体过大"
+      "request_body_too_large": "请求体过大",
+      "invalid_page_parent": "所属文件夹无效：只能挂在顶层文件夹下，且文件夹不可嵌套"
     },
     "reasons": {
       "invalid_argument": "{scope, select, field {{field}「{value}」不符合要求} resource {{resource}的参数不符合要求} other {请求参数不符合要求}}",

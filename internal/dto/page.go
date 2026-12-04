@@ -12,7 +12,7 @@ type PageBaseDto struct {
 	Type         string  `json:"type"`
 	Icon         string  `json:"icon"`     // 页面导航图标（Lucide 图标键名，none 表示不显示图标，空字符串表示使用默认图标）
 	Layout       string  `json:"layout"`   // 前台版式：reading 阅读（正文 + 目录侧边栏）/ wide 宽屏
-	Kind         string  `json:"kind"`     // 页面类型：content 正文页面 / link 链接页面
+	Kind         string  `json:"kind"`     // 页面类型：content 正文页面 / link 链接页面 / html HTML页面 / folder 导航文件夹
 	LinkURL      string  `json:"link_url"` // 链接页面的地址：站内路径（/ 开头）或 http(s) 站外地址
 	// HTML 页面的显示尺寸：fill 占满导航栏以下的视口 / ratio 固定宽高比 / height 固定高度
 	HTMLSizeMode    string `json:"html_size_mode"`
@@ -23,6 +23,7 @@ type PageBaseDto struct {
 	ShowInNav       bool   `json:"show_in_nav"`
 	OpenInNewTab    bool   `json:"open_in_new_tab"`
 	Fullscreen      bool   `json:"fullscreen"` // 全屏页面：顶栏收起为手势条
+	ParentID        *uint  `json:"parent_id"`  // 所属导航文件夹 ID（仅一层；nil 表示顶层）
 }
 
 type PageDto struct {
@@ -51,6 +52,8 @@ type CreateOrUpdatePageReq struct {
 	Kind         *string `json:"kind"`
 	LinkURL      *string `json:"link_url"`
 	Fullscreen   *bool   `json:"fullscreen"`
+	// 所属导航文件夹 ID：未传（nil）保持原值，传 0 移回顶层，传正整数挂到对应 folder 页面下
+	ParentID *uint `json:"parent_id"`
 	// HTML 页面的显示尺寸
 	HTMLSizeMode    *string `json:"html_size_mode"`
 	HTMLAspectRatio *string `json:"html_aspect_ratio"`
@@ -68,6 +71,7 @@ type CreateOrUpdatePageReq struct {
 
 type ListPageReq struct {
 	Query string `query:"query"`
+	Kind  string `query:"kind"`
 	Lang  string `query:"lang" json:"-"` // 可选：目标展示语言，存在对应译文时叠加标题与简介（不进入原文列表缓存键）
 	PaginationParams
 	UserID    uint `query:"user_id"`

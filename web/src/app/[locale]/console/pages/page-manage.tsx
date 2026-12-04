@@ -11,6 +11,7 @@ import {
   Ellipsis,
   ExternalLinkIcon,
   Eye,
+  FolderIcon,
   HandshakeIcon,
   LinkIcon,
   PanelsTopLeftIcon,
@@ -77,6 +78,7 @@ function isFriendsLinkPage(page: PageModel) {
 const EMPTY_PAGES: PageModel[] = []
 
 const PageItem = memo(({
+  folderName,
   isAdminUser,
   onPageChange,
   onToggleNav,
@@ -85,6 +87,7 @@ const PageItem = memo(({
   page,
   showAuthor,
 }: {
+  folderName?: string
   isAdminUser: boolean
   onPageChange: ({ page }: { page: Partial<PageModel> & Pick<PageModel, 'id'> }) => void
   onToggleNav: (page: PageModel, nextShowInNav: boolean) => void
@@ -99,6 +102,7 @@ const PageItem = memo(({
   const stateT = useTranslations('State')
   const operationT = useOperationT()
   const ResolvedIcon = resolvePageNavIcon(page)
+  const isFolder = page.kind === 'folder'
 
   return (
     <div className="flex w-full flex-wrap items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40">
@@ -109,7 +113,7 @@ const PageItem = memo(({
             : page.icon === PAGE_ICON_NONE
               ? <CircleOffIcon className="size-3.5 shrink-0 text-muted-foreground/50" aria-hidden />
               : null}
-          {page.kind === 'link'
+          {page.kind === 'link' || isFolder
             ? (
                 <button
                   type="button"
@@ -133,8 +137,20 @@ const PageItem = memo(({
             ID:
             {page.id}
           </Badge>
-          {/* 链接页面的 slug 只是内部标识，显示链接地址 */}
-          {page.kind !== 'link' && <Badge variant="secondary">{page.slug}</Badge>}
+          {/* 链接页面与文件夹的 slug 只是内部标识，不展示 */}
+          {page.kind !== 'link' && !isFolder && <Badge variant="secondary">{page.slug}</Badge>}
+          {isFolder && (
+            <Badge variant="outline" className="gap-1">
+              <FolderIcon aria-hidden className="size-3" />
+              {t('folder_badge')}
+            </Badge>
+          )}
+          {!isFolder && folderName && (
+            <Badge variant="secondary" className="gap-1 bg-indigo-100 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300">
+              <FolderIcon aria-hidden className="size-3" />
+              {folderName}
+            </Badge>
+          )}
           {page.kind === 'link' && (
             <Badge variant="outline" className="max-w-56 gap-1 font-mono" title={page.linkUrl}>
               <LinkIcon aria-hidden className="size-3" />
@@ -197,11 +213,13 @@ const PageItem = memo(({
           />
           <span className="hidden sm:inline">{metaT('show_in_nav')}</span>
         </label>
-        <Button variant="ghost" size="icon-sm" asChild>
-          <a href={getPageOpenUrl(page)} target="_blank" rel="noreferrer" aria-label={operationT(isPreview(page) ? 'preview' : 'view')} title={operationT(isPreview(page) ? 'preview' : 'view')}>
-            <Eye className="size-4" />
-          </a>
-        </Button>
+        {!isFolder && (
+          <Button variant="ghost" size="icon-sm" asChild>
+            <a href={getPageOpenUrl(page)} target="_blank" rel="noreferrer" aria-label={operationT(isPreview(page) ? 'preview' : 'view')} title={operationT(isPreview(page) ? 'preview' : 'view')}>
+              <Eye className="size-4" />
+            </a>
+          </Button>
+        )}
         <PageDropdownMenu
           page={page}
           onPageChange={onPageChange}
@@ -241,9 +259,23 @@ export function PageManage() {
 
   // 导航菜单排序区（展示全部启用了「导航展示」的页面，支持拖拽排序与一键开关）
   const [navItems, setNavItems] = useState<PageModel[]>([])
+  const [folders, setFolders] = useState<PageModel[] | undefined>(undefined)
   const [navLoading, setNavLoading] = useState(false)
   const [savingNavOrder, setSavingNavOrder] = useState(false)
   const [creatingFriendsEntry, setCreatingFriendsEntry] = useState(false)
+
+  const loadFolders = useCallback(() => {
+    if (!user)
+      return
+    const params = { page: 1, size: 100, kind: 'folder' as const, noContent: true, orderBy: OrderBy.CreatedAt, desc: false }
+    const req = isAdminUser ? listPagesAdmin({ ...params, userId: 0 }) : listMyPages(params)
+    req
+      .then((res) => {
+        const list = [...(res.data.pages || [])].sort((a, b) => a.navOrder - b.navOrder || a.id - b.id)
+        setFolders(list)
+      })
+      .catch(() => {})
+  }, [isAdminUser, user])
 
   const loadNavPages = useCallback(() => {
     if (!user)
@@ -262,7 +294,13 @@ export function PageManage() {
 
   useEffect(() => {
     loadNavPages()
-  }, [loadNavPages])
+    loadFolders()
+  }, [loadFolders, loadNavPages])
+
+  const folderNameById = useMemo(
+    () => new Map((folders ?? []).map(item => [item.id, item.title])),
+    [folders],
+  )
 
   // 回到这个页面时先显示上次的结果，同时重新请求（见 hooks/use-console-query.ts）；写操作后缓存会被清空
   const pagesQuery = useConsoleQuery(
@@ -292,18 +330,43 @@ export function PageManage() {
   const pagesRef = useRef(pages)
   pagesRef.current = pages
   const onPageChange = useCallback(({ page }: { page: Partial<PageModel> & Pick<PageModel, 'id'> }) => {
-    if (!pagesRef.current.some(item => item.id === page.id)) {
+    const existing = pagesRef.current.find(item => item.id === page.id)
+    if (!existing) {
       loadPages()
       loadNavPages()
+      loadFolders()
       return
     }
-    setPageList(prev => prev && { ...prev, pages: prev.pages.map(item => (item.id === page.id ? { ...item, ...page } : item)) })
+    const convertedFromFolder = existing.kind === 'folder' && page.kind !== undefined && page.kind !== 'folder'
+    setPageList(prev => prev && {
+      ...prev,
+      pages: prev.pages.map((item) => {
+        if (item.id === page.id)
+          return { ...item, ...page }
+        // 文件夹改为其他类型时，后端已在同事务内清空其子页面的 parentId，前端本地缓存同步拆离
+        if (convertedFromFolder && item.parentId === page.id)
+          return { ...item, parentId: null }
+        return item
+      }),
+    })
+    if (convertedFromFolder) {
+      setNavItems(prev => prev.map(item => (item.parentId === page.id ? { ...item, parentId: null } : item)))
+    }
     loadNavPages()
-  }, [loadNavPages, loadPages, setPageList])
+    loadFolders()
+  }, [loadFolders, loadNavPages, loadPages, setPageList])
 
   const onPageDelete = useCallback(({ pageId }: { pageId: number }) => {
-    setPageList(prev => prev && { pages: prev.pages.filter(item => item.id !== pageId), total: Math.max(0, prev.total - 1) })
-    setNavItems(prev => prev.filter(item => item.id !== pageId))
+    setPageList(prev => prev && {
+      pages: prev.pages
+        .filter(item => item.id !== pageId)
+        .map(item => (item.parentId === pageId ? { ...item, parentId: null } : item)),
+      total: Math.max(0, prev.total - 1),
+    })
+    setNavItems(prev => prev
+      .filter(item => item.id !== pageId)
+      .map(item => (item.parentId === pageId ? { ...item, parentId: null } : item)))
+    setFolders(prev => prev?.filter(item => item.id !== pageId))
   }, [setPageList])
 
   const handleToggleNav = useCallback((target: PageModel, nextShowInNav: boolean) => {
@@ -443,6 +506,8 @@ export function PageManage() {
                   onReorder={nextItems => void persistNavOrder(nextItems)}
                   renderItem={(navItem, index, dragCtx) => {
                     const NavIcon = resolvePageNavIcon(navItem)
+                    const navIsFolder = navItem.kind === 'folder'
+                    const parentFolderName = navItem.parentId ? folderNameById.get(navItem.parentId) : undefined
                     const hrefText = navItem.kind === 'link' && navItem.linkUrl ? navItem.linkUrl : getPageUrl(navItem)
                     return (
                       <div
@@ -461,7 +526,20 @@ export function PageManage() {
                           ? <NavIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                           : <CircleOffIcon className="size-3.5 shrink-0 text-muted-foreground/50" aria-hidden />}
                         <span className="min-w-0 truncate text-sm font-medium">{navItem.title}</span>
-                        <span className="hidden truncate font-mono text-xs text-muted-foreground sm:inline">{hrefText}</span>
+                        {navIsFolder
+                          ? (
+                              <Badge variant="outline" className="shrink-0 gap-1">
+                                <FolderIcon aria-hidden className="size-3" />
+                                {t('folder_badge')}
+                              </Badge>
+                            )
+                          : <span className="hidden truncate font-mono text-xs text-muted-foreground sm:inline">{hrefText}</span>}
+                        {!navIsFolder && parentFolderName && (
+                          <Badge variant="secondary" className="shrink-0 gap-1 bg-indigo-100 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300">
+                            <FolderIcon aria-hidden className="size-3" />
+                            {parentFolderName}
+                          </Badge>
+                        )}
                         {navItem.openInNewTab && (
                           <span title={t('new_tab_badge')} className="inline-flex shrink-0 items-center">
                             <ExternalLinkIcon aria-hidden className="size-3.5 text-muted-foreground" />
@@ -494,7 +572,7 @@ export function PageManage() {
                           >
                             <ArrowDownIcon />
                           </Button>
-                          {navItem.kind === 'link'
+                          {navItem.kind === 'link' || navIsFolder
                             ? (
                                 <Button
                                   type="button"
@@ -562,6 +640,7 @@ export function PageManage() {
           <Button size="sm" onClick={openCreateDialog}>{t('create_page')}</Button>
         </div>
         <PageMetaDialog
+          folders={folders}
           open={metaDialogOpen}
           onOpenChange={setMetaDialogOpen}
           page={editingPage}
@@ -607,6 +686,7 @@ export function PageManage() {
                 <PageItem
                   key={pageItem.id}
                   page={pageItem}
+                  folderName={pageItem.parentId ? folderNameById.get(pageItem.parentId) : undefined}
                   isAdminUser={isAdminUser}
                   showAuthor={isAdminUser}
                   onPageChange={onPageChange}
@@ -647,6 +727,7 @@ function PageDropdownMenu({
   page: PageModel
 }) {
   const operationT = useOperationT()
+  const metaT = useTranslations('Console.pages.meta')
   const errorMessageT = useErrorMessageT()
 
   const togglePrivate = () => {
@@ -666,11 +747,18 @@ function PageDropdownMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="min-w-36" align="end">
-        {/* 统一保留「编辑」入口：链接页面直接打开编辑弹窗，正文与 HTML 页面进入各自编辑器（内部已包含全部页面设置） */}
-        {page.kind === 'link'
+        {/* 链接页面与文件夹直接打开元信息弹窗；正文与 HTML 页面可进入编辑器，也可在列表直接调整元信息（如所属文件夹） */}
+        {page.kind === 'link' || page.kind === 'folder'
           ? <DropdownMenuItem onClick={() => onRequestEditMeta(page)}>{operationT('edit')}</DropdownMenuItem>
-          : <DropdownMenuItem asChild><Link href={getPageEditUrl(page)} prefetch>{operationT('edit')}</Link></DropdownMenuItem>}
-        <DropdownMenuItem asChild><a href={getPageOpenUrl(page)} target="_blank" rel="noreferrer">{operationT(isPreview(page) ? 'preview' : 'view')}</a></DropdownMenuItem>
+          : (
+              <>
+                <DropdownMenuItem asChild><Link href={getPageEditUrl(page)} prefetch>{operationT('edit')}</Link></DropdownMenuItem>
+                <DropdownMenuItem onClick={() => onRequestEditMeta(page)}>{metaT('edit_page')}</DropdownMenuItem>
+              </>
+            )}
+        {page.kind !== 'folder' && (
+          <DropdownMenuItem asChild><a href={getPageOpenUrl(page)} target="_blank" rel="noreferrer">{operationT(isPreview(page) ? 'preview' : 'view')}</a></DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={togglePrivate}>{operationT(page.isPrivate ? 'set_public' : 'set_private')}</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => onRequestDelete(page)} className="text-destructive">

@@ -95,24 +95,24 @@ func ListPostsByIDsForList(ids []uint, noContent bool) ([]model.Post, error) {
 	return posts, err
 }
 
-// ListPublicPagesAfter 按主键游标分批读取公开独立页面
+// ListPublicPagesAfter 按主键游标分批读取公开独立页面（排除导航文件夹）
 func ListPublicPagesAfter(afterID uint, limit int) ([]model.Page, error) {
 	var pages []model.Page
 	err := GetDB().Model(&model.Page{}).
-		Where("is_private = ? AND id > ?", false, afterID).
+		Where("is_private = ? AND kind <> ? AND id > ?", false, model.PageKindFolder, afterID).
 		Order("id ASC").Limit(limit).
 		Find(&pages).Error
 	return pages, err
 }
 
-// GetPublicPageForIndex 读取单个公开页面；不存在或私密时返回 (nil, nil)
+// GetPublicPageForIndex 读取单个公开页面；不存在、私密或导航文件夹时返回 (nil, nil)
 func GetPublicPageForIndex(pageID uint) (*model.Page, error) {
 	if pageID == 0 {
 		return nil, nil
 	}
 	var page model.Page
 	err := GetDB().Model(&model.Page{}).
-		Where("id = ? AND is_private = ?", pageID, false).
+		Where("id = ? AND is_private = ? AND kind <> ?", pageID, false, model.PageKindFolder).
 		First(&page).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
@@ -123,19 +123,19 @@ func GetPublicPageForIndex(pageID uint) (*model.Page, error) {
 	return &page, nil
 }
 
-// ListPublicPageIDs 全部公开页面的 ID 集合（用于周期对账）
+// ListPublicPageIDs 全部公开页面的 ID 集合（用于周期对账，排除导航文件夹）
 func ListPublicPageIDs() ([]uint, error) {
 	var ids []uint
-	err := GetDB().Model(&model.Page{}).Where("is_private = ?", false).Order("id ASC").Pluck("id", &ids).Error
+	err := GetDB().Model(&model.Page{}).Where("is_private = ? AND kind <> ?", false, model.PageKindFolder).Order("id ASC").Pluck("id", &ids).Error
 	return ids, err
 }
 
-// ListPagesByIDsForList 按 ID 批量读取公开页面
+// ListPagesByIDsForList 按 ID 批量读取公开页面（排除导航文件夹）
 func ListPagesByIDsForList(ids []uint, noContent bool) ([]model.Page, error) {
 	if len(ids) == 0 {
 		return []model.Page{}, nil
 	}
-	q := GetDB().Model(&model.Page{}).Preload("User").Where("is_private = ? AND id IN ?", false, ids)
+	q := GetDB().Model(&model.Page{}).Preload("User").Where("is_private = ? AND kind <> ? AND id IN ?", false, model.PageKindFolder, ids)
 	if noContent {
 		q = q.Omit("content", "draft_content")
 	} else {
@@ -153,7 +153,7 @@ func publicCommentsQuery() *gorm.DB {
 
 func publicCommentsQueryDB(d *gorm.DB) *gorm.DB {
 	publicPostIDs := d.Model(&model.Post{}).Select("id").Where("is_private = ? AND is_draft = ?", false, false)
-	publicPageIDs := d.Model(&model.Page{}).Select("id").Where("is_private = ?", false)
+	publicPageIDs := d.Model(&model.Page{}).Select("id").Where("is_private = ? AND kind <> ?", false, model.PageKindFolder)
 	return NonRejectedComments(d.Model(&model.Comment{}), "comments").
 		Where("comments.is_private = ?", false).
 		Where("((comments.target_type = ? AND comments.target_id IN (?)) OR (comments.target_type = ? AND comments.target_id IN (?)))",
@@ -199,7 +199,7 @@ func attachCommentTargetsDB(d *gorm.DB, comments []model.Comment) ([]PublicComme
 	pageMap := make(map[uint]targetMeta, len(pageIDs))
 	if len(pageIDs) > 0 {
 		var pages []model.Page
-		if err := d.Model(&model.Page{}).Select("id", "title", "slug").Where("is_private = ? AND id IN ?", false, pageIDs).Find(&pages).Error; err != nil {
+		if err := d.Model(&model.Page{}).Select("id", "title", "slug").Where("is_private = ? AND kind <> ? AND id IN ?", false, model.PageKindFolder, pageIDs).Find(&pages).Error; err != nil {
 			return nil, err
 		}
 		for i := range pages {

@@ -502,3 +502,151 @@ func TestPageKindLinkAndFullscreen(t *testing.T) {
 		t.Fatalf("restore should bring back fullscreen=false & open_in_new_tab=false, got %v / %v", page.Fullscreen, page.OpenInNewTab)
 	}
 }
+
+func TestPageKindFolderAndParent(t *testing.T) {
+	author, admin, otherEditor, _, _ := setupEditTest(t)
+	s := NewPageService()
+	ptrStr := func(v string) *string { return &v }
+	ptrUint := func(v uint) *uint { return &v }
+	ptrBool := func(v bool) *bool { return &v }
+
+	// 创建文件夹：不填 slug 自动生成 folder- 前缀
+	folderID, svcerr := s.CreatePage(author, &dto.CreateOrUpdatePageReq{
+		PageBaseDto: dto.PageBaseDto{Title: "项目"},
+		Kind:        ptrStr(model.PageKindFolder),
+		ShowInNav:   ptrBool(true),
+	})
+	if svcerr != nil {
+		t.Fatalf("create folder page: %v", svcerr)
+	}
+	folder, err := repo.Page.GetPageByID(folderID)
+	if err != nil {
+		t.Fatalf("get folder: %v", err)
+	}
+	if !strings.HasPrefix(folder.Slug, folderPageSlugPrefix) || folder.ParentID != nil || model.NormalizePageKind(folder.Kind) != model.PageKindFolder {
+		t.Fatalf("unexpected folder = %+v", folder)
+	}
+	// 前台访问文件夹页应返回 404
+	if _, svcerr := s.GetPageSlugOrID(author, folder.Slug); svcerr == nil || svcerr.Code != http.StatusNotFound {
+		t.Fatalf("public access to folder should return 404, got %v", svcerr)
+	}
+	// 文件夹不能再嵌套进文件夹
+	if _, svcerr := s.CreatePage(author, &dto.CreateOrUpdatePageReq{
+		PageBaseDto: dto.PageBaseDto{Title: "子文件夹"},
+		Kind:        ptrStr(model.PageKindFolder),
+		ParentID:    ptrUint(folderID),
+	}); svcerr == nil || svcerr.Code != http.StatusBadRequest {
+		t.Fatalf("nested folder should be rejected, got %v", svcerr)
+	}
+
+	// 普通页面挂在文件夹下
+	childID, svcerr := s.CreatePage(author, &dto.CreateOrUpdatePageReq{
+		PageBaseDto: dto.PageBaseDto{Title: "文档", Slug: "docs"},
+		ParentID:    ptrUint(folderID),
+		ShowInNav:   ptrBool(true),
+	})
+	if svcerr != nil {
+		t.Fatalf("create child page: %v", svcerr)
+	}
+	child, _ := repo.Page.GetPageByID(childID)
+	if child.ParentID == nil || *child.ParentID != folderID {
+		t.Fatalf("expected child.ParentID = %d, got %v", folderID, child.ParentID)
+	}
+	// 普通页面不能挂在非文件夹页面下
+	if _, svcerr := s.CreatePage(author, &dto.CreateOrUpdatePageReq{
+		PageBaseDto: dto.PageBaseDto{Title: "孙页面", Slug: "grandchild"},
+		ParentID:    ptrUint(childID),
+	}); svcerr == nil || svcerr.Code != http.StatusBadRequest {
+		t.Fatalf("non-folder parent should be rejected, got %v", svcerr)
+	}
+	// 非管理员编辑不能把页面挂到他人（含私密）文件夹下，且统一返回 400 不泄露私密文件夹存在性
+	if _, svcerr := s.CreatePage(otherEditor, &dto.CreateOrUpdatePageReq{
+		PageBaseDto: dto.PageBaseDto{Title: "越权挂载", Slug: "hijack-folder"},
+		ParentID:    ptrUint(folderID),
+	}); svcerr == nil || svcerr.Code != http.StatusBadRequest {
+		t.Fatalf("non-admin editor attaching to another user's folder should return 400, got %v", svcerr)
+	}
+	// 管理员可将页面挂到任意顶层文件夹下
+	adminChildID, svcerr := s.CreatePage(admin, &dto.CreateOrUpdatePageReq{
+		PageBaseDto: dto.PageBaseDto{Title: "管理员子页", Slug: "admin-child"},
+		ParentID:    ptrUint(folderID),
+	})
+	if svcerr != nil {
+		t.Fatalf("admin attaching to folder failed: %v", svcerr)
+	}
+	_ = s.DeletePage(admin, adminChildID)
+
+	// kind=folder 过滤列表仅返回文件夹
+	folders, totalFolders, svcerr := s.ListMyPages(author, &dto.ListPageReq{
+		Kind:             model.PageKindFolder,
+		PaginationParams: dto.PaginationParams{Page: 1, Size: 20},
+	})
+	if svcerr != nil || totalFolders != 1 || len(folders) != 1 || folders[0].ID != folderID {
+		t.Fatalf("ListMyPages kind=folder got total=%d len=%d err=%v", totalFolders, len(folders), svcerr)
+	}
+
+	// 未传 parent_id 的局部更新应保留原归属
+	if _, svcerr := s.UpdatePage(author, &dto.CreateOrUpdatePageReq{
+		ID:          childID,
+		PageBaseDto: dto.PageBaseDto{Title: "文档-改"},
+	}); svcerr != nil {
+		t.Fatalf("partial update child: %v", svcerr)
+	}
+	if child, _ = repo.Page.GetPageByID(childID); child.ParentID == nil || *child.ParentID != folderID {
+		t.Fatalf("partial update should keep parent_id=%d, got %v", folderID, child.ParentID)
+	}
+
+	// 显式传 parent_id = 0 移回顶层
+	if _, svcerr := s.UpdatePage(author, &dto.CreateOrUpdatePageReq{
+		ID:       childID,
+		ParentID: ptrUint(0),
+	}); svcerr != nil {
+		t.Fatalf("detach child to top-level: %v", svcerr)
+	}
+	if child, _ = repo.Page.GetPageByID(childID); child.ParentID != nil {
+		t.Fatalf("expected child.ParentID == nil after detach, got %v", *child.ParentID)
+	}
+
+	// 重新挂回文件夹，把文件夹改为普通页面：同事务内子页面应自动回到顶层
+	if _, svcerr := s.UpdatePage(author, &dto.CreateOrUpdatePageReq{
+		ID:       childID,
+		ParentID: ptrUint(folderID),
+	}); svcerr != nil {
+		t.Fatalf("re-attach child: %v", svcerr)
+	}
+	if _, svcerr := s.UpdatePage(author, &dto.CreateOrUpdatePageReq{
+		ID:          folderID,
+		PageBaseDto: dto.PageBaseDto{Slug: "converted-folder"},
+		Kind:        ptrStr(model.PageKindContent),
+	}); svcerr != nil {
+		t.Fatalf("convert folder to content: %v", svcerr)
+	}
+	if child, _ = repo.Page.GetPageByID(childID); child.ParentID != nil {
+		t.Fatalf("child.ParentID should be cleared after converting folder to content, got %v", *child.ParentID)
+	}
+
+	// 新建文件夹并挂载子页后删除文件夹：子页面应自动回到顶层且不被删除
+	folder2ID, svcerr := s.CreatePage(author, &dto.CreateOrUpdatePageReq{
+		PageBaseDto: dto.PageBaseDto{Title: "临时文件夹"},
+		Kind:        ptrStr(model.PageKindFolder),
+	})
+	if svcerr != nil {
+		t.Fatalf("create folder2: %v", svcerr)
+	}
+	if _, svcerr := s.UpdatePage(author, &dto.CreateOrUpdatePageReq{
+		ID:       childID,
+		ParentID: ptrUint(folder2ID),
+	}); svcerr != nil {
+		t.Fatalf("attach child to folder2: %v", svcerr)
+	}
+	if svcerr := s.DeletePage(author, folder2ID); svcerr != nil {
+		t.Fatalf("delete folder2: %v", svcerr)
+	}
+	child, err = repo.Page.GetPageByID(childID)
+	if err != nil {
+		t.Fatalf("child page should survive folder deletion, err=%v", err)
+	}
+	if child.ParentID != nil {
+		t.Fatalf("child.ParentID should be cleared after folder deletion, got %v", *child.ParentID)
+	}
+}

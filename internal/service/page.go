@@ -20,8 +20,16 @@ import (
 	"gorm.io/gorm"
 )
 
-// linkPageSlugPrefix 链接页面自动生成的 slug 前缀
-const linkPageSlugPrefix = "link-"
+// linkPageSlugPrefix / folderPageSlugPrefix 链接页面与导航文件夹自动生成的 slug 前缀
+const (
+	linkPageSlugPrefix   = "link-"
+	folderPageSlugPrefix = "folder-"
+)
+
+func isIndexablePageKind(kind string) bool {
+	k := model.NormalizePageKind(kind)
+	return k != model.PageKindLink && k != model.PageKindFolder
+}
 
 type PageService struct{}
 
@@ -43,12 +51,18 @@ func (p *PageService) CreatePage(ctx context.Context, req *dto.CreateOrUpdatePag
 	if kind == model.PageKindHTML && !ctxutils.IsAdmin(ctx) {
 		return 0, errs.NewForbidden("permission_denied")
 	}
-	// 链接页面通过导航跳转到它的地址，不需要自己的访问路径：未填写时生成内部 slug，只用于满足唯一约束
+	// 链接页面与导航文件夹不需要自己的访问路径：未填写时生成内部 slug，只用于满足唯一约束
 	if kind == model.PageKindLink && slug == "" {
 		slug = linkPageSlugPrefix + strings.ToLower(utils.Strings.GenerateRandomString(10))
+	} else if kind == model.PageKindFolder && slug == "" {
+		slug = folderPageSlugPrefix + strings.ToLower(utils.Strings.GenerateRandomString(10))
 	}
 	if strings.TrimSpace(req.Title) == "" || slug == "" {
 		return 0, errs.NewBadRequest("invalid_request_parameters")
+	}
+	parentID, _, svcerr := resolvePageParentID(ctx, 0, kind, req.ParentID, nil)
+	if svcerr != nil {
+		return 0, svcerr
 	}
 	pageType := req.Type
 	if pageType == "" {
@@ -85,6 +99,7 @@ func (p *PageService) CreatePage(ctx context.Context, req *dto.CreateOrUpdatePag
 			Kind:         kind,
 			LinkURL:      linkURL,
 			Fullscreen:   utils.Deref(req.Fullscreen),
+			ParentID:     parentID,
 			// HTML 页面的显示尺寸
 			HTMLSizeMode:    utils.Deref(req.HTMLSizeMode),
 			HTMLAspectRatio: utils.Deref(req.HTMLAspectRatio),
@@ -100,7 +115,7 @@ func (p *PageService) CreatePage(ctx context.Context, req *dto.CreateOrUpdatePag
 		}
 		return 0, errs.Internal("failed_to_create_target", err).WithResource("page")
 	}
-	if !page.IsPrivate {
+	if !page.IsPrivate && kind != model.PageKindFolder {
 		SyncSearchPage(page.ID, false)
 		NotifyIndexNowPage(page)
 	}
@@ -147,7 +162,7 @@ func (p *PageService) GetPageSlugOrID(ctx context.Context, slugOrID string) (*dt
 	}
 	return pageCached("detail:"+slugOrID, func() (*dto.PageDto, *errs.ServiceError) {
 		page, err := repo.Page.GetPublicPageBySlugOrID(slugOrID)
-		if err != nil || page.IsPrivate {
+		if err != nil || page.IsPrivate || model.NormalizePageKind(page.Kind) == model.PageKindFolder {
 			return nil, errs.NewNotFound("target_not_found").WithResource("page")
 		}
 		pageDto := page.ToDto()
@@ -209,7 +224,8 @@ func (p *PageService) UpdatePage(ctx context.Context, req *dto.CreateOrUpdatePag
 			return nil, svcerr
 		}
 	}
-	wasPublicPage := !page.IsPrivate && model.NormalizePageKind(page.Kind) != model.PageKindLink
+	oldKind := model.NormalizePageKind(page.Kind)
+	wasPublicPage := !page.IsPrivate && isIndexablePageKind(oldKind)
 	oldPagePath := pageCanonicalPath(page.Slug, page.ID)
 	// 只写入本次请求改动的列：page 是请求开始时读到的快照，整行写回会覆盖期间他人写入的正文、草稿与 HTML 版本
 	var columns []string
@@ -285,6 +301,15 @@ func (p *PageService) UpdatePage(ctx context.Context, req *dto.CreateOrUpdatePag
 		page.Kind = model.NormalizePageKind(*req.Kind)
 		columns = append(columns, "kind")
 	}
+	newKind := model.NormalizePageKind(page.Kind)
+	parentID, parentChanged, svcerr := resolvePageParentID(ctx, page.ID, newKind, req.ParentID, page.ParentID)
+	if svcerr != nil {
+		return nil, svcerr
+	}
+	if parentChanged {
+		page.ParentID = parentID
+		columns = append(columns, "parent_id")
+	}
 	if req.LinkURL != nil {
 		page.LinkURL = *req.LinkURL
 	}
@@ -319,11 +344,13 @@ func (p *PageService) UpdatePage(ctx context.Context, req *dto.CreateOrUpdatePag
 		columns = append(columns, "link_url")
 	}
 
+	// 文件夹改为其他类型时，在同一事务内将其原有子页面移回顶层，避免出现孤儿嵌套
+	detachChildren := oldKind == model.PageKindFolder && newKind != model.PageKindFolder
 	// 写入正文时草稿版本号加一；读取之后有其他写入则拒绝，不覆盖对方的修改
 	if contentWrite {
-		err = repo.Page.SavePageWithDraftVersion(page, baseVersion, columns)
+		err = repo.Page.SavePageWithDraftVersion(page, baseVersion, columns, detachChildren)
 	} else {
-		err = repo.Page.SavePage(page, columns)
+		err = repo.Page.SavePage(page, columns, detachChildren)
 	}
 	if err != nil {
 		if errors.Is(err, repo.ErrDraftVersionConflict) {
@@ -342,7 +369,7 @@ func (p *PageService) UpdatePage(ctx context.Context, req *dto.CreateOrUpdatePag
 	publishSavedEvent(ctx, constant.TargetTypePage, page.ID, page.DraftVersion)
 	if slices.ContainsFunc(columns, func(col string) bool { return col != "draft_content" && col != "has_draft" }) {
 		SyncSearchPage(page.ID, wasPrivate != page.IsPrivate || slices.Contains(columns, "title"))
-		if !page.IsPrivate && model.NormalizePageKind(page.Kind) != model.PageKindLink {
+		if !page.IsPrivate && isIndexablePageKind(page.Kind) {
 			var extraPaths []string
 			if newPath := pageCanonicalPath(page.Slug, page.ID); wasPublicPage && oldPagePath != "" && oldPagePath != newPath {
 				extraPaths = append(extraPaths, oldPagePath)
@@ -351,6 +378,42 @@ func (p *PageService) UpdatePage(ctx context.Context, req *dto.CreateOrUpdatePag
 		}
 	}
 	return &dto.ContentSaveResult{ID: page.ID, DraftVersion: page.DraftVersion}, nil
+}
+
+// resolvePageParentID 校验并解析页面所属文件夹 ID（仅支持一层：只有非文件夹页面可以挂在顶层 folder 页面下，且非管理员只能挂在自己的文件夹下）
+func resolvePageParentID(ctx context.Context, selfID uint, kind string, reqParentID *uint, currentParentID *uint) (*uint, bool, *errs.ServiceError) {
+	if kind == model.PageKindFolder {
+		if reqParentID != nil && *reqParentID > 0 {
+			return nil, false, errs.NewBadRequest("invalid_page_parent")
+		}
+		changed := currentParentID != nil || reqParentID != nil
+		return nil, changed, nil
+	}
+	if reqParentID == nil {
+		return currentParentID, false, nil
+	}
+	if *reqParentID == 0 {
+		return nil, true, nil
+	}
+	pid := *reqParentID
+	if selfID > 0 && pid == selfID {
+		return nil, false, errs.NewBadRequest("invalid_page_parent")
+	}
+	parent, err := repo.Page.GetPageByID(pid)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, false, errs.NewBadRequest("invalid_page_parent")
+		}
+		return nil, false, errs.Internal("failed_to_get_target", err).WithResource("page")
+	}
+	// 统一返回 invalid_page_parent，不以 403 暴露他人私密文件夹是否存在
+	if !(ctxutils.IsAdmin(ctx) || ctxutils.IsOwnerOfTarget(ctx, parent.UserID)) {
+		return nil, false, errs.NewBadRequest("invalid_page_parent")
+	}
+	if model.NormalizePageKind(parent.Kind) != model.PageKindFolder || parent.ParentID != nil {
+		return nil, false, errs.NewBadRequest("invalid_page_parent")
+	}
+	return &pid, true, nil
 }
 
 // normalizePageLink 链接页面的地址：站内路径（以单个 / 开头）或 http(s) 绝对地址；
@@ -438,7 +501,7 @@ func (p *PageService) ListPagesAdmin(ctx context.Context, req *dto.ListPageReq) 
 
 // listPages includePrivate 为 true 时是后台管理视图（含私密页面）
 func (p *PageService) listPages(ctx context.Context, req *dto.ListPageReq, includePrivate bool) ([]*dto.PageDto, int64, *errs.ServiceError) {
-	if !includePrivate && strings.TrimSpace(req.Query) != "" {
+	if !includePrivate && strings.TrimSpace(req.Query) != "" && req.Kind == "" {
 		if dtos, total, ok := searchPublicPagesMeili(ctx, req); ok {
 			return dtos, total, nil
 		}

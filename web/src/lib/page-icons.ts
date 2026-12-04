@@ -18,6 +18,7 @@ import {
   FilmIcon,
   FlameIcon,
   FolderGit2Icon,
+  FolderIcon,
   Gamepad2Icon,
   GlobeIcon,
   HandshakeIcon,
@@ -121,6 +122,8 @@ export function resolvePageNavIcon(page: {
       return ExternalLinkIcon
     return LinkIcon
   }
+  if (page.kind === 'folder')
+    return FolderIcon
   if (page.kind === 'html')
     return CodeXmlIcon
   return FileTextIcon

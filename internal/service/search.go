@@ -946,6 +946,9 @@ func (s *SearchService) globalSearchDatabase(
 		for i := range pages {
 			pg := &pages[i]
 			kind := model.NormalizePageKind(pg.Kind)
+			if kind == model.PageKindFolder {
+				continue
+			}
 			snippet := pg.Description
 			if snippet == "" && kind == model.PageKindContent {
 				snippet = clipRunes(utils.HTMLSearchText(pg.Content, 160), 100)

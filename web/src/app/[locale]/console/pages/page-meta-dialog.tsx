@@ -4,7 +4,7 @@ import type { SubmitHandler } from 'react-hook-form'
 import type { PageHtmlSizeMode, PageKind, PageLayout, PageModel } from '@/models/page'
 import { HandshakeIcon, MusicIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { createPage, updatePage } from '@/api/page'
@@ -50,6 +50,7 @@ interface PageMetaForm {
   layout: PageLayout
   kind: PageKind
   linkUrl: string
+  parentId: string
   fullscreen: boolean
   htmlSizeMode: PageHtmlSizeMode
   htmlAspectRatio: string
@@ -79,11 +80,13 @@ export function isValidAspectRatio(value: string): boolean {
 }
 
 export function PageMetaDialog({
+  folders,
   onOpenChange,
   onPageChange,
   open,
   page,
 }: {
+  folders?: PageModel[]
   onOpenChange: (open: boolean) => void
   onPageChange: ({ page }: { page: Partial<PageModel> & Pick<PageModel, 'id'> }) => void
   open: boolean
@@ -104,19 +107,37 @@ export function PageMetaDialog({
   const linkUrl = form.watch('linkUrl')
   const isLink = kind === 'link'
   const isHtml = kind === 'html'
+  const isFolder = kind === 'folder'
   const htmlSizeMode = form.watch('htmlSizeMode')
   const showInNav = form.watch('showInNav')
   // HTML 页面可运行任意脚本，只有管理员可以创建或修改（后端同样校验）
   const kinds = PAGE_KINDS.filter(item => item !== 'html' || (user && isAdmin({ user })))
+  const supportsParentFolder = folders !== undefined
+  const availableFolders = useMemo(
+    () => (folders ?? []).filter(item => item.kind === 'folder' && item.id !== page?.id),
+    [folders, page?.id],
+  )
 
   // 每次打开对话框时用最新的 page 重置表单，避免列表中切换可见性后表单仍是旧值
-  // 仅在由关闭变为打开时重置，打开期间 page 变化不覆盖用户正在编辑的内容
+  // 仅在由关闭变为打开时重置，打开期间 page 或 folders 变化不覆盖用户正在编辑的内容
   const latestRef = useRef(page)
   latestRef.current = page
+  const availableFoldersRef = useRef<PageModel[] | undefined>(undefined)
+  availableFoldersRef.current = supportsParentFolder ? availableFolders : undefined
   useEffect(() => {
     if (open)
-      form.reset(toFormValues(latestRef.current))
+      form.reset(toFormValues(latestRef.current, availableFoldersRef.current))
   }, [open, form])
+
+  // 当已接入文件夹列表且父文件夹在外部被删除/转换时，将失效的 parentId 安全回退到顶层（'0'），避免下拉空白与提交报错
+  const watchedParentId = form.watch('parentId')
+  useEffect(() => {
+    if (!open || !supportsParentFolder || isFolder || watchedParentId === '0')
+      return
+    if (!availableFolders.some(folder => String(folder.id) === watchedParentId)) {
+      form.setValue('parentId', '0')
+    }
+  }, [availableFolders, form, isFolder, open, supportsParentFolder, watchedParentId])
 
   const applyBuiltInPreset = (preset: 'friends' | 'music') => {
     if (preset === 'friends') {
@@ -138,7 +159,22 @@ export function PageMetaDialog({
   }
 
   const onSubmit: SubmitHandler<PageMetaForm> = async (formData) => {
-    const data = { ...formData, htmlHeight: Number(formData.htmlHeight) || 0 }
+    const submittingFolder = formData.kind === 'folder'
+    const submittingLink = formData.kind === 'link'
+    const { parentId: rawParentId, ...restForm } = formData
+    const parsedParentId = submittingFolder ? 0 : (Number(rawParentId) || 0)
+    const shouldSendParentId = supportsParentFolder || submittingFolder
+    const data = {
+      ...restForm,
+      ...(shouldSendParentId ? { parentId: parsedParentId } : {}),
+      openInNewTab: submittingFolder ? false : formData.openInNewTab,
+      fullscreen: submittingFolder ? false : formData.fullscreen,
+      htmlHeight: Number(formData.htmlHeight) || 0,
+    }
+    const localPatch = {
+      ...data,
+      ...(shouldSendParentId ? { parentId: parsedParentId > 0 ? parsedParentId : null } : {}),
+    }
     if (page) {
       await updatePage({
         page: {
@@ -148,7 +184,7 @@ export function PageMetaDialog({
       })
         .then(() => {
           toast.success(operationT('update_success'))
-          onPageChange({ page: { id: page.id, ...data } })
+          onPageChange({ page: { id: page.id, ...localPatch } })
           onOpenChange(false)
         })
         .catch((error) => {
@@ -157,13 +193,12 @@ export function PageMetaDialog({
       return
     }
 
-    const isLink = data.kind === 'link'
-    // 新建页面初始正文留空，不再预填标题 h1；链接页面创建后不进入编辑器，slug 留空由后端生成
+    // 新建页面初始正文留空，不再预填标题 h1；链接页面与文件夹创建后不进入编辑器，slug 留空由后端生成
     const content = ''
     await createPage({
       page: {
         ...data,
-        slug: isLink ? '' : data.slug,
+        slug: (submittingLink || submittingFolder) ? '' : data.slug,
         content,
         type: 'html',
       },
@@ -173,15 +208,15 @@ export function PageMetaDialog({
         onPageChange({
           page: {
             id: res.data.id,
-            ...data,
+            ...localPatch,
             content,
             type: 'html',
           },
         })
         form.reset()
         onOpenChange(false)
-        // 正文页面创建后直接进入编辑器继续撰写，HTML 页面进入上传页
-        if (!isLink)
+        // 正文页面创建后直接进入编辑器继续撰写，HTML 页面进入上传页；链接与文件夹留在管理列表
+        if (!submittingLink && !submittingFolder)
           router.push(getPageEditUrl({ id: res.data.id, kind: data.kind }))
       })
       .catch((error) => {
@@ -243,14 +278,39 @@ export function PageMetaDialog({
               />
             </div>
 
-            {/* 链接页面通过导航跳转到它的地址，没有自己的访问路径：不需要 slug（新建时由后端生成内部 slug） */}
-            {!isLink && (
+            {/* 非文件夹页面且调用方传入文件夹列表时，可选择归属到一个导航文件夹（仅一层） */}
+            {supportsParentFolder && !isFolder && (
+              <FormField
+                control={form.control}
+                name="parentId"
+                render={({ field }) => (
+                  <FormItem>
+                    <LabelWithInfo info={t('parent_folder_hint')}><FormLabel>{t('parent_folder')}</FormLabel></LabelWithInfo>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="0">{t('parent_folder_root')}</SelectItem>
+                        {availableFolders.map(folder => (
+                          <SelectItem key={folder.id} value={String(folder.id)}>{folder.title}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FormItem>
+                )}
+              />
+            )}
+
+            {/* 链接页面与文件夹没有自己的访问路径：不需要 slug（新建时由后端生成内部 slug） */}
+            {!isLink && !isFolder && (
               <FormField
                 control={form.control}
                 name="slug"
                 rules={{
                   validate: (value) => {
-                    if (form.getValues('kind') === 'link')
+                    const currentKind = form.getValues('kind')
+                    if (currentKind === 'link' || currentKind === 'folder')
                       return true
                     if (!value.trim())
                       return t('title_and_slug_required')
@@ -304,7 +364,7 @@ export function PageMetaDialog({
                 )}
               />
             )}
-            {!isLink && (
+            {!isLink && !isFolder && (
               <>
                 <FormField
                   control={form.control}
@@ -436,16 +496,18 @@ export function PageMetaDialog({
                   </FormItem>
                 )}
               />
-              <FormField
-                control={form.control}
-                name="openInNewTab"
-                render={({ field }) => (
-                  <FormItem className="flex items-center justify-between gap-4 rounded-lg border p-3">
-                    <LabelWithInfo info={t('open_in_new_tab_hint')}><FormLabel>{t('open_in_new_tab')}</FormLabel></LabelWithInfo>
-                    <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl>
-                  </FormItem>
-                )}
-              />
+              {!isFolder && (
+                <FormField
+                  control={form.control}
+                  name="openInNewTab"
+                  render={({ field }) => (
+                    <FormItem className="flex items-center justify-between gap-4 rounded-lg border p-3">
+                      <LabelWithInfo info={t('open_in_new_tab_hint')}><FormLabel>{t('open_in_new_tab')}</FormLabel></LabelWithInfo>
+                      <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl>
+                    </FormItem>
+                  )}
+                />
+              )}
               <FormField
                 control={form.control}
                 name="isPrivate"
@@ -484,7 +546,11 @@ export function PageMetaDialog({
 const DEFAULT_HTML_ASPECT_RATIO = '16:9'
 const DEFAULT_HTML_HEIGHT = 600
 
-function toFormValues(page: PageModel | null): PageMetaForm {
+function toFormValues(page: PageModel | null, availableFolders?: PageModel[]): PageMetaForm {
+  const rawParentId = page?.parentId ? String(page.parentId) : '0'
+  const safeParentId = availableFolders && rawParentId !== '0' && !availableFolders.some(folder => String(folder.id) === rawParentId)
+    ? '0'
+    : rawParentId
   return page
     ? {
         title: page.title,
@@ -498,6 +564,7 @@ function toFormValues(page: PageModel | null): PageMetaForm {
         layout: page.layout === 'wide' ? 'wide' : 'reading',
         kind: PAGE_KINDS.includes(page.kind) ? page.kind : 'content',
         linkUrl: page.linkUrl || '',
+        parentId: safeParentId,
         fullscreen: !!page.fullscreen,
         htmlSizeMode: PAGE_HTML_SIZE_MODES.includes(page.htmlSizeMode) ? page.htmlSizeMode : 'fill',
         htmlAspectRatio: page.htmlAspectRatio || DEFAULT_HTML_ASPECT_RATIO,
@@ -515,6 +582,7 @@ function toFormValues(page: PageModel | null): PageMetaForm {
         layout: 'reading',
         kind: 'content',
         linkUrl: '',
+        parentId: '0',
         fullscreen: false,
         htmlSizeMode: 'fill',
         htmlAspectRatio: DEFAULT_HTML_ASPECT_RATIO,

@@ -2070,7 +2070,11 @@
         "icon_none": "No Icon",
         "icon_search_placeholder": "Search icons (e.g. friends, music, code, about…)",
         "icon_empty": "No matching icons",
-        "nav_order_drag_hint": "Reorder items anytime by dragging in \"Pages Menu & Drag Order\" on the Pages console"
+        "nav_order_drag_hint": "Reorder items anytime by dragging in \"Pages Menu & Drag Order\" on the Pages console",
+        "kind_folder": "Folder",
+        "parent_folder": "Parent folder",
+        "parent_folder_hint": "Place this page under a navigation folder (one level only); choose Top level to show directly in the Pages menu",
+        "parent_folder_root": "Top level (no folder)"
       },
       "search_pages": "Search pages",
       "create_page": "Create page",
@@ -2126,7 +2130,8 @@
       "nav_drag_handle": "Drag to reorder menu item",
       "nav_move_up": "Move up",
       "nav_move_down": "Move down",
-      "nav_remove_switch": "Show in navigation menu"
+      "nav_remove_switch": "Show in navigation menu",
+      "folder_badge": "Folder"
     },
     "post_manage_ai": {
       "generate": "Generate AI summary",
@@ -4559,7 +4564,8 @@
       "passkey_name_required": "Passkey name is required",
       "passkey_name_too_long": "Passkey name is too long",
       "passkey_clone_detected": "Possible cloned passkey detected. Sign-in blocked; please remove and re-register it.",
-      "request_body_too_large": "Request payload too large"
+      "request_body_too_large": "Request payload too large",
+      "invalid_page_parent": "Invalid parent folder: only top-level folders are allowed and folders cannot be nested"
     },
     "reasons": {
       "invalid_argument": "{scope, select, field {{field} \"{value}\" is invalid} resource {Invalid {resource} parameters} other {Invalid request parameters}}",

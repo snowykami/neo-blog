@@ -119,7 +119,7 @@ func NotifyIndexNowPost(post *model.Post, extraPaths ...string) {
 
 // NotifyIndexNowPage 异步向 IndexNow 提交公开独立页面路径，不阻塞业务请求
 func NotifyIndexNowPage(page *model.Page, extraPaths ...string) {
-	if page == nil || page.IsPrivate || model.NormalizePageKind(page.Kind) == model.PageKindLink {
+	if page == nil || page.IsPrivate || !isIndexablePageKind(page.Kind) {
 		return
 	}
 	if !tools.GetIndexNowConfig().Enabled() {

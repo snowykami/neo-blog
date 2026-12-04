@@ -2070,7 +2070,11 @@
         "icon_none": "アイコンなし",
         "icon_search_placeholder": "アイコンを検索（friends, music, code, about…）",
         "icon_empty": "一致するアイコンがありません",
-        "nav_order_drag_hint": "保存後、ページ管理上部の「ページメニュー・ドラッグ並び替え」で順序を変更できます"
+        "nav_order_drag_hint": "保存後、ページ管理上部の「ページメニュー・ドラッグ並び替え」で順序を変更できます",
+        "kind_folder": "フォルダ",
+        "parent_folder": "親フォルダ",
+        "parent_folder_hint": "ページをナビゲーションフォルダに格納します（1階層のみ）。「トップレベル」を選ぶとページメニュー直下に表示されます",
+        "parent_folder_root": "トップレベル（フォルダなし）"
       },
       "search_pages": "ページを検索",
       "create_page": "ページを作成",
@@ -2126,7 +2130,8 @@
       "nav_drag_handle": "ドラッグして順序を変更",
       "nav_move_up": "上へ移動",
       "nav_move_down": "下へ移動",
-      "nav_remove_switch": "ナビゲーションに表示"
+      "nav_remove_switch": "ナビゲーションに表示",
+      "folder_badge": "フォルダ"
     },
     "post_manage_ai": {
       "generate": "AI 要約を生成",
@@ -4559,7 +4564,8 @@
       "passkey_name_required": "パスキー名を入力してください",
       "passkey_name_too_long": "パスキー名が長すぎます",
       "passkey_clone_detected": "パスキーの複製異常が検出されたためログインをブロックしました。削除して再登録してください。",
-      "request_body_too_large": "リクエストサイズが大きすぎます"
+      "request_body_too_large": "リクエストサイズが大きすぎます",
+      "invalid_page_parent": "親フォルダが無効です。トップレベルのフォルダのみ指定でき、フォルダの入れ子はできません"
     },
     "reasons": {
       "invalid_argument": "{scope, select, field {{field}「{value}」が正しくありません} resource {{resource}のパラメーターが正しくありません} other {リクエストのパラメーターが正しくありません}}",

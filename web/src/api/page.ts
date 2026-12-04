@@ -1,6 +1,7 @@
 import type { PaginationParams } from '@/models/common'
 import type { ContentSaveResult } from '@/models/edit-session'
-import type { PageHtmlVersion, PageModel } from '@/models/page'
+// listMyPages / listPages 支持可选 kind 过滤
+import type { PageHtmlVersion, PageKind, PageModel } from '@/models/page'
 import type { BaseResponse } from '@/models/resp'
 import { OrderBy } from '@/models/common'
 import axiosClient from './client'
@@ -25,12 +26,14 @@ export async function listPages({
   orderBy = OrderBy.CreatedAt,
   desc = true,
   query = '',
+  kind,
   noContent = false,
   onlyNav = false,
   userId = 0,
   lang,
 }: {
   query?: string
+  kind?: PageKind
   noContent?: boolean
   onlyNav?: boolean
   userId?: number
@@ -43,6 +46,7 @@ export async function listPages({
       orderBy,
       desc,
       query,
+      kind: kind || undefined,
       noContent,
       onlyNav,
       userId,
@@ -59,11 +63,12 @@ export async function listMyPages({
   orderBy = OrderBy.CreatedAt,
   desc = true,
   query = '',
+  kind,
   noContent = false,
   onlyNav = false,
-}: { query?: string, noContent?: boolean, onlyNav?: boolean } & PaginationParams): Promise<BaseResponse<{ pages: PageModel[], total: number }>> {
+}: { query?: string, kind?: PageKind, noContent?: boolean, onlyNav?: boolean } & PaginationParams): Promise<BaseResponse<{ pages: PageModel[], total: number }>> {
   const res = await axiosClient.get('/page/mine', {
-    params: { page, size, orderBy, desc, query, noContent, onlyNav },
+    params: { page, size, orderBy, desc, query, kind: kind || undefined, noContent, onlyNav },
   })
   return res.data
 }

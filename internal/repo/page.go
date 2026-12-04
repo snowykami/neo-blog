@@ -34,6 +34,10 @@ func (p *pageRepo) DeletePage(id uint) ([]uint, error) {
 			UpdateColumn("slug", gorm.Expr("? || slug", fmt.Sprintf("deleted-%d-", id))).Error; err != nil {
 			return err
 		}
+		// 删除文件夹时将其下子页面自动移回顶层，避免误删或产生孤儿引用
+		if err := tx.Model(&model.Page{}).Where("parent_id = ?", id).Update("parent_id", nil).Error; err != nil {
+			return err
+		}
 		var err error
 		if notified, err = deleteTargetComments(tx, constant.TargetTypePage, id); err != nil {
 			return err
@@ -120,38 +124,54 @@ func (p *pageRepo) SetHTMLVersion(pageID, versionID uint) error {
 	return GetDB().Model(&model.Page{}).Where("id = ?", pageID).Update("html_version_id", versionID).Error
 }
 
-// SavePage 更新已有页面的元信息：只写入 columns 中的列（数据库列名）
-// 不整行保存：page 是请求开始时读到的快照，整行写回会用旧值覆盖期间其他请求写入的正文、草稿、版本号与 HTML 版本
-func (p *pageRepo) SavePage(page *model.Page, columns []string) error {
+// SavePage 更新已有页面的元信息：只写入 columns 中的列（数据库列名）；
+// 当 detachChildren 为 true 时（文件夹改为非文件夹），在同一事务内将其下子页面的 parent_id 置空，避免产生孤儿嵌套
+func (p *pageRepo) SavePage(page *model.Page, columns []string, detachChildren ...bool) error {
 	if page.ID == 0 {
 		return errs.NewBadRequest("id_cannot_be_empty_or_zero")
 	}
-	err := updatePageTx(GetDB(), page, columns)
-	touchPagesAfterSave(err, columns)
+	shouldDetach := len(detachChildren) > 0 && detachChildren[0]
+	var err error
+	if shouldDetach {
+		err = GetDB().Transaction(func(tx *gorm.DB) error {
+			if err := updatePageTx(tx, page, columns); err != nil {
+				return err
+			}
+			return tx.Model(&model.Page{}).Where("parent_id = ?", page.ID).Update("parent_id", nil).Error
+		})
+	} else {
+		err = updatePageTx(GetDB(), page, columns)
+	}
+	if err == nil && (shouldDetach || touchesPublicColumns(columns, false)) {
+		TouchCacheTags(CacheTagPages)
+	}
 	return err
 }
 
-// SavePageWithDraftVersion 保存页面并把草稿版本号从 expected 加一（写入正文时使用），版本号已不是 expected 时返回 ErrDraftVersionConflict
-func (p *pageRepo) SavePageWithDraftVersion(page *model.Page, expected uint64, columns []string) error {
+// SavePageWithDraftVersion 保存页面并把草稿版本号从 expected 加一（写入正文时使用），版本号已不是 expected 时返回 ErrDraftVersionConflict；
+// 当 detachChildren 为 true 时在同一事务内解绑原文件夹子页面
+func (p *pageRepo) SavePageWithDraftVersion(page *model.Page, expected uint64, columns []string, detachChildren ...bool) error {
 	if page.ID == 0 {
 		return errs.NewBadRequest("id_cannot_be_empty_or_zero")
 	}
+	shouldDetach := len(detachChildren) > 0 && detachChildren[0]
 	err := GetDB().Transaction(func(tx *gorm.DB) error {
 		if err := bumpDraftVersion(tx, &model.Page{}, page.ID, expected); err != nil {
 			return err
 		}
 		page.DraftVersion = expected + 1
-		return updatePageTx(tx, page, columns)
+		if err := updatePageTx(tx, page, columns); err != nil {
+			return err
+		}
+		if shouldDetach {
+			return tx.Model(&model.Page{}).Where("parent_id = ?", page.ID).Update("parent_id", nil).Error
+		}
+		return nil
 	})
-	touchPagesAfterSave(err, columns)
-	return err
-}
-
-// touchPagesAfterSave 与文章相同（见 invalidateAfterPostSave）：只保存草稿或保存失败时不让前端页面缓存失效
-func touchPagesAfterSave(err error, columns []string) {
-	if err == nil && touchesPublicColumns(columns, false) {
+	if err == nil && (shouldDetach || touchesPublicColumns(columns, false)) {
 		TouchCacheTags(CacheTagPages)
 	}
+	return err
 }
 
 // updatePageTx 按列更新页面
@@ -186,6 +206,9 @@ func (p *pageRepo) ListPagesContext(ctx context.Context, includePrivate bool, re
 	}
 	if req.OnlyNav {
 		q = q.Where("show_in_nav = ?", true)
+	}
+	if req.Kind != "" {
+		q = q.Where("kind = ?", model.NormalizePageKind(req.Kind))
 	}
 	if !includePrivate {
 		q = q.Where("is_private = ?", false)

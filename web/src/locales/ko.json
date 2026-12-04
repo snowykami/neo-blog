@@ -2070,7 +2070,11 @@
         "icon_none": "아이콘 없음",
         "icon_search_placeholder": "아이콘 검색 (friends, music, code, about…)",
         "icon_empty": "일치하는 아이콘이 없습니다",
-        "nav_order_drag_hint": "저장 후 페이지 관리 상단의 \"페이지 메뉴 및 드래그 정렬\"에서 드래그하여 순서를 조정할 수 있습니다"
+        "nav_order_drag_hint": "저장 후 페이지 관리 상단의 \"페이지 메뉴 및 드래그 정렬\"에서 드래그하여 순서를 조정할 수 있습니다",
+        "kind_folder": "폴더",
+        "parent_folder": "상위 폴더",
+        "parent_folder_hint": "페이지를 내비게이션 폴더 아래에 배치합니다(1단계만 지원). 최상위를 선택하면 페이지 메뉴 바로 아래에 표시됩니다",
+        "parent_folder_root": "최상위(폴더 없음)"
       },
       "search_pages": "페이지 검색",
       "create_page": "페이지 만들기",
@@ -2126,7 +2130,8 @@
       "nav_drag_handle": "드래그하여 메뉴 순서 변경",
       "nav_move_up": "위로 이동",
       "nav_move_down": "아래로 이동",
-      "nav_remove_switch": "내비게이션 메뉴에 표시"
+      "nav_remove_switch": "내비게이션 메뉴에 표시",
+      "folder_badge": "폴더"
     },
     "post_manage_ai": {
       "generate": "AI 요약 생성",
@@ -4559,7 +4564,8 @@
       "passkey_name_required": "패스키 이름을 입력해 주세요",
       "passkey_name_too_long": "패스키 이름이 너무 깁니다",
       "passkey_clone_detected": "복제된 패스키가 감지되어 로그인이 차단되었습니다. 삭제 후 다시 등록해 주세요.",
-      "request_body_too_large": "요청 본문이 너무 큽니다"
+      "request_body_too_large": "요청 본문이 너무 큽니다",
+      "invalid_page_parent": "상위 폴더가 올바르지 않습니다. 최상위 폴더만 지정할 수 있으며 폴더는 중첩할 수 없습니다"
     },
     "reasons": {
       "invalid_argument": "{scope, select, field {{field} \"{value}\"이(가) 올바르지 않습니다} resource {{resource} 매개변수가 올바르지 않습니다} other {요청 매개변수가 올바르지 않습니다}}",

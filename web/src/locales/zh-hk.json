@@ -2070,7 +2070,11 @@
         "icon_none": "不顯示圖示",
         "icon_search_placeholder": "搜尋圖示（如 友鏈、音樂、程式碼、about…）",
         "icon_empty": "沒有符合的圖示",
-        "nav_order_drag_hint": "儲存後可在頁面管理頂部的「頁面選單與拖曳排序」中直接拖曳調整順序"
+        "nav_order_drag_hint": "儲存後可在頁面管理頂部的「頁面選單與拖曳排序」中直接拖曳調整順序",
+        "kind_folder": "資料夾",
+        "parent_folder": "所屬資料夾",
+        "parent_folder_hint": "將頁面歸入指定導覽資料夾（僅支援一層）；選「頂層」時直接顯示在頁面選單一級列表",
+        "parent_folder_root": "頂層（不放入資料夾）"
       },
       "search_pages": "搜尋頁面",
       "create_page": "建立頁面",
@@ -2126,7 +2130,8 @@
       "nav_drag_handle": "拖曳調整選單順序",
       "nav_move_up": "上移",
       "nav_move_down": "下移",
-      "nav_remove_switch": "在導覽選單中展示"
+      "nav_remove_switch": "在導覽選單中展示",
+      "folder_badge": "資料夾"
     },
     "post_manage_ai": {
       "generate": "產生 AI 摘要",
@@ -4559,7 +4564,8 @@
       "passkey_name_required": "通行密鑰名稱不能為空",
       "passkey_name_too_long": "通行密鑰名稱過長",
       "passkey_clone_detected": "偵測到該通行密鑰存在複製異常，已阻止本次登入，請移除並重新新增",
-      "request_body_too_large": "請求內容過大"
+      "request_body_too_large": "請求內容過大",
+      "invalid_page_parent": "所屬資料夾無效：只能掛在頂層資料夾下，且資料夾不可巢狀"
     },
     "reasons": {
       "invalid_argument": "{scope, select, field {{field}「{value}」不符合要求} resource {{resource}的參數不符合要求} other {請求參數不符合要求}}",
