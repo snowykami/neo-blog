@@ -59,13 +59,13 @@ export default async function CategoryPage() {
                     {/* 行悬停时浅主色底、标题右移 */}
                     <HoverPrefetchLink
                       href={getCategoryUrl(category)}
-                      className="group flex items-start gap-3 rounded-xl p-3 transition-colors duration-150 hover:bg-primary/10"
+                      className="group flex items-start gap-3 rounded-xl p-3 transition-colors duration-150 hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
                         <FolderIcon className="size-4.5" />
                       </span>
                       <span className="grid min-w-0 gap-0.5">
-                        <span className="truncate font-bold text-foreground/90 transition-[color,transform] duration-150 group-hover:translate-x-1 group-hover:text-primary">
+                        <span className="truncate font-bold text-foreground/90 transition-[color,transform] duration-150 group-hover:translate-x-1 group-hover:text-primary group-focus-visible:text-primary">
                           {category.name}
                         </span>
                         <span className="line-clamp-2 text-sm text-muted-foreground">

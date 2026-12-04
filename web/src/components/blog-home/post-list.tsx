@@ -154,7 +154,7 @@ const MemoPostListItem = memo(({
             >
               <SafeImage
                 src={post.cover}
-                alt={post.title || t('Common.untitled')}
+                alt=""
                 fill
                 quality={60}
                 className="object-cover"

@@ -321,23 +321,24 @@ function NotificationRow({ item, onOpen }: { item: NotificationItemModel, onOpen
 
   const body = (
     <div className={cn(
-      'surface-card flex gap-3 rounded-2xl p-3.5 transition-colors hover:bg-accent/60',
+      'surface-card flex gap-3 rounded-2xl p-3.5 transition-colors',
+      href && 'hover:bg-accent/60',
       item.isRead ? 'bg-card' : 'bg-accent/30',
     )}
     >
-      <div className="flex shrink-0 items-start">
+      <div aria-hidden className="flex shrink-0 items-start">
         {stackedActors.length > 1
           // 聚合行：头像堆叠，最多两个
           ? (
               <div className="flex -space-x-2">
                 {stackedActors.map((actor, index) => (
                   <div key={actor.id || `${actor.username}-${index}`} className="rounded-full ring-2 ring-background">
-                    <UserAvatar user={actor} size={64} className="size-7" />
+                    <UserAvatar user={actor} alt="" size={64} className="size-7" />
                   </div>
                 ))}
               </div>
             )
-          : <UserAvatar user={item.actor} size={72} className="size-9" />}
+          : <UserAvatar user={item.actor} alt="" size={72} className="size-9" />}
       </div>
       <div className="grid min-w-0 flex-1 gap-1">
         <p className="text-sm break-words">
@@ -402,7 +403,9 @@ function NotificationRow({ item, onOpen }: { item: NotificationItemModel, onOpen
             <ul className="mt-2 grid gap-1">
               {members.map(member => (
                 <li key={member.id} className="text-muted-foreground flex items-center gap-2 text-xs">
-                  <UserAvatar user={member.actor} size={48} className="size-5" />
+                  <span aria-hidden className="shrink-0">
+                    <UserAvatar user={member.actor} alt="" size={48} className="size-5" />
+                  </span>
                   <span>{member.actor.nickname || member.actor.username}</span>
                   <span>
                     {formatDateTime({

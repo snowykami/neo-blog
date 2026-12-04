@@ -653,6 +653,7 @@ export function FriendCard({
 
   return (
     <div
+      data-interactive={interactive ? 'true' : undefined}
       onMouseEnter={interactive ? () => setTitleHovered(true) : undefined}
       onMouseLeave={interactive ? () => setTitleHovered(false) : undefined}
       className={cn(

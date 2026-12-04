@@ -80,6 +80,7 @@ export async function PostContinuation({ neighbors }: { neighbors: PostNeighbors
                 <HoverPrefetchLink
                   key={item.id}
                   href={getPostUrl({ post: item })}
+                  aria-label={title}
                   className={cn(
                     'group flex gap-3.5 rounded-xl border border-border/50 bg-background/40 p-3.5 transition-colors duration-150 hover:border-primary/30 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     // 移动端单列纵向堆叠时仅展示前 2 篇，避免文末过长；平板及以上保持 2×2 双列网格

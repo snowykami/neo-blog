@@ -83,7 +83,7 @@ function FriendMiniAvatar({
       // eslint-disable-next-line next/no-img-element -- 友链头像走站内代理，且需 onError 静默降级为首字母圆徽标
       <img
         src={avatarUrl}
-        alt={name}
+        alt=""
         loading="lazy"
         decoding="async"
         onError={() => setFailed(true)}
@@ -102,16 +102,16 @@ function FriendMiniAvatar({
   )
 }
 
-function MomentCoverThumb({ src, alt }: { src: string, alt: string }) {
+function MomentCoverThumb({ src }: { src: string }) {
   const [failed, setFailed] = useState(false)
   if (!src || failed)
     return null
   return (
-    <div className="relative h-24 w-32 shrink-0 overflow-hidden rounded-xl border border-border/40 bg-muted/40 sm:h-24 sm:w-36">
-      {/* eslint-disable-next-line next/no-img-element -- 外部 RSS 封面域名不可穷举，且加载失败时需直接隐藏不留破图 */}
+    <div className="pointer-events-none relative h-24 w-32 shrink-0 overflow-hidden rounded-xl border border-border/40 bg-muted/40 sm:h-24 sm:w-36">
+      {/* eslint-disable-next-line next/no-img-element -- 外部 RSS 封面域名不可穷举，且加载失败时需直接隐藏不留破图；紧邻文章标题，使用空 alt 避免屏幕阅读器重复朗读 */}
       <img
         src={src}
-        alt={alt}
+        alt=""
         loading="lazy"
         decoding="async"
         referrerPolicy="no-referrer"
@@ -140,31 +140,36 @@ function MomentCard({
   const dateText = formatFriendPostDate(item.publishedAt) ?? ''
   const host = extractHost(item.friend.url || item.link)
   return (
-    <article className="surface-card group/moment relative flex flex-col gap-3 rounded-2xl bg-card p-4 transition-colors duration-150 hover:border-primary/25 sm:p-5">
-      {/* 顶部：友链身份 + 分组 + 日期 */}
+    // W3C / Inclusive Components Stretched Link 模式（与首页 PostList 一致）：
+    // 1. 仅在文章主标题 <h3> 内挂载主链接 <a>，通过 after:absolute after:inset-0 铺满整张卡片，
+    //    让整卡任意区域均可原生点击/右键复制/中键新标签打开，同时屏幕阅读器只朗读简洁的文章标题；
+    // 2. 次级交互控件（友链主页链接、只看 TA 筛选按钮）使用 relative z-10 浮于 ::after 之上，
+    //    互不嵌套、互不误触，且悬停次级控件时主标题自动取消高亮，清晰区分点击目标
+    <article className="surface-card group/moment relative flex flex-col gap-3 rounded-2xl bg-card p-4 transition-colors duration-150 hover:border-primary/25 focus-within:border-primary/25 sm:p-5">
+      {/* 顶部：友链身份（独立次级链接，z-10 浮于整卡主链接之上） + 分组 + 日期 */}
       <div className="flex min-w-0 items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <FriendMiniAvatar
-            key={item.friend.avatarUrl || `friend-${item.friend.id}`}
-            name={item.friend.name}
-            avatarUrl={item.friend.avatarUrl}
-            colorKey={item.friend.colorKey}
-          />
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-            <a
-              href={item.friend.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="pangu-autospace truncate text-sm font-semibold text-foreground/90 transition-colors hover:text-primary"
-            >
+        <div className="flex min-w-0 items-center gap-2">
+          <a
+            href={item.friend.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="relative z-10 flex min-w-0 items-center gap-2.5 rounded-md outline-none transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <FriendMiniAvatar
+              key={item.friend.avatarUrl || `friend-${item.friend.id}`}
+              name={item.friend.name}
+              avatarUrl={item.friend.avatarUrl}
+              colorKey={item.friend.colorKey}
+            />
+            <span className="pangu-autospace truncate text-sm font-semibold text-foreground/90 transition-colors hover:text-primary hover:underline underline-offset-4">
               {item.friend.name}
-            </a>
-            {groupLabel && (
-              <Badge variant="secondary" className="h-5 rounded-md px-1.5 text-[11px] font-normal">
-                {groupLabel}
-              </Badge>
-            )}
-          </div>
+            </span>
+          </a>
+          {groupLabel && (
+            <Badge variant="secondary" className="h-5 shrink-0 rounded-md px-1.5 text-[11px] font-normal">
+              {groupLabel}
+            </Badge>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
           {dateText && <span>{dateText}</span>}
@@ -172,16 +177,18 @@ function MomentCard({
         </div>
       </div>
 
-      {/* 主体：点击直接新标签打开友链原文（不做站内阅读器）；有封面时右侧展示缩略图 */}
-      <a
-        href={item.link}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="flex min-w-0 items-start gap-4 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
+      {/* 主体：保持 static 定位使标题内 <a> 的 ::after 铺满整张 <article>；有封面时右侧展示缩略图 */}
+      <div className="flex min-w-0 items-start gap-4">
         <div className="min-w-0 flex-1 space-y-1.5">
-          <h3 className="pangu-autospace line-clamp-2 text-base leading-snug font-semibold text-card-foreground transition-colors group-hover/moment:text-primary sm:text-[1.0625rem]">
-            {item.title}
+          <h3 className="pangu-autospace line-clamp-2 text-base leading-snug font-semibold text-card-foreground sm:text-[1.0625rem]">
+            <a
+              href={item.link}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-sm outline-none transition-colors duration-150 after:absolute after:inset-0 after:z-0 after:rounded-2xl hover:text-primary focus-visible:text-primary focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset active:text-(--primary-active)"
+            >
+              {item.title}
+            </a>
           </h3>
           {item.summary && (
             <p className="pangu-autospace line-clamp-3 text-sm leading-relaxed text-muted-foreground">
@@ -189,10 +196,10 @@ function MomentCard({
             </p>
           )}
         </div>
-        {item.cover && <MomentCoverThumb key={item.cover} src={item.cover} alt={item.title} />}
-      </a>
+        {item.cover && <MomentCoverThumb key={item.cover} src={item.cover} />}
+      </div>
 
-      {/* 底部：来源域名 + 作者 + 只看 TA */}
+      {/* 底部：来源域名 + 作者 + 只看 TA（次级按钮 z-10 浮于主链接之上） */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-foreground/8 pt-2.5 text-xs text-muted-foreground">
         <div className="flex min-w-0 items-center gap-2 truncate">
           <span className="truncate">{host}</span>
@@ -205,9 +212,10 @@ function MomentCard({
         </div>
         <button
           type="button"
+          aria-pressed={isFilteredFriend}
           onClick={() => onFilterFriend(item.friend)}
           className={cn(
-            'inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-xs transition-colors',
+            'relative z-10 inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
             isFilteredFriend
               ? 'bg-primary/15 font-medium text-primary hover:bg-primary/20'
               : 'text-muted-foreground hover:bg-accent hover:text-foreground',

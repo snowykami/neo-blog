@@ -15,7 +15,7 @@
 }
 
 @media (hover: hover) {
-  .friend-card-adaptive:hover {
+  .friend-card-adaptive[data-interactive="true"]:hover {
     --fl-card-bg: oklch(0.935 calc(var(--fl-c, 0.14) * 0.34) var(--fl-h, 235));
   }
 }
@@ -36,7 +36,7 @@
 }
 
 @media (hover: hover) {
-  .dark .friend-card-adaptive:hover {
+  .dark .friend-card-adaptive[data-interactive="true"]:hover {
     --fl-card-bg: oklch(0.285 calc(var(--fl-c, 0.14) * 0.38) var(--fl-h, 235));
   }
 

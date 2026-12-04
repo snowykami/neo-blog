@@ -108,7 +108,7 @@ export function BlogSidebarAbout() {
         <div className="flex items-start gap-3.5">
           <ImageAvatar
             src={avatarSrc}
-            alt={name}
+            alt=""
             fallback={getFallbackAvatarFromUsername(name)}
             sizes={avatarSizes}
             className="size-14 shrink-0 rounded-2xl"
@@ -134,7 +134,7 @@ export function BlogSidebarAbout() {
         </div>
         <ImageAvatar
           src={avatarSrc}
-          alt={name}
+          alt=""
           fallback={getFallbackAvatarFromUsername(name)}
           sizes={avatarSizes}
           className="relative mx-auto -mt-10 size-20 ring-4 ring-card"
@@ -168,7 +168,7 @@ export function BlogMobileOwnerBanner() {
     <div className="surface-card flex items-center gap-3 rounded-2xl bg-card p-3.5 lg:hidden">
       <ImageAvatar
         src={avatarSrc}
-        alt={name}
+        alt=""
         fallback={getFallbackAvatarFromUsername(name)}
         sizes={avatarSizes}
         className="size-11 shrink-0 rounded-full"
@@ -219,13 +219,13 @@ export function BlogSidebarHotPosts({ posts: initialPosts, orderType = OrderBy.H
           <li key={post.id}>
             <HoverPrefetchLink
               href={getPostUrl({ post })}
-              className="group flex items-start gap-3 rounded-lg p-2 transition-colors duration-150 hover:bg-primary/10"
+              className="group flex items-start gap-3 rounded-lg p-2 transition-colors duration-150 hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-md bg-secondary text-sm font-bold text-secondary-foreground tabular-nums">
                 {index + 1}
               </span>
               <div className="min-w-0 flex-1">
-                <div className="line-clamp-2 text-sm font-medium text-foreground/75 transition-colors duration-150 group-hover:text-primary">{post.title}</div>
+                <div className="line-clamp-2 text-sm font-medium text-foreground/75 transition-colors duration-150 group-hover:text-primary group-focus-visible:text-primary">{post.title}</div>
                 <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground tabular-nums">
                   <span className="flex items-center gap-1">
                     <Eye aria-hidden className="size-3" />
@@ -669,6 +669,7 @@ function MisskeyNoteItem({
                 href={safeQuoteUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                aria-label={quote.name || quote.username || t('view_note')}
                 className="mt-2 block min-w-0 max-w-full overflow-hidden rounded-lg border-l-2 border-primary/45 bg-muted/55 px-2.5 py-1.5 text-xs transition-colors hover:bg-muted/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {quoteInner}
@@ -939,7 +940,7 @@ export function BlogSidebarMisskey({ initialFeed }: { initialFeed?: MisskeyFeed 
           <div className="relative shrink-0">
             <ImageAvatar
               src={safeAvatarUrl}
-              alt={user.name || user.username}
+              alt=""
               sizes="32px"
               className="size-8"
               fallback={<MessageCircleIcon aria-hidden className="size-4 text-muted-foreground" />}
