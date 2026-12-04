@@ -2,56 +2,45 @@
  * 浏览器端判断「要不要请求 /user/me」。
  *
  * 页面外壳对所有人一致，服务端不再读登录 Cookie、不再查当前用户，登录状态由浏览器自己取。
- * 登录凭据（token / refresh_token）是 HttpOnly 的，脚本读不到，所以后端登录时另写一个不含凭据的标记 Cookie
- * `logged_in`（与刷新令牌同时到期，登出时清掉，见后端 ctxutils.Set2Tokens）：
- *   - 有标记：可能已登录，请求 /user/me
- *   - 没有标记：大概率是访客，不请求，避免每个访客每次打开页面都收到一个 401
- * 标记上线之前登录的会话没有标记：本浏览器还没确认过是访客时探测一次，401 后记下来，之后不再探测；
- * 这类会话在访问令牌下次续期时（几分钟内）就会补上标记。
+ * 登录凭据（token / refresh_token）是 HttpOnly 的，脚本读不到，所以后端在所有登录、注册、OIDC、
+ * Passkey 及令牌续期路径通过 ctxutils.Set2Tokens 另写一个不含凭据的非 HttpOnly 标记 Cookie `logged_in`
+ * （与刷新令牌同时到期，登出时由 ctxutils.Clear2Tokens 清掉）：
+ *   - 有非空 `logged_in` 标记：可能已登录，请求 /user/me
+ *   - 没有标记：判定为访客，直接跳过 /user/me，确保新访客、隐私窗口与搜索引擎爬虫首屏零 401 请求
  */
 
 export const LOGGED_IN_COOKIE = 'logged_in'
 
-/** localStorage：本浏览器已确认是访客（值为 '1'） */
-export const ANONYMOUS_STORAGE_KEY = 'auth-anonymous'
-
 export function hasLoggedInCookie(cookie: string): boolean {
-  return cookie.split(';').some(part => part.trim().startsWith(`${LOGGED_IN_COOKIE}=`))
+  return cookie.split(';').some((part) => {
+    const trimmed = part.trim()
+    if (!trimmed.startsWith(`${LOGGED_IN_COOKIE}=`))
+      return false
+    return trimmed.slice(LOGGED_IN_COOKIE.length + 1).trim().length > 0
+  })
 }
 
-/** 是否需要请求 /user/me；cookie 与 knownAnonymous 由调用方读好传入，便于单测 */
-export function shouldFetchLoginUser({ cookie, knownAnonymous }: { cookie: string, knownAnonymous: boolean }): boolean {
-  return hasLoggedInCookie(cookie) || !knownAnonymous
-}
-
-function readKnownAnonymous(): boolean {
-  try {
-    return localStorage.getItem(ANONYMOUS_STORAGE_KEY) === '1'
-  }
-  catch {
-    return false
-  }
+/** 是否需要请求 /user/me；cookie 由调用方传入，便于单测 */
+export function shouldFetchLoginUser(cookie: string): boolean {
+  return hasLoggedInCookie(cookie)
 }
 
 /** 当前浏览器是否需要请求 /user/me（仅在浏览器里调用） */
 export function needsLoginUserFetch(): boolean {
-  return shouldFetchLoginUser({ cookie: document.cookie, knownAnonymous: readKnownAnonymous() })
+  if (typeof document === 'undefined')
+    return false
+  return shouldFetchLoginUser(document.cookie)
 }
 
 /**
- * 记录登录状态：已登录时清掉访客记录；确认是访客时记下来，并删掉可能残留的标记（凭据已失效但标记还在）
+ * 同步浏览器端登录标记：确认后端返回未登录（如会话已失效/被吊销）时清掉可能残留的 `logged_in` 标记，
+ * 避免后续页面继续发出无意义的 /user/me 401 请求
  */
 export function rememberLoginState(loggedIn: boolean) {
-  try {
-    if (loggedIn) {
-      localStorage.removeItem(ANONYMOUS_STORAGE_KEY)
-      return
-    }
-    localStorage.setItem(ANONYMOUS_STORAGE_KEY, '1')
+  if (loggedIn || typeof document === 'undefined')
+    return
+  if (hasLoggedInCookie(document.cookie)) {
+    const secure = typeof window !== 'undefined' && window.location?.protocol === 'https:' ? '; secure' : ''
+    document.cookie = `${LOGGED_IN_COOKIE}=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT; samesite=lax${secure}`
   }
-  catch {
-    // 隐私模式等场景写入失败时忽略，只影响下次是否多探测一次
-  }
-  if (hasLoggedInCookie(document.cookie))
-    document.cookie = `${LOGGED_IN_COOKIE}=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT; samesite=lax`
 }
