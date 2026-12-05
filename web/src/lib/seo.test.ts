@@ -94,12 +94,13 @@ describe('seo helpers', () => {
     const ld = buildHomeJsonLd(site, { description: 'Tech notes', locale: 'zh-CN' })
     expect(ld['@type']).toBe('WebSite')
     expect(ld.name).toBe('Snowykami\'s Blog')
-    expect(ld.alternateName).toEqual(['Snowykami 空间站', 'blog.sfkm.me'])
+    expect(ld.url).toBe('https://blog.sfkm.me/')
+    expect(ld.alternateName).toBe('Snowykami 空间站')
     expect(ld.inLanguage).toBe('zh-CN')
     expect(ld.author).toEqual({
       '@type': 'Person',
       'name': 'Snowykami 空间站',
-      'url': 'https://blog.sfkm.me',
+      'url': 'https://blog.sfkm.me/',
       'sameAs': ['https://github.com/snowykami'],
     })
     expect(ld.potentialAction).toEqual({

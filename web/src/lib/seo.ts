@@ -92,6 +92,8 @@ export function buildHomeJsonLd(
   const siteName = siteInfo?.metadata?.name?.trim() || 'My Blog'
   const parsedBase = safeMetadataBase(siteInfo?.baseUrl)
   const baseSiteUrl = parsedBase ? parsedBase.toString().replace(/\/+$/, '') : ''
+  // Google Site Names 规范要求 WebSite.url 为带末尾斜杠的规范首页地址
+  const homeSiteUrl = baseSiteUrl ? `${baseSiteUrl}/` : ''
   const siteHost = parsedBase ? parsedBase.hostname.toLowerCase() : ''
   const ownerName = siteInfo?.owner?.name?.trim() ?? ''
 
@@ -105,10 +107,9 @@ export function buildHomeJsonLd(
     seenAlt.add(key)
     alternateNames.push(trimmed)
   }
+  // 仅输出品牌/站长别名，不把裸域名放进 alternateName（避免 Google Site Names 回退采纳域名）
   if (ownerName)
     pushAlt(ownerName)
-  if (siteHost)
-    pushAlt(siteHost)
 
   const sameAs: string[] = []
   const seenSameAs = new Set<string>()
@@ -143,7 +144,7 @@ export function buildHomeJsonLd(
       : alternateNames.length > 1
         ? { alternateName: alternateNames }
         : {}),
-    ...(baseSiteUrl ? { url: baseSiteUrl } : {}),
+    ...(homeSiteUrl ? { url: homeSiteUrl } : {}),
     ...(options.locale ? { inLanguage: options.locale } : {}),
     ...(options.description ? { description: options.description } : {}),
     ...(ownerName
@@ -151,7 +152,7 @@ export function buildHomeJsonLd(
           author: {
             '@type': 'Person',
             'name': ownerName,
-            ...(baseSiteUrl ? { url: baseSiteUrl } : {}),
+            ...(homeSiteUrl ? { url: homeSiteUrl } : {}),
             ...(sameAs.length > 0 ? { sameAs } : {}),
           },
         }
