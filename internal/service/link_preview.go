@@ -46,14 +46,14 @@ import (
 
 const (
 	linkPreviewMaxRedirects = 5
-	linkPreviewTimeout      = 10 * time.Second
-	linkPreviewDialTimeout  = 5 * time.Second
+	linkPreviewTimeout      = 5 * time.Second
+	linkPreviewDialTimeout  = 3 * time.Second
 	linkPreviewMaxBytes     = 1 << 20 // 最多读取 1 MiB（读到 </head> 即提前结束）
 	linkPreviewSniffBytes   = 64      // 非网页资源嗅探图片魔数的字节数
 
-	linkPreviewSuccessTTL = 12 * time.Hour   // 正常抓取结果缓存 12 小时
-	linkPreviewEmptyTTL   = 30 * time.Minute // 页面无标题/摘要/封面时缓存 30 分钟
-	linkPreviewFailureTTL = 2 * time.Minute  // 上游超时或拦截时短期缓存 2 分钟，避免反复冲击
+	linkPreviewSuccessTTL = 3 * 24 * time.Hour // 正常抓取结果缓存 3 天，降低长尾文章首次悬停冷加载概率
+	linkPreviewEmptyTTL   = 30 * time.Minute   // 页面无标题/摘要/封面时缓存 30 分钟
+	linkPreviewFailureTTL = 5 * time.Minute    // 上游超时或拦截时短期缓存 5 分钟，避免反复冲击
 	linkPreviewURLSetTTL  = 24 * time.Hour   // 按正文哈希缓存的 URL 集合 TTL
 
 	linkPreviewURLSetMemMax = 500
@@ -532,8 +532,8 @@ var linkPreviewDialContext = utils.NewSafeDialContext(linkPreviewSafeDialOpts)
 
 var linkPreviewTransport = utils.NewSafeTransport(utils.SafeTransportOptions{
 	SafeDialOptions:       linkPreviewSafeDialOpts,
-	TLSHandshakeTimeout:   5 * time.Second,
-	ResponseHeaderTimeout: 8 * time.Second,
+	TLSHandshakeTimeout:   3 * time.Second,
+	ResponseHeaderTimeout: 4 * time.Second,
 	MaxIdleConns:          32,
 	MaxIdleConnsPerHost:   4,
 	IdleConnTimeout:       30 * time.Second,

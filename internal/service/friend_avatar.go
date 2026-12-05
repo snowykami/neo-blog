@@ -53,10 +53,10 @@ const (
 	friendAvatarMaxDimension        = 4096     // 防解压炸弹：单边最大 4096px
 	friendAvatarMaxTotalPixels      = 16_000_000
 	friendAvatarMaxConcurrentDecode = 4 // 全局完整图像解码并发度，限制峰值内存
-	friendAvatarFetchTimeout        = 10 * time.Second
+	friendAvatarFetchTimeout        = 4 * time.Second
 	friendAvatarCacheTTL            = 7 * 24 * time.Hour
 	friendAvatarPreviewCacheTTL     = 15 * time.Minute // 未审核通过友链仅短期缓存，防写爆 Redis
-	friendAvatarNegativeCacheTTL    = 5 * time.Minute
+	friendAvatarNegativeCacheTTL    = 30 * time.Minute // 死链头像 30 分钟负缓存，避免反复阻塞请求；更换头像或手动刷新会主动驱逐
 	friendAvatarRedisKeyPrefix      = "friend_avatar:v2:"
 	friendAvatarCacheRecordOKPrefix = "OK\n"
 	friendAvatarCacheRecordErrPref  = "ERR\n"
@@ -88,8 +88,8 @@ var (
 
 	friendOutboundTransport = utils.NewSafeTransport(utils.SafeTransportOptions{
 		SafeDialOptions:       friendOutboundSafeDialOpts,
-		TLSHandshakeTimeout:   5 * time.Second,
-		ResponseHeaderTimeout: 8 * time.Second,
+		TLSHandshakeTimeout:   4 * time.Second,
+		ResponseHeaderTimeout: 6 * time.Second,
 		MaxIdleConns:          32,
 		MaxIdleConnsPerHost:   4,
 		IdleConnTimeout:       30 * time.Second,
