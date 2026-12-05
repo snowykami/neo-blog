@@ -5756,7 +5756,7 @@
     "sort_manual": "標準順",
     "sort_activity": "最新更新順",
     "last_post_at": "最終更新 {date}",
-    "last_post_short": "更新 {date}",
+    "last_post_short": "{date} 更新",
     "to_moments": "モーメント"
   },
   "OAuth": {

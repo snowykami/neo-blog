@@ -5756,7 +5756,7 @@
     "sort_manual": "默认顺序",
     "sort_activity": "最近更新",
     "last_post_at": "最近更新 {date}",
-    "last_post_short": "更新 {date}",
+    "last_post_short": "{date} 更新",
     "to_moments": "朋友圈"
   },
   "OAuth": {

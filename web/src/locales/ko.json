@@ -5756,7 +5756,7 @@
     "sort_manual": "기본순",
     "sort_activity": "최근 업데이트순",
     "last_post_at": "최근 글 {date}",
-    "last_post_short": "갱신 {date}",
+    "last_post_short": "{date} 갱신",
     "to_moments": "모멘트"
   },
   "OAuth": {

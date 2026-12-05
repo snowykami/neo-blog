@@ -5756,7 +5756,7 @@
     "sort_manual": "Default",
     "sort_activity": "Latest Post",
     "last_post_at": "Updated {date}",
-    "last_post_short": "Upd {date}",
+    "last_post_short": "{date} Upd",
     "to_moments": "Moments"
   },
   "OAuth": {
