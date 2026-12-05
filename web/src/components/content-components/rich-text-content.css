@@ -98,26 +98,26 @@
     accent-color: var(--primary);
   }
 
-  /* 链接：与正文 content-body 一致，主色 + 虚线下划线，悬停变实线 */
+  /* 链接：使用 --secondary-foreground（浅彩底高对比度主色，WCAG AA ≥ 5.0:1），兼容 Callout 等带浅色底的容器 */
   a[href] {
-    color: var(--primary);
+    color: var(--secondary-foreground);
     font-weight: 500;
     text-decoration-line: underline;
     text-decoration-style: dashed;
     text-decoration-thickness: 1px;
     text-underline-offset: 4px;
-    text-decoration-color: color-mix(in oklab, var(--primary) 60%, transparent);
+    text-decoration-color: color-mix(in oklab, var(--secondary-foreground) 60%, transparent);
     cursor: pointer;
 
     &:hover {
       text-decoration-style: solid;
-      text-decoration-color: var(--primary);
+      text-decoration-color: var(--secondary-foreground);
     }
   }
 
-  /* 注释词语：与正文 ContentHoverCard 保持一致视觉 */
+  /* 注释词语：同链接使用高对比度主色，避免在 Callout 等浅彩底容器内对比度不足 */
   [data-annotation] {
-    color: var(--primary);
+    color: var(--secondary-foreground);
     font-weight: 500;
     cursor: help;
 
