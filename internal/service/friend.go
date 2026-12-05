@@ -1562,7 +1562,9 @@ func (s *FriendService) AdminUpdateLink(ctx context.Context, id uint, req *dto.A
 		link.FeedFailCount = 0
 	}
 	link.RSSURL = cleanRSS
+	feedEnabledChanged := false
 	if req.FeedEnabled != nil {
+		feedEnabledChanged = link.FeedEnabled != *req.FeedEnabled
 		link.FeedEnabled = *req.FeedEnabled
 	}
 	link.BacklinkURL = cleanBacklink
@@ -1574,6 +1576,8 @@ func (s *FriendService) AdminUpdateLink(ctx context.Context, id uint, req *dto.A
 	}
 	if rssChanged {
 		_, _ = repo.FriendFeed.DeleteByLinkID(ctx, link.ID)
+		invalidateFriendMomentsCaches()
+	} else if feedEnabledChanged {
 		invalidateFriendMomentsCaches()
 	}
 	if link.Status == model.FriendStatusApproved && link.LastPostAt != nil {

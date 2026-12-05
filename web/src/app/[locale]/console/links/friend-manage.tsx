@@ -132,6 +132,7 @@ interface AdminLinkFormValues {
   description: string
   rssUrl: string
   backlinkUrl: string
+  feedEnabled: boolean
   colorKey: FriendColorKey
   status: FriendStatus
   reviewNote: string
@@ -227,6 +228,7 @@ export function FriendManage() {
 
   const [probingAll, setProbingAll] = useState(false)
   const [probingId, setProbingId] = useState<number | null>(null)
+  const [togglingFeedIds, setTogglingFeedIds] = useState<number[]>([])
   const [reordering, setReordering] = useState(false)
 
   // 友链新建/编辑弹窗
@@ -452,6 +454,7 @@ export function FriendManage() {
       description: '',
       rssUrl: '',
       backlinkUrl: '',
+      feedEnabled: true,
       colorKey: 'sky',
       status: 'approved',
       reviewNote: '',
@@ -624,6 +627,7 @@ export function FriendManage() {
       description: '',
       rssUrl: '',
       backlinkUrl: '',
+      feedEnabled: true,
       colorKey: 'sky',
       status: 'approved',
       reviewNote: '',
@@ -632,6 +636,8 @@ export function FriendManage() {
   }
 
   const openEditLinkDialog = (item: FriendLinkAdmin) => {
+    if (togglingFeedIds.includes(item.id))
+      return
     setEditingLink(item)
     setImmediateDialogAvatar(item.avatar.trim())
     dialogAutoMetaRef.current = {
@@ -649,6 +655,7 @@ export function FriendManage() {
       description: item.description,
       rssUrl: item.rssUrl || '',
       backlinkUrl: item.backlinkUrl || '',
+      feedEnabled: item.feedEnabled !== false,
       colorKey: item.colorKey || 'sky',
       status: item.status,
       reviewNote: item.reviewNote || '',
@@ -719,6 +726,7 @@ export function FriendManage() {
       description: values.description.trim(),
       rssUrl: values.rssUrl.trim(),
       backlinkUrl: values.backlinkUrl.trim(),
+      feedEnabled: values.feedEnabled,
       colorKey: values.colorKey,
       status: values.status,
       reviewNote: values.reviewNote.trim(),
@@ -759,6 +767,43 @@ export function FriendManage() {
     }
   }
 
+  const handleToggleFeedEnabled = async (item: FriendLinkAdmin) => {
+    if (togglingFeedIds.includes(item.id) || probingId === item.id)
+      return
+    const nextEnabled = item.feedEnabled === false
+    setTogglingFeedIds(prev => (prev.includes(item.id) ? prev : [...prev, item.id]))
+    try {
+      const res = await adminUpdateFriendLink(item.id, {
+        groupId: item.groupId,
+        name: item.name,
+        url: item.url,
+        avatar: item.avatar,
+        description: item.description,
+        colorKey: item.colorKey,
+        rssUrl: item.rssUrl || '',
+        backlinkUrl: item.backlinkUrl || '',
+        sortOrder: item.sortOrder,
+        feedEnabled: nextEnabled,
+        status: item.status,
+        reviewNote: item.reviewNote || '',
+      })
+      linksReqSeqRef.current += 1
+      sortReqSeqRef.current += 1
+      setLinks(prev => prev.map(row => (row.id === item.id ? res.data : row)))
+      setSortGroups(prev => prev.map(g => ({
+        ...g,
+        links: g.links.map(row => (row.id === item.id ? res.data : row)),
+      })))
+      toast.success(nextEnabled ? t('feed_enabled_on') : t('feed_enabled_off'))
+    }
+    catch (err) {
+      toast.error(errorMessageT(err))
+    }
+    finally {
+      setTogglingFeedIds(prev => prev.filter(id => id !== item.id))
+    }
+  }
+
   const onSubmitReject = async (values: RejectFormValues) => {
     if (!rejectTarget)
       return
@@ -777,6 +822,8 @@ export function FriendManage() {
   }
 
   const handleSingleProbe = async (id: number) => {
+    if (probingId === id || togglingFeedIds.includes(id))
+      return
     setProbingId(id)
     try {
       const res = await adminProbeFriendLink(id)
@@ -1329,6 +1376,12 @@ export function FriendManage() {
                                     {t('rss_empty')}
                                   </Badge>
                                 )}
+                            {item.feedEnabled === false && (
+                              <Badge variant="secondary" className="gap-1 text-muted-foreground">
+                                <EyeOffIcon className="size-3" aria-hidden />
+                                {t('feed_disabled_badge')}
+                              </Badge>
+                            )}
                           </div>
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
                             {formatFriendPostDate(item.lastPostAt) && (
@@ -1378,7 +1431,10 @@ export function FriendManage() {
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                              <DropdownMenuItem onClick={() => openEditLinkDialog(item)}>
+                              <DropdownMenuItem
+                                disabled={togglingFeedIds.includes(item.id)}
+                                onClick={() => openEditLinkDialog(item)}
+                              >
                                 <PencilIcon className="size-4" />
                                 {operationT('edit')}
                               </DropdownMenuItem>
@@ -1392,11 +1448,29 @@ export function FriendManage() {
                                 {t('action_transfer')}
                               </DropdownMenuItem>
                               <DropdownMenuItem
-                                disabled={probingId === item.id}
+                                disabled={probingId === item.id || togglingFeedIds.includes(item.id)}
                                 onClick={() => handleSingleProbe(item.id)}
                               >
                                 <RadioIcon className="size-4" />
                                 {t('action_probe_single')}
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                disabled={probingId === item.id || togglingFeedIds.includes(item.id)}
+                                onClick={() => handleToggleFeedEnabled(item)}
+                              >
+                                {item.feedEnabled === false
+                                  ? (
+                                      <>
+                                        <RssIcon className="size-4" />
+                                        {t('action_enable_feed')}
+                                      </>
+                                    )
+                                  : (
+                                      <>
+                                        <EyeOffIcon className="size-4" />
+                                        {t('action_disable_feed')}
+                                      </>
+                                    )}
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
                               {item.status !== 'approved' && (
@@ -2261,6 +2335,30 @@ export function FriendManage() {
                         {friendT('auto_detect_if_blank')}
                       </FormDescription>
                       <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <div className="rounded-lg border p-3.5">
+                <FormField
+                  control={linkForm.control}
+                  name="feedEnabled"
+                  render={({ field }) => (
+                    <FormItem className="flex items-start justify-between gap-3">
+                      <div className="grid min-w-0 gap-1">
+                        <FormLabel className="leading-snug">{t('field_feed_enabled')}</FormLabel>
+                        <FormDescription className="text-xs leading-relaxed wrap-anywhere">
+                          {t('field_feed_enabled_desc')}
+                        </FormDescription>
+                      </div>
+                      <FormControl>
+                        <Switch
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                          className="mt-0.5 shrink-0"
+                        />
+                      </FormControl>
                     </FormItem>
                   )}
                 />

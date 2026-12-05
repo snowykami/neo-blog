@@ -847,9 +847,9 @@ func syncSingleFriendLinkFeed(ctx context.Context, link *model.FriendLink, setti
 		return 0, false, true
 	}
 
-	// 落库前二次核验友链仍存在且 RSS 地址未被并发修改或清空，避免写入孤儿或旧源条目
+	// 落库前二次核验友链仍存在、仍允许朋友圈同步且 RSS 地址未被并发修改或清空，避免写入孤儿或已关闭源条目
 	fresh, fErr := repo.Friend.GetLink(link.ID)
-	if fErr != nil || fresh == nil || fresh.RSSURL != expectedRSS {
+	if fErr != nil || fresh == nil || !fresh.FeedEnabled || fresh.RSSURL != expectedRSS {
 		return 0, false, false
 	}
 
@@ -1263,6 +1263,9 @@ func (s *FriendService) AdminSyncSingleFriendFeed(ctx context.Context, linkID ui
 	}
 	if strings.TrimSpace(link.RSSURL) == "" {
 		return nil, errs.NewBadRequest("friend_rss_url_empty")
+	}
+	if !link.FeedEnabled {
+		return nil, errs.NewBadRequest("friend_feed_disabled")
 	}
 	dedupKey := friendFeedSingleSyncKey + strconv.FormatUint(uint64(linkID), 10)
 	if ok, _ := sharedstate.Current().SetNX(dedupKey, "1", friendFeedSingleSyncCooldown); !ok {

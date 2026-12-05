@@ -187,10 +187,10 @@ func (r *friendFeedRepo) DeleteByLinkID(ctx context.Context, linkID uint) (int64
 	return res.RowsAffected, res.Error
 }
 
-// UpdateLinkFeedState 原子更新友链的 RSS 同步元数据（带 rss_url CAS 校验且使用 UpdateColumns 不污染 updated_at）
+// UpdateLinkFeedState 原子更新友链的 RSS 同步元数据（带 rss_url 与 feed_enabled CAS 校验且使用 UpdateColumns 不污染 updated_at）
 func (r *friendFeedRepo) UpdateLinkFeedState(ctx context.Context, linkID uint, expectedRSSURL, etag, lastModified string, fetchedAt time.Time, lastErr string, failCount int) (bool, error) {
 	res := DB(ctx).Model(&model.FriendLink{}).
-		Where("id = ? AND rss_url = ?", linkID, expectedRSSURL).
+		Where("id = ? AND rss_url = ? AND feed_enabled = ?", linkID, expectedRSSURL, true).
 		UpdateColumns(map[string]any{
 			"feed_etag":            etag,
 			"feed_last_modified":   lastModified,
