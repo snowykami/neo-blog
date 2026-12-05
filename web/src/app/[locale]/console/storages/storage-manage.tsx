@@ -1,10 +1,10 @@
 'use client'
 import type { StorageProviderConfig, StorageProviderUsage } from '@/models/file'
-import { ArrowRightLeft, Trash2 } from 'lucide-react'
+import { ArrowRightLeft, PlugZap, Trash2 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { memo, useCallback, useState } from 'react'
 import { toast } from 'sonner'
-import { deleteStorageProvider, listStorageProviders } from '@/api/file'
+import { deleteStorageProvider, listStorageProviders, testStorageProvider } from '@/api/file'
 import { ConfirmDialog } from '@/components/common/confirm-dialog'
 import { CreateOrUpdateStorageDialog } from '@/components/console/create-storage-dialog'
 import { isDirectStorage, StorageMigrationDialog, StorageMigrationProgress, useStorageMigration } from '@/components/console/storage-migration'
@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
 import { useConsoleQuery } from '@/hooks/use-console-query'
 import { useCommonT, useErrorMessageT, useOperationT } from '@/hooks/use-translations'
 import { formatDataSize } from '@/utils/common/datasize'
@@ -24,6 +25,8 @@ const StorageProviderItem = memo(({
   storage,
   usage,
   canMigrate,
+  testing,
+  onRequestTest,
   onRequestEdit,
   onRequestMigrate,
   onRequestDelete,
@@ -31,6 +34,8 @@ const StorageProviderItem = memo(({
   storage: StorageProviderConfig
   usage: StorageProviderUsage
   canMigrate: boolean
+  testing: boolean
+  onRequestTest: (storage: StorageProviderConfig) => void
   onRequestEdit: (storage: StorageProviderConfig) => void
   onRequestMigrate: (storage: StorageProviderConfig) => void
   onRequestDelete: (storage: StorageProviderConfig) => void
@@ -71,6 +76,10 @@ const StorageProviderItem = memo(({
         </div>
         {/* right */}
         <div className="flex items-center ml-auto justify-end gap-2">
+          <Button variant="outline" size="sm" disabled={testing} onClick={() => onRequestTest(storage)}>
+            {testing ? <Spinner /> : <PlugZap className="size-4" />}
+            {testing ? t('testing') : t('test_connection')}
+          </Button>
           {inUse && (
             <Button variant="outline" size="sm" disabled={!canMigrate} onClick={() => onRequestMigrate(storage)}>
               <ArrowRightLeft />
@@ -118,6 +127,22 @@ export function StorageProviderManage() {
   const [editingStorage, setEditingStorage] = useState<StorageProviderConfig | undefined>(undefined)
   const [migratingStorage, setMigratingStorage] = useState<StorageProviderConfig | null>(null)
   const [deletingStorage, setDeletingStorage] = useState<StorageProviderConfig | null>(null)
+  const [testingId, setTestingId] = useState<number | null>(null)
+
+  const handleTestOne = useCallback(async (storage: StorageProviderConfig) => {
+    setTestingId(storage.id)
+    try {
+      const res = await testStorageProvider({ provider: storage })
+      toast.success(t('test_success', { latency: res.data.latencyMs }))
+    }
+    catch (err) {
+      const detail = errorMessageT(err)
+      toast.error(detail ? `${t('test_failed')}: ${detail}` : t('test_failed'))
+    }
+    finally {
+      setTestingId(current => (current === storage.id ? null : current))
+    }
+  }, [errorMessageT, t])
 
   const openCreateDialog = useCallback(() => {
     setEditingStorage(undefined)
@@ -214,6 +239,8 @@ export function StorageProviderManage() {
               storage={storage}
               usage={usage[storage.id] ?? EMPTY_USAGE}
               canMigrate={storages.length > 1 && !migration.running}
+              testing={testingId === storage.id}
+              onRequestTest={handleTestOne}
               onRequestEdit={openEditDialog}
               onRequestMigrate={setMigratingStorage}
               onRequestDelete={setDeletingStorage}

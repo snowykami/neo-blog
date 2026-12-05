@@ -1760,6 +1760,10 @@
     "storages": {
       "title": "儲存供應商",
       "create_storage": "建立儲存供應商",
+      "test_connection": "測試連線",
+      "testing": "測試中...",
+      "test_success": "連線正常，讀寫刪憑證驗證通過（{latency} ms）",
+      "test_failed": "連線測試失敗",
       "fetch_storages_failed": "取得儲存供應商失敗",
       "no_storages": "尚未有儲存供應商，建立一個吧！",
       "storage_type": "儲存類型",
@@ -4516,6 +4520,7 @@
       "meilisearch_url_required": "啟用 Meilisearch 時必須填寫合法的服務位址（http:// 或 https://）",
       "indexnow_key_invalid": "IndexNow 金鑰須為 8–128 位英文字母、數字或連字號（-）",
       "meilisearch_test_failed": "Meilisearch 連線測試失敗",
+      "storage_provider_test_failed": "儲存連線或憑證測試失敗",
       "meilisearch_not_enabled": "尚未啟用或設定 Meilisearch 服務",
       "csrf_origin_mismatch": "跨站請求驗證未通過，請重新整理頁面後再試",
       "empty_file": "上傳的檔案內容為空",

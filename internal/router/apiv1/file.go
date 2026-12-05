@@ -28,6 +28,7 @@ func registerFileRoutes(group *route.RouterGroup) {
 
 		// filedriver
 		fileGroupWithAdmin.POST("/provider", fileController.CreateStorageProvider)       // 创建存储提供者 Create storage provider
+		fileGroupWithAdmin.POST("/provider/test", fileController.TestStorageProvider)    // 测试存储提供者连通性与凭据 Test storage provider
 		fileGroupWithAdmin.PUT("/provider/:id", fileController.UpdateStorageProvider)    // 更新存储提供者 Update storage provider
 		fileGroupWithAdmin.DELETE("/provider/:id", fileController.DeleteStorageProvider) // 删除存储提供者 Delete storage provider
 		fileGroupWithAdmin.GET("/provider-list", fileController.ListStorageProviders)    // 列出存储提供者 List storage providers

@@ -180,6 +180,18 @@ export async function deleteStorageProvider({ id }: { id: number }): Promise<Bas
   return res.data
 }
 
+export async function testStorageProvider({
+  provider,
+}: {
+  provider: StorageProviderConfig
+}): Promise<BaseResponse<{ type: string, latencyMs: number }>> {
+  const res = await axiosClient.post('/file/provider/test', provider, {
+    withCredentials: true,
+    timeout: 20000,
+  })
+  return res.data
+}
+
 // 发起存储迁移：迁移整个存储（sourceProviderId），或只迁移选中的文件（fileIds）
 export async function startStorageMigration(req: {
   targetProviderId: number

@@ -45,3 +45,9 @@ type StorageMigrationStatus struct {
 	PageHTMLDone     int        `json:"page_html_done"`
 	LinksUpdated     int        `json:"links_updated"` // 直链还原为稳定链接的记录数
 }
+
+// TestStorageProviderResp 存储提供者连通性与凭据测试结果
+type TestStorageProviderResp struct {
+	Type      string `json:"type"`
+	LatencyMs int64  `json:"latency_ms"`
+}

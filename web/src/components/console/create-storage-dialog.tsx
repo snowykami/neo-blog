@@ -1,11 +1,11 @@
 import type { SubmitHandler } from 'react-hook-form'
 import type { StorageProviderConfig } from '@/models/file'
-import { Check, ChevronsUpDown } from 'lucide-react'
+import { Check, ChevronsUpDown, PlugZap } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useState } from 'react'
 import { FormProvider, useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
-import { createStorageProvider, updateStorageProvider } from '@/api/file'
+import { createStorageProvider, testStorageProvider, updateStorageProvider } from '@/api/file'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogT
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Spinner } from '@/components/ui/spinner'
 import { useErrorMessageT, useOperationT } from '@/hooks/use-translations'
 import { cn } from '@/lib/utils'
 import { StorageType } from '@/models/types'
@@ -108,12 +109,35 @@ function StorageDialogBody({
     defaultValues: toStorageFormValues(initStorageProvider),
     mode: 'onChange',
   })
-  const { handleSubmit, formState, control } = form
+  const { handleSubmit, formState, control, getValues } = form
   const selectedType = useWatch({ control, name: 'type' })
+  const [testing, setTesting] = useState(false)
+  const [testResult, setTestResult] = useState<{ ok: boolean, text: string } | null>(null)
 
   useEffect(() => {
     form.reset(toStorageFormValues(initStorageProvider))
+    setTestResult(null)
   }, [initStorageProvider, form])
+
+  const handleTest = async () => {
+    setTesting(true)
+    setTestResult(null)
+    try {
+      const res = await testStorageProvider({ provider: getValues() })
+      const text = t('test_success', { latency: res.data.latencyMs })
+      setTestResult({ ok: true, text })
+      toast.success(text)
+    }
+    catch (err) {
+      const detail = errorMessageT(err)
+      const text = detail ? `${t('test_failed')}: ${detail}` : t('test_failed')
+      setTestResult({ ok: false, text })
+      toast.error(text)
+    }
+    finally {
+      setTesting(false)
+    }
+  }
 
   const onSubmit: SubmitHandler<StorageProviderConfig> = async (data: StorageProviderConfig) => {
     if (initStorageProvider) {
@@ -202,13 +226,34 @@ function StorageDialogBody({
           )}
         />
         {StorageForm && <StorageForm />}
-        <DialogFooter>
+        {testResult && (
+          <p
+            className={cn(
+              'rounded-md border px-3 py-2 text-xs break-all',
+              testResult.ok
+                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                : 'border-destructive/30 bg-destructive/10 text-destructive',
+            )}
+          >
+            {testResult.text}
+          </p>
+        )}
+        <DialogFooter className="sm:justify-between">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={testing || formState.isSubmitting}
+            onClick={handleTest}
+          >
+            {testing ? <Spinner /> : <PlugZap className="size-4" />}
+            {testing ? t('testing') : t('test_connection')}
+          </Button>
           <div className="flex gap-3">
             <Button onClick={handleCancel} variant="outline" type="button">
               {operationT('cancel')}
             </Button>
             {/* 只通过表单 submit 触发一次提交，成功后再关闭对话框 */}
-            <Button disabled={!formState.isValid || formState.isSubmitting} type="submit">
+            <Button disabled={!formState.isValid || formState.isSubmitting || testing} type="submit">
               {operationT('submit')}
             </Button>
           </div>

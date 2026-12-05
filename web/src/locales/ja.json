@@ -1760,6 +1760,10 @@
     "storages": {
       "title": "ストレージプロバイダ",
       "create_storage": "ストレージを作成",
+      "test_connection": "接続テスト",
+      "testing": "テスト中...",
+      "test_success": "接続正常、読み書き削除の認証を確認しました（{latency} ms）",
+      "test_failed": "接続テストに失敗しました",
       "fetch_storages_failed": "ストレージの取得に失敗しました",
       "no_storages": "ストレージがありません。作成してください！",
       "storage_type": "ストレージタイプ",
@@ -4516,6 +4520,7 @@
       "meilisearch_url_required": "Meilisearch を有効にする場合は有効な URL（http:// または https://）を入力してください",
       "indexnow_key_invalid": "IndexNow キーは 8〜128 文字の英数字またはハイフン（-）で入力してください",
       "meilisearch_test_failed": "Meilisearch 接続テストに失敗しました",
+      "storage_provider_test_failed": "ストレージの接続または認証テストに失敗しました",
       "meilisearch_not_enabled": "Meilisearch が有効になっていません",
       "csrf_origin_mismatch": "クロスオリジン検証に失敗しました。ページを再読み込みしてもう一度お試しください。",
       "empty_file": "アップロードされたファイルが空です",

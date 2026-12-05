@@ -1760,6 +1760,10 @@
     "storages": {
       "title": "存储供应商",
       "create_storage": "创建存储供应商",
+      "test_connection": "测试连接",
+      "testing": "测试中...",
+      "test_success": "连接正常，读写删凭据校验通过（{latency} ms）",
+      "test_failed": "连接测试失败",
       "fetch_storages_failed": "获取存储供应商失败",
       "is_default": "默认",
       "no_storages": "还没有存储供应商，创建一个吧！",
@@ -4467,6 +4471,7 @@
       "meilisearch_url_required": "启用 Meilisearch 时必须填写合法的服务地址（http:// 或 https://）",
       "indexnow_key_invalid": "IndexNow 密钥须为 8–128 位英文字母、数字或连字符（-）",
       "meilisearch_test_failed": "Meilisearch 连接测试失败",
+      "storage_provider_test_failed": "存储连接或凭据测试失败",
       "meilisearch_not_enabled": "尚未启用或配置 Meilisearch 服务",
       "csrf_origin_mismatch": "跨站请求校验未通过，请刷新页面后重试",
       "empty_file": "上传的文件内容为空",

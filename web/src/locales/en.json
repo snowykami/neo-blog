@@ -1760,6 +1760,10 @@
     "storages": {
       "title": "Storage providers",
       "create_storage": "Create storage provider",
+      "test_connection": "Test connection",
+      "testing": "Testing...",
+      "test_success": "Connection OK, read/write/delete verified ({latency} ms)",
+      "test_failed": "Connection test failed",
       "fetch_storages_failed": "Failed to load storage providers",
       "no_storages": "No storage providers yet, create one!",
       "storage_type": "Storage type",
@@ -4516,6 +4520,7 @@
       "meilisearch_url_required": "A valid Meilisearch URL (http:// or https://) is required when enabled",
       "indexnow_key_invalid": "IndexNow key must be 8–128 alphanumeric or hyphen (-) characters",
       "meilisearch_test_failed": "Meilisearch connection test failed",
+      "storage_provider_test_failed": "Storage connection or credentials test failed",
       "meilisearch_not_enabled": "Meilisearch is not enabled",
       "csrf_origin_mismatch": "Cross-origin request verification failed. Please refresh and try again.",
       "empty_file": "The uploaded file is empty",

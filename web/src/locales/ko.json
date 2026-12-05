@@ -1760,6 +1760,10 @@
     "storages": {
       "title": "저장소 공급자",
       "create_storage": "스토리지 공급자 추가",
+      "test_connection": "연결 테스트",
+      "testing": "테스트 중...",
+      "test_success": "연결 정상, 읽기/쓰기/삭제 자격 증명 확인됨 ({latency} ms)",
+      "test_failed": "연결 테스트 실패",
       "fetch_storages_failed": "스토리지 공급자 목록을 불러오지 못했습니다",
       "no_storages": "아직 스토리지 공급자가 없습니다. 하나 추가해 보세요!",
       "storage_type": "스토리지 유형",
@@ -4516,6 +4520,7 @@
       "meilisearch_url_required": "Meilisearch를 활성화하려면 올바른 서비스 주소(http:// 또는 https://)를 입력해야 합니다",
       "indexnow_key_invalid": "IndexNow 키는 8~128자의 영문자, 숫자 또는 하이픈(-)이어야 합니다",
       "meilisearch_test_failed": "Meilisearch 연결 테스트에 실패했습니다",
+      "storage_provider_test_failed": "스토리지 연결 또는 자격 증명 테스트에 실패했습니다",
       "meilisearch_not_enabled": "Meilisearch 서비스가 활성화되지 않았습니다",
       "csrf_origin_mismatch": "교차 출처 요청 검증에 실패했습니다. 페이지를 새로고침한 후 다시 시도해 주세요.",
       "empty_file": "업로드된 파일이 비어 있습니다",

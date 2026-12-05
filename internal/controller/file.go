@@ -447,6 +447,25 @@ func (f *FileController) ListStorageProviders(ctx context.Context, c *app.Reques
 	resps.Ok(c, "存储提供者列表", map[string]any{"providers": providers, "usage": usage})
 }
 
+// TestStorageProvider 测试存储提供者连通性与读写删凭据权限（支持保存前直接测试表单配置，也支持传入已有 id 沿用已存密钥）
+func (f *FileController) TestStorageProvider(ctx context.Context, c *app.RequestContext) {
+	var req model.StorageProviderModelAndDto
+	if err := c.BindAndValidate(&req); err != nil {
+		resps.BadRequest(c, resps.ErrParamInvalid)
+		return
+	}
+	if !slices.Contains(storage.SupportedProviderTypes, req.Type) {
+		resps.BadRequest(c, "invalid_storage_provider")
+		return
+	}
+	resp, svcerr := service.TestStorageProvider(ctx, &req)
+	if svcerr != nil {
+		resps.Error(c, svcerr)
+		return
+	}
+	resps.Ok(c, "存储连接测试成功", resp)
+}
+
 // StartStorageMigration 发起存储迁移（后台执行）
 func (f *FileController) StartStorageMigration(ctx context.Context, c *app.RequestContext) {
 	var req dto.StorageMigrationReq

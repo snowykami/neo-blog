@@ -1,9 +1,18 @@
 package service
 
 import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"fmt"
+	"io"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/sirupsen/logrus"
+	"github.com/snowykami/neo-blog/internal/dto"
 	"github.com/snowykami/neo-blog/internal/model"
 	"github.com/snowykami/neo-blog/internal/repo"
 	"github.com/snowykami/neo-blog/internal/storage"
@@ -112,4 +121,79 @@ func ListStorageProviderUsage() (map[uint]repo.StorageProviderUsage, *errs.Servi
 		return nil, errs.Internal("failed_to_get_target", err).WithResource("storage_provider")
 	}
 	return usage, nil
+}
+
+// TestStorageProvider 测试存储提供者是否连通且具备读写删凭据权限（不写入数据库、不改动已注册存储）
+func TestStorageProvider(ctx context.Context, req *model.StorageProviderModelAndDto) (*dto.TestStorageProviderResp, *errs.ServiceError) {
+	if req == nil || !slices.Contains(storage.SupportedProviderTypes, req.Type) {
+		return nil, errs.NewBadRequest("invalid_storage_provider")
+	}
+	cfg := *req
+	// 编辑已有存储或从列表触发测试时，未填写的敏感凭据沿用数据库原值
+	if cfg.ID > 0 && (cfg.S3SecretAccessKey == "" || cfg.WebDAVPassword == "") {
+		current, err := repo.File.GetStorageProvider(cfg.ID)
+		if err != nil {
+			return nil, errs.FromDB(err, "storage_provider", "failed_to_get_target")
+		}
+		if cfg.S3SecretAccessKey == "" {
+			cfg.S3SecretAccessKey = current.S3SecretAccessKey
+		}
+		if cfg.WebDAVPassword == "" {
+			cfg.WebDAVPassword = current.WebDAVPassword
+		}
+	}
+	if cfg.Type == "local" && strings.TrimSpace(cfg.BaseDir) == "" {
+		return nil, errs.NewBadRequest("storage_provider_test_failed").WithDetail("base_dir is required")
+	}
+
+	provider, err := storage.NewStorageProvider(cfg)
+	if err != nil {
+		return nil, errs.NewBadRequest("storage_provider_test_failed").WithDetail(err.Error())
+	}
+
+	tCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+
+	var randBuf [8]byte
+	if _, err := rand.Read(randBuf[:]); err != nil {
+		return nil, errs.Internal("storage_provider_test_failed", err)
+	}
+	probePath := fmt.Sprintf(".neo-blog-probe-%s", hex.EncodeToString(randBuf[:]))
+	probePayload := []byte("neo-blog-storage-probe")
+
+	start := time.Now()
+	if err := provider.Save(tCtx, probePath, bytes.NewReader(probePayload)); err != nil {
+		return nil, errs.NewBadRequest("storage_provider_test_failed").WithDetail(fmt.Sprintf("write: %v", err))
+	}
+
+	cleanup := func() {
+		cleanCtx, cleanCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cleanCancel()
+		_ = provider.Delete(cleanCtx, probePath)
+	}
+
+	rf, err := provider.Open(tCtx, probePath)
+	if err != nil {
+		cleanup()
+		return nil, errs.NewBadRequest("storage_provider_test_failed").WithDetail(fmt.Sprintf("read: %v", err))
+	}
+	got, readErr := io.ReadAll(rf)
+	_ = rf.Close()
+	if readErr != nil {
+		cleanup()
+		return nil, errs.NewBadRequest("storage_provider_test_failed").WithDetail(fmt.Sprintf("read: %v", readErr))
+	}
+	if !bytes.Equal(got, probePayload) {
+		cleanup()
+		return nil, errs.NewBadRequest("storage_provider_test_failed").WithDetail("read: probe content mismatch")
+	}
+
+	if err := provider.Delete(tCtx, probePath); err != nil {
+		return nil, errs.NewBadRequest("storage_provider_test_failed").WithDetail(fmt.Sprintf("delete: %v", err))
+	}
+
+	return &dto.TestStorageProviderResp{
+		Type:      cfg.Type,
+		LatencyMs: time.Since(start).Milliseconds(),
+	}, nil
 }
