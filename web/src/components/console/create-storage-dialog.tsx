@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogT
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { useErrorMessageT, useOperationT } from '@/hooks/use-translations'
 import { cn } from '@/lib/utils'
@@ -24,6 +25,9 @@ const DEFAULT_STORAGE_PROVIDER: StorageProviderConfig = {
   name: '',
   type: StorageType.Local,
   isDefault: false,
+  mirrorOfId: null,
+  mirrorSyncDelete: false,
+  mirrorReadFallback: true,
   baseDir: '',
   s3Region: '',
   s3Bucket: '',
@@ -43,6 +47,9 @@ function toStorageFormValues(provider?: StorageProviderConfig): StorageProviderC
     return DEFAULT_STORAGE_PROVIDER
   return {
     ...provider,
+    mirrorOfId: provider.mirrorOfId ?? null,
+    mirrorSyncDelete: provider.mirrorSyncDelete ?? false,
+    mirrorReadFallback: provider.mirrorReadFallback ?? true,
     s3SecretAccessKey: '',
     webdavPassword: '',
   }
@@ -50,11 +57,13 @@ function toStorageFormValues(provider?: StorageProviderConfig): StorageProviderC
 
 export function CreateOrUpdateStorageDialog({
   initStorageProvider,
+  allProviders = [],
   onCreate,
   open: openProp,
   onOpenChange,
 }: {
   initStorageProvider?: StorageProviderConfig
+  allProviders?: StorageProviderConfig[]
   onCreate: () => void
   open?: boolean
   onOpenChange?: (open: boolean) => void
@@ -84,6 +93,7 @@ export function CreateOrUpdateStorageDialog({
         {open && (
           <StorageDialogBody
             initStorageProvider={initStorageProvider}
+            allProviders={allProviders}
             onClose={() => setOpen(false)}
             onCreate={onCreate}
           />
@@ -95,10 +105,12 @@ export function CreateOrUpdateStorageDialog({
 
 function StorageDialogBody({
   initStorageProvider,
+  allProviders,
   onClose,
   onCreate,
 }: {
   initStorageProvider?: StorageProviderConfig
+  allProviders: StorageProviderConfig[]
   onClose: () => void
   onCreate: () => void
 }) {
@@ -111,6 +123,9 @@ function StorageDialogBody({
   })
   const { handleSubmit, formState, control, getValues } = form
   const selectedType = useWatch({ control, name: 'type' })
+  const selectedMirrorOfId = useWatch({ control, name: 'mirrorOfId' })
+  const isMirror = Boolean(selectedMirrorOfId && selectedMirrorOfId > 0)
+  const primaryCandidates = allProviders.filter(p => !p.mirrorOfId && p.id !== initStorageProvider?.id)
   const [testing, setTesting] = useState(false)
   const [testResult, setTestResult] = useState<{ ok: boolean, text: string } | null>(null)
 
@@ -188,7 +203,8 @@ function StorageDialogBody({
               <FormLabel>{t('is_default')}</FormLabel>
               <FormControl>
                 <Checkbox
-                  checked={field.value as boolean}
+                  checked={!isMirror && (field.value as boolean)}
+                  disabled={isMirror}
                   onCheckedChange={checked => field.onChange(checked)}
                   onBlur={field.onBlur}
                   name={field.name}
@@ -199,6 +215,92 @@ function StorageDialogBody({
             </FormItem>
           )}
         />
+        {primaryCandidates.length > 0 && (
+          <FormField
+            control={control}
+            name="mirrorOfId"
+            render={({ field }) => (
+              <FormItem className="grid gap-2">
+                <FormLabel>{t('mirror.bind_primary')}</FormLabel>
+                <Select
+                  value={field.value ? String(field.value) : 'none'}
+                  onValueChange={(val) => {
+                    const nextId = val === 'none' ? null : Number(val)
+                    field.onChange(nextId)
+                    if (nextId)
+                      form.setValue('isDefault', false)
+                  }}
+                >
+                  <FormControl>
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    <SelectItem value="none">{t('mirror.none')}</SelectItem>
+                    {primaryCandidates.map(p => (
+                      <SelectItem key={p.id} value={String(p.id)}>
+                        {p.name}
+                        {' '}
+                        (
+                        {p.type}
+                        )
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">{t('mirror.bind_hint')}</p>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        )}
+        {isMirror && (
+          <div className="grid gap-3 rounded-lg border bg-muted/30 p-3">
+            <FormField
+              control={control}
+              name="mirrorReadFallback"
+              render={({ field }) => (
+                <FormItem className="flex items-start gap-2.5 space-y-0">
+                  <FormControl>
+                    <Checkbox
+                      checked={Boolean(field.value)}
+                      onCheckedChange={checked => field.onChange(Boolean(checked))}
+                      onBlur={field.onBlur}
+                      name={field.name}
+                      ref={field.ref}
+                    />
+                  </FormControl>
+                  <div className="grid gap-0.5 leading-tight">
+                    <FormLabel className="cursor-pointer">{t('mirror.read_fallback')}</FormLabel>
+                    <p className="text-xs text-muted-foreground">{t('mirror.read_fallback_hint')}</p>
+                  </div>
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={control}
+              name="mirrorSyncDelete"
+              render={({ field }) => (
+                <FormItem className="flex items-start gap-2.5 space-y-0">
+                  <FormControl>
+                    <Checkbox
+                      checked={Boolean(field.value)}
+                      onCheckedChange={checked => field.onChange(Boolean(checked))}
+                      onBlur={field.onBlur}
+                      name={field.name}
+                      ref={field.ref}
+                    />
+                  </FormControl>
+                  <div className="grid gap-0.5 leading-tight">
+                    <FormLabel className="cursor-pointer">{t('mirror.sync_delete')}</FormLabel>
+                    <p className="text-xs text-muted-foreground">{t('mirror.sync_delete_hint')}</p>
+                  </div>
+                </FormItem>
+              )}
+            />
+          </div>
+        )}
         <FormField
           control={control}
           name="name"

@@ -173,6 +173,21 @@ func (f *FileRepo) ListStorageProviders() (providers []model.StorageProviderMode
 	return
 }
 
+// HasMirrors 指定主存储下是否绑定了从存储（备份存储）
+func (f *FileRepo) HasMirrors(primaryID uint) (bool, error) {
+	var count int64
+	if err := GetDB().Model(&model.StorageProviderModelAndDto{}).Where("mirror_of_id = ?", primaryID).Count(&count).Error; err != nil {
+		return false, err
+	}
+	return count > 0, nil
+}
+
+// ListMirrorProviders 列出所有配置为主从备份的从存储
+func (f *FileRepo) ListMirrorProviders() (providers []model.StorageProviderModelAndDto, err error) {
+	err = GetDB().Where("mirror_of_id IS NOT NULL AND mirror_of_id > 0").Find(&providers).Error
+	return
+}
+
 func (f *FileRepo) CreateStorageProvider(provider *model.StorageProviderModelAndDto) *errs.ServiceError {
 	// 取消其他默认提供者与创建放在同一事务，避免中途失败后没有默认存储
 	if err := GetDB().Transaction(func(tx *gorm.DB) error {
@@ -220,6 +235,13 @@ func (f *FileRepo) DeleteStorageProvider(id uint) *errs.ServiceError {
 	}
 	if usage.InUse() {
 		return errs.NewBadRequest("cannot_delete_provider_in_use")
+	}
+	hasMirrors, err := f.HasMirrors(id)
+	if err != nil {
+		return errs.NewInternalServer("failed_to_check_files")
+	}
+	if hasMirrors {
+		return errs.NewBadRequest("cannot_delete_provider_with_mirrors")
 	}
 	// 删除存储提供者
 	if err := GetDB().Where("id = ?", id).Delete(&model.StorageProviderModelAndDto{}).Error; err != nil {

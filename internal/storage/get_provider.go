@@ -13,8 +13,19 @@ import (
 	"github.com/snowykami/neo-blog/pkg/storageprovider"
 )
 
+// MirrorBinding 绑定在主存储上的从存储（备份存储）快照
+type MirrorBinding struct {
+	ID           uint
+	PrimaryID    uint
+	Provider     storageprovider.StorageProvider
+	SyncDelete   bool
+	ReadFallback bool
+}
+
 var (
 	providers        = make(map[uint]storageprovider.StorageProvider)
+	mirrorsByPrimary = make(map[uint][]MirrorBinding)
+	mirrorOfByID     = make(map[uint]uint)
 	providersMu      sync.RWMutex
 	providersVersion atomic.Uint64
 )
@@ -47,6 +58,55 @@ func ReplaceStorageProviders(next map[uint]storageprovider.StorageProvider) {
 	providers = next
 	providersVersion.Add(1)
 	providersMu.Unlock()
+}
+
+// ReplaceStorageMirrors 整体替换主从存储映射关系
+func ReplaceStorageMirrors(next map[uint][]MirrorBinding) {
+	byID := make(map[uint]uint)
+	cloned := make(map[uint][]MirrorBinding, len(next))
+	for primaryID, list := range next {
+		if len(list) == 0 {
+			continue
+		}
+		cp := make([]MirrorBinding, len(list))
+		copy(cp, list)
+		cloned[primaryID] = cp
+		for _, m := range cp {
+			byID[m.ID] = primaryID
+		}
+	}
+	providersMu.Lock()
+	mirrorsByPrimary = cloned
+	mirrorOfByID = byID
+	providersMu.Unlock()
+}
+
+// GetMirrors 获取绑定在指定主存储上的所有从存储快照
+func GetMirrors(primaryID uint) []MirrorBinding {
+	providersMu.RLock()
+	defer providersMu.RUnlock()
+	list := mirrorsByPrimary[primaryID]
+	if len(list) == 0 {
+		return nil
+	}
+	cp := make([]MirrorBinding, len(list))
+	copy(cp, list)
+	return cp
+}
+
+// IsMirrorProvider 判断指定存储提供者是否为从存储
+func IsMirrorProvider(id uint) bool {
+	providersMu.RLock()
+	defer providersMu.RUnlock()
+	_, ok := mirrorOfByID[id]
+	return ok
+}
+
+// GetMirrorPrimaryID 返回从存储绑定的主存储 ID（不是从存储返回 0）
+func GetMirrorPrimaryID(id uint) uint {
+	providersMu.RLock()
+	defer providersMu.RUnlock()
+	return mirrorOfByID[id]
 }
 
 func NewStorageProvider(providerConfig model.StorageProviderModelAndDto) (storageprovider.StorageProvider, error) {

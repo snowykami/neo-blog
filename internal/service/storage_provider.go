@@ -54,6 +54,9 @@ func UpdateStorageProvider(id uint, next *model.StorageProviderModelAndDto) *err
 	if usage.InUse() && storageLocationChanged(&current, next) {
 		return errs.NewBadRequest("storage_provider_location_locked")
 	}
+	if svcerr := validateMirrorBinding(id, next, &usage); svcerr != nil {
+		return svcerr
+	}
 	if usage.Files > 0 {
 		if svcerr := normalizeLinksBeforeURLChange(id, next); svcerr != nil {
 			return svcerr
@@ -95,7 +98,47 @@ func DeleteStorageProvider(id uint) *errs.ServiceError {
 
 // CreateStorageProvider 创建存储提供者配置记录
 func CreateStorageProvider(next *model.StorageProviderModelAndDto) *errs.ServiceError {
+	if svcerr := validateMirrorBinding(0, next, nil); svcerr != nil {
+		return svcerr
+	}
 	return repo.File.CreateStorageProvider(next)
+}
+
+// validateMirrorBinding 校验主从备份存储绑定关系（禁止自引用、链式嵌套、从存储设为默认、已有文件或已挂从存储的存储转为从存储）
+func validateMirrorBinding(id uint, next *model.StorageProviderModelAndDto, usage *repo.StorageProviderUsage) *errs.ServiceError {
+	if next.MirrorOfID != nil && *next.MirrorOfID == 0 {
+		next.MirrorOfID = nil
+	}
+	if next.MirrorOfID == nil {
+		return nil
+	}
+	primaryID := *next.MirrorOfID
+	if id > 0 && primaryID == id {
+		return errs.NewBadRequest("invalid_storage_mirror")
+	}
+	if next.IsDefault {
+		return errs.NewBadRequest("mirror_provider_cannot_be_default")
+	}
+	target, err := repo.File.GetStorageProvider(primaryID)
+	if err != nil {
+		return errs.FromDB(err, "storage_provider", "failed_to_get_target")
+	}
+	if target.IsMirror() {
+		return errs.NewBadRequest("invalid_storage_mirror")
+	}
+	if id > 0 {
+		if usage != nil && usage.InUse() {
+			return errs.NewBadRequest("storage_provider_in_use_cannot_mirror")
+		}
+		hasMirrors, err := repo.File.HasMirrors(id)
+		if err != nil {
+			return errs.Internal("failed_to_check_target", err).WithResource("storage_provider")
+		}
+		if hasMirrors {
+			return errs.NewBadRequest("cannot_mirror_provider_with_mirrors")
+		}
+	}
+	return nil
 }
 
 // ListStorageProviders 列出所有已脱敏的存储提供者及各存储的引用统计

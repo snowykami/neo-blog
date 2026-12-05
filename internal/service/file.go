@@ -102,6 +102,9 @@ func (f *FileService) SaveFile(ctx context.Context, in *SaveFileInput) (*SavedFi
 	if providerID == 0 {
 		providerID = storage.GetDefaultStorageProviderID()
 	}
+	if storage.IsMirrorProvider(providerID) {
+		return nil, errs.NewBadRequest("mirror_provider_not_allowed")
+	}
 	provider, ok := storage.GetStorageProvider(providerID)
 	if !ok {
 		return nil, errs.NewInternalServer("storage_provider_unavailable")
@@ -143,6 +146,8 @@ func (f *FileService) SaveFile(ctx context.Context, in *SaveFileInput) (*SavedFi
 		logrus.Error("数据库索引建立失败: ", err)
 		return nil, errs.Internal("failed_to_create_target", err)
 	}
+	// 主存储写入成功后异步镜像到绑定的从存储（不阻塞主上传）
+	TriggerMirrorCopyAsync(providerID, storagePath, utils.ServedContentType(in.MimeType))
 	// 始终返回稳定链接（相对路径）：内容中只保存稳定链接，文件换存储、存储改地址或站点换域名时都无需改动内容；
 	// 可直连的存储在接口返回时再改写为直链
 	return &SavedFile{ID: fileModel.ID, Hash: hash, URL: FileLink(fileModel.ID)}, nil
@@ -288,8 +293,11 @@ func (f *FileService) BatchDeleteFiles(ctx context.Context, ids []uint) *errs.Se
 			if remaining[hash] > 0 {
 				continue
 			}
-			if delErr := provider.Delete(ctx, filepath.Join(utils.FilePath(hash))); delErr != nil {
+			objectPath := filepath.Join(utils.FilePath(hash))
+			if delErr := provider.Delete(ctx, objectPath); delErr != nil {
 				logrus.Error("删除物理存储对象失败: ", delErr)
+			} else {
+				TriggerMirrorDeleteAsync(pid, objectPath)
 			}
 		}
 	}
@@ -313,5 +321,10 @@ func (f *FileService) deleteFileRecordAndBlob(ctx context.Context, provider stor
 	if count > 0 {
 		return nil
 	}
-	return provider.Delete(ctx, filepath.Join(utils.FilePath(fileModel.Hash)))
+	objectPath := filepath.Join(utils.FilePath(fileModel.Hash))
+	if err := provider.Delete(ctx, objectPath); err != nil {
+		return err
+	}
+	TriggerMirrorDeleteAsync(fileModel.ProviderID, objectPath)
+	return nil
 }

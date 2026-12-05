@@ -262,7 +262,7 @@ func (f *FileController) GetFile(ctx context.Context, c *app.RequestContext) {
 
 	// 单段 Range 请求：先 Stat 获取总长度再按需范围读取，避免从头拉取大文件流
 	if rangeHeader != "" {
-		info, err := provider.Stat(ctx, filePath)
+		info, activeProvider, fellBack, err := service.StatWithMirrorFallback(ctx, fileModel.ProviderID, provider, filePath)
 		if err != nil {
 			resps.Error(c, errs.Internal("failed_to_open_file", err))
 			return
@@ -275,12 +275,15 @@ func (f *FileController) GetFile(ctx context.Context, c *app.RequestContext) {
 			return
 		}
 		length := end - start + 1
-		rangeFile, err := provider.OpenRange(ctx, filePath, start, length)
+		rangeFile, err := activeProvider.OpenRange(ctx, filePath, start, length)
 		if err != nil {
 			resps.Error(c, errs.Internal("failed_to_read_file", err))
 			return
 		}
 		setHeaders(length, "MISS")
+		if fellBack {
+			c.Header("X-Storage-Fallback", "1")
+		}
 		c.Header("Content-Range", fmt.Sprintf("bytes %d-%d/%d", start, end, size))
 		c.SetStatusCode(206)
 		c.SetContentType(contentType)
@@ -288,13 +291,16 @@ func (f *FileController) GetFile(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 
-	readableFile, err := provider.Open(ctx, filePath)
+	readableFile, fellBack, err := service.OpenWithMirrorFallback(ctx, fileModel.ProviderID, provider, filePath)
 	if err != nil {
 		resps.Error(c, errs.Internal("failed_to_open_file", err))
 		return
 	}
 	size := readableFile.Size()
 	setHeaders(size, "MISS")
+	if fellBack {
+		c.Header("X-Storage-Fallback", "1")
+	}
 
 	// 大文件直接流式输出，不读入内存；流读取完毕后由框架关闭文件
 	if size > maxCachedFileSize {
@@ -498,6 +504,40 @@ func (f *FileController) CancelStorageMigration(ctx context.Context, c *app.Requ
 		return
 	}
 	resps.Ok(c, "已请求取消存储迁移", nil)
+}
+
+// StartStorageMirrorSync 发起从存储全量补齐同步（后台执行）
+func (f *FileController) StartStorageMirrorSync(ctx context.Context, c *app.RequestContext) {
+	var req dto.StorageMirrorSyncReq
+	if err := c.BindAndValidate(&req); err != nil {
+		resps.BadRequest(c, resps.ErrParamInvalid)
+		return
+	}
+	status, svcerr := service.StartStorageMirrorSync(&req)
+	if svcerr != nil {
+		resps.Error(c, svcerr)
+		return
+	}
+	resps.Ok(c, "存储备份同步已开始", status)
+}
+
+// GetStorageMirrorSync 最近一次从存储补齐同步的进度
+func (f *FileController) GetStorageMirrorSync(ctx context.Context, c *app.RequestContext) {
+	status, svcerr := service.GetStorageMirrorSyncStatus()
+	if svcerr != nil {
+		resps.Error(c, svcerr)
+		return
+	}
+	resps.Ok(c, "存储备份同步进度", map[string]any{"sync": status})
+}
+
+// CancelStorageMirrorSync 取消运行中的从存储补齐同步
+func (f *FileController) CancelStorageMirrorSync(ctx context.Context, c *app.RequestContext) {
+	if svcerr := service.CancelStorageMirrorSync(); svcerr != nil {
+		resps.Error(c, svcerr)
+		return
+	}
+	resps.Ok(c, "已请求取消存储备份同步", nil)
 }
 
 // limitedReadCloser 限制读取长度，读取完毕后由框架关闭底层文件

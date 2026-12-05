@@ -35,5 +35,8 @@ func registerFileRoutes(group *route.RouterGroup) {
 		fileGroupWithAdmin.POST("/migration", fileController.StartStorageMigration)      // 发起存储迁移 Start storage migration
 		fileGroupWithAdmin.GET("/migration", fileController.GetStorageMigration)         // 存储迁移进度 Storage migration status
 		fileGroupWithAdmin.POST("/migration/cancel", fileController.CancelStorageMigration)
+		fileGroupWithAdmin.POST("/mirror/sync", fileController.StartStorageMirrorSync) // 发起从存储补齐同步 Start mirror sync
+		fileGroupWithAdmin.GET("/mirror/sync", fileController.GetStorageMirrorSync)    // 从存储补齐进度 Mirror sync status
+		fileGroupWithAdmin.POST("/mirror/sync/cancel", fileController.CancelStorageMirrorSync)
 	}
 }

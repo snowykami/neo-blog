@@ -51,3 +51,29 @@ type TestStorageProviderResp struct {
 	Type      string `json:"type"`
 	LatencyMs int64  `json:"latency_ms"`
 }
+
+// StorageMirrorSyncReq 发起从存储全量补齐同步请求
+type StorageMirrorSyncReq struct {
+	MirrorProviderID uint `json:"mirror_provider_id"`
+}
+
+// StorageMirrorSyncStatus 从存储全量补齐同步进度（保存在共享状态中，多副本共享可见）
+type StorageMirrorSyncStatus struct {
+	StartedAt        time.Time  `json:"started_at"`
+	UpdatedAt        time.Time  `json:"updated_at"`
+	FinishedAt       *time.Time `json:"finished_at"`
+	State            string     `json:"state"` // running / done / failed / canceled / interrupted
+	Phase            string     `json:"phase"` // files / pages
+	PrimaryID        uint       `json:"primary_id"`
+	MirrorID         uint       `json:"mirror_id"`
+	Objects          int        `json:"objects"`
+	TotalBytes       int64      `json:"total_bytes"`
+	Done             int        `json:"done"`
+	Copied           int        `json:"copied"`
+	Skipped          int        `json:"skipped"`
+	Failed           int        `json:"failed"`
+	Bytes            int64      `json:"bytes"`
+	PageHTMLVersions int        `json:"page_html_versions"`
+	PageHTMLDone     int        `json:"page_html_done"`
+	Errors           []string   `json:"errors"`
+}

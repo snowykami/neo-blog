@@ -95,6 +95,9 @@ func ResumeStorageMigration() {
 }
 
 func startStorageMigration(req *dto.StorageMigrationReq, resumes int) (*dto.StorageMigrationStatus, *errs.ServiceError) {
+	if storage.IsMirrorProvider(req.TargetProviderID) || (req.SourceProviderID > 0 && storage.IsMirrorProvider(req.SourceProviderID)) {
+		return nil, errs.NewBadRequest("mirror_provider_not_allowed")
+	}
 	target, ok := storage.GetStorageProvider(req.TargetProviderID)
 	if !ok {
 		return nil, errs.NewBadRequest("storage_provider_not_found").WithField("target_provider_id", req.TargetProviderID)

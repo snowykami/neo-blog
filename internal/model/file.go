@@ -35,8 +35,16 @@ type StorageProviderModelAndDto struct {
 	Name string `gorm:"not null" json:"name"` // 存储提供商名称 Storage provider name
 	Type string `gorm:"not null" json:"type"` // 存储提供商类型 local/webdav/s3/sftp等
 	StorageProviderConfig
-	ID        uint `gorm:"primaryKey" path:"id" json:"id"`                                            // 主键 ID
-	IsDefault bool `gorm:"index:unique_default_partial,where:is_default;default:0" json:"is_default"` // 是否为默认存储提供者 Only one provider can be default
+	ID                 uint  `gorm:"primaryKey" path:"id" json:"id"`                                            // 主键 ID
+	IsDefault          bool  `gorm:"index:unique_default_partial,where:is_default;default:0" json:"is_default"` // 是否为默认存储提供者 Only one provider can be default
+	MirrorOfID         *uint `gorm:"index" json:"mirror_of_id"`                                                 // 绑定的主存储 ID（非空表示该存储为从存储/备份存储）
+	MirrorSyncDelete   bool  `gorm:"default:false" json:"mirror_sync_delete"`                                   // 主存储物理删除对象时是否同步删除从存储副本
+	MirrorReadFallback bool  `gorm:"default:true" json:"mirror_read_fallback"`                                  // 读取主存储失败时是否自动降级从从存储回读
+}
+
+// IsMirror 是否为绑定在某个主存储下的从存储（备份存储）
+func (sp *StorageProviderModelAndDto) IsMirror() bool {
+	return sp != nil && sp.MirrorOfID != nil && *sp.MirrorOfID > 0
 }
 
 func (sp *StorageProviderModelAndDto) TableName() string {

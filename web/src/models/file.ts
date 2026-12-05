@@ -17,6 +17,9 @@ export interface StorageProviderConfig {
   name: string
   type: string
   isDefault: boolean
+  mirrorOfId?: number | null
+  mirrorSyncDelete?: boolean
+  mirrorReadFallback?: boolean
 
   baseDir?: string // for local & webdav storage provider
   s3Region?: string // for s3 storage provider
@@ -62,6 +65,27 @@ export interface StorageMigrationStatus {
   pageHtmlVersions: number
   pageHtmlDone: number
   linksUpdated: number
+  errors: string[]
+  startedAt: string
+  updatedAt: string
+  finishedAt: string | null
+}
+
+// 从存储全量补齐同步进度
+export interface StorageMirrorSyncStatus {
+  state: StorageMigrationState
+  phase: 'files' | 'pages'
+  primaryId: number
+  mirrorId: number
+  objects: number
+  totalBytes: number
+  done: number
+  copied: number
+  skipped: number
+  failed: number
+  bytes: number
+  pageHtmlVersions: number
+  pageHtmlDone: number
   errors: string[]
   startedAt: string
   updatedAt: string

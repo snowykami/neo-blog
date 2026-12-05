@@ -176,7 +176,7 @@ function MigrationFormBody({ source, fileIds, onCancel, onStarted }: {
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
-                  {providers.map(p => (
+                  {providers.filter(p => !p.mirrorOfId).map(p => (
                     <SelectItem key={p.id} value={String(p.id)}>
                       {p.name}
                       <span className="text-xs text-muted-foreground">

@@ -55,7 +55,30 @@ func ReloadStorageProviders() error {
 			logrus.Warnf("存储提供者 %s 为本地存储：多副本部署时文件只在写入的实例上，请改用 S3 / WebDAV，或为所有实例挂载同一个共享卷", p.Name)
 		}
 	}
+	mirrors := make(map[uint][]storage.MirrorBinding)
+	for _, p := range providerModels {
+		if !p.IsMirror() {
+			continue
+		}
+		primaryID := *p.MirrorOfID
+		mirrorProvider, ok := next[p.ID]
+		if !ok {
+			continue
+		}
+		if _, primaryOK := next[primaryID]; !primaryOK {
+			logrus.Warnf("从存储 %s(%d) 绑定的主存储 %d 未就绪，跳过镜像注册", p.Name, p.ID, primaryID)
+			continue
+		}
+		mirrors[primaryID] = append(mirrors[primaryID], storage.MirrorBinding{
+			ID:           p.ID,
+			PrimaryID:    primaryID,
+			Provider:     mirrorProvider,
+			SyncDelete:   p.MirrorSyncDelete,
+			ReadFallback: p.MirrorReadFallback,
+		})
+	}
 	storage.ReplaceStorageProviders(next)
+	storage.ReplaceStorageMirrors(mirrors)
 	_, ok := storage.GetDefaultStorageProvider()
 	if !ok {
 		logrus.Warn("没有找到默认存储提供者")

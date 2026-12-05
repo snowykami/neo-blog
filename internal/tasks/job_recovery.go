@@ -13,6 +13,8 @@ const jobRecoveryInterval = time.Minute
 func StartJobRecovery() {
 	runPeriodically("ai_summary_resume", jobRecoveryInterval, service.ResumePendingAISummaries)
 	runPeriodically("storage_migration_resume", jobRecoveryInterval, service.ResumeStorageMigration)
+	runPeriodically("storage_mirror_sync_resume", jobRecoveryInterval, service.ResumeStorageMirrorSync)
+	runPeriodically("storage_mirror_daily_sync", 24*time.Hour, service.RunDailyStorageMirrorSync)
 	runPeriodically("lyric_annotation_batch_resume", jobRecoveryInterval, service.ResumeLyricAnnotationBatch)
 	runPeriodically("ai_agent_group_resume", jobRecoveryInterval, service.ResumeAIAgentGroups)
 	runPeriodically("ai_agent_event_resume", jobRecoveryInterval, service.ResumePendingAIAgentEvents)

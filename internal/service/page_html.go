@@ -127,6 +127,9 @@ func (s *PageHTMLService) Upload(ctx context.Context, in *PageHTMLUploadInput) (
 		deleteStoredFiles(ctx, provider, written)
 		return nil, errs.Internal("failed_to_create_target", err).WithResource("page")
 	}
+	for _, p := range written {
+		TriggerMirrorCopyAsync(providerID, p, "")
+	}
 	if err := repo.Page.SetHTMLVersion(page.ID, version.ID); err != nil {
 		return nil, errs.Internal("failed_to_update_target", err).WithResource("page")
 	}
@@ -248,7 +251,7 @@ func (s *PageHTMLService) OpenFile(ctx context.Context, pageID uint, key, filePa
 	if !ok {
 		return nil, errs.NewInternalServer("storage_provider_unavailable")
 	}
-	file, err := provider.Open(ctx, pageHTMLStoragePath(pageID, key, filePath))
+	file, _, err := OpenWithMirrorFallback(ctx, version.ProviderID, provider, pageHTMLStoragePath(pageID, key, filePath))
 	if err != nil {
 		logrus.Errorf("open html file %s of page %d failed: %v", filePath, pageID, err)
 		return nil, errs.Internal("failed_to_open_file", err)
@@ -335,6 +338,9 @@ func deletePageHTMLVersion(ctx context.Context, version *model.PageHTMLVersion) 
 			paths = append(paths, pageHTMLStoragePath(version.PageID, version.Key, f.Path))
 		}
 		deleteStoredFiles(ctx, provider, paths)
+		for _, p := range paths {
+			TriggerMirrorDeleteAsync(version.ProviderID, p)
+		}
 	} else {
 		logrus.Warnf("storage provider %d of html version %d not found, files are left in storage", version.ProviderID, version.ID)
 	}

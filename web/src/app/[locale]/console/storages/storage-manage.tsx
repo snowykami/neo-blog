@@ -1,16 +1,18 @@
 'use client'
-import type { StorageProviderConfig, StorageProviderUsage } from '@/models/file'
-import { ArrowRightLeft, PlugZap, Trash2 } from 'lucide-react'
+import type { StorageMirrorSyncStatus, StorageProviderConfig, StorageProviderUsage } from '@/models/file'
+import { ArrowRightLeft, PlugZap, RefreshCw, Trash2 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { memo, useCallback, useState } from 'react'
+import { memo, useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { deleteStorageProvider, listStorageProviders, testStorageProvider } from '@/api/file'
+import { cancelStorageMirrorSync, deleteStorageProvider, getStorageMirrorSync, listStorageProviders, startStorageMirrorSync, testStorageProvider } from '@/api/file'
 import { ConfirmDialog } from '@/components/common/confirm-dialog'
 import { CreateOrUpdateStorageDialog } from '@/components/console/create-storage-dialog'
 import { isDirectStorage, StorageMigrationDialog, StorageMigrationProgress, useStorageMigration } from '@/components/console/storage-migration'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
+import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { useConsoleQuery } from '@/hooks/use-console-query'
@@ -23,19 +25,25 @@ const EMPTY_USAGE_MAP: Record<string, StorageProviderUsage> = {}
 
 const StorageProviderItem = memo(({
   storage,
+  primaryName,
   usage,
   canMigrate,
+  mirrorSyncRunning,
   testing,
   onRequestTest,
+  onRequestMirrorSync,
   onRequestEdit,
   onRequestMigrate,
   onRequestDelete,
 }: {
   storage: StorageProviderConfig
+  primaryName?: string
   usage: StorageProviderUsage
   canMigrate: boolean
+  mirrorSyncRunning: boolean
   testing: boolean
   onRequestTest: (storage: StorageProviderConfig) => void
+  onRequestMirrorSync: (storage: StorageProviderConfig) => void
   onRequestEdit: (storage: StorageProviderConfig) => void
   onRequestMigrate: (storage: StorageProviderConfig) => void
   onRequestDelete: (storage: StorageProviderConfig) => void
@@ -43,6 +51,7 @@ const StorageProviderItem = memo(({
   const t = useTranslations('Console.storages')
   const operationT = useOperationT()
   const commonT = useCommonT()
+  const isMirror = Boolean(storage.mirrorOfId)
   const inUse = usage.files > 0 || usage.pageHtmlVersions > 0
   return (
     <div className="px-4 py-3 transition-colors hover:bg-muted/40">
@@ -68,6 +77,11 @@ const StorageProviderItem = memo(({
                 {usage.pageHtmlVersions > 0 && ` · ${t('usage_pages', { n: usage.pageHtmlVersions })}`}
               </span>
               {storage.isDefault && <Badge className="text-xs">{commonT('default')}</Badge>}
+              {isMirror && (
+                <Badge variant="secondary" className="text-xs">
+                  {t('mirror.badge', { primary: primaryName || `#${storage.mirrorOfId}` })}
+                </Badge>
+              )}
               <Badge variant="outline" className="text-xs" title={t(isDirectStorage(storage) ? 'direct_hint' : 'proxy_hint')}>
                 {t(isDirectStorage(storage) ? 'migration.direct' : 'migration.proxy')}
               </Badge>
@@ -80,7 +94,13 @@ const StorageProviderItem = memo(({
             {testing ? <Spinner /> : <PlugZap className="size-4" />}
             {testing ? t('testing') : t('test_connection')}
           </Button>
-          {inUse && (
+          {isMirror && (
+            <Button variant="outline" size="sm" disabled={mirrorSyncRunning} onClick={() => onRequestMirrorSync(storage)}>
+              <RefreshCw className="size-4" />
+              {t('mirror.sync_now')}
+            </Button>
+          )}
+          {!isMirror && inUse && (
             <Button variant="outline" size="sm" disabled={!canMigrate} onClick={() => onRequestMigrate(storage)}>
               <ArrowRightLeft />
               {t('migration.migrate')}
@@ -128,6 +148,53 @@ export function StorageProviderManage() {
   const [migratingStorage, setMigratingStorage] = useState<StorageProviderConfig | null>(null)
   const [deletingStorage, setDeletingStorage] = useState<StorageProviderConfig | null>(null)
   const [testingId, setTestingId] = useState<number | null>(null)
+  const [mirrorSync, setMirrorSync] = useState<StorageMirrorSyncStatus | null>(null)
+
+  const refreshMirrorSync = useCallback(async () => {
+    try {
+      const res = await getStorageMirrorSync()
+      setMirrorSync(res.data.sync)
+    }
+    catch {
+      // 轮询失败时保留上一次进度
+    }
+  }, [])
+
+  useEffect(() => {
+    void refreshMirrorSync()
+  }, [refreshMirrorSync])
+
+  const mirrorSyncRunning = mirrorSync?.state === 'running'
+
+  useEffect(() => {
+    if (!mirrorSyncRunning)
+      return
+    const timer = setInterval(() => void refreshMirrorSync(), 1500)
+    return () => clearInterval(timer)
+  }, [mirrorSyncRunning, refreshMirrorSync])
+
+  const handleMirrorSync = useCallback(async (storage: StorageProviderConfig) => {
+    try {
+      const res = await startStorageMirrorSync({ mirrorProviderId: storage.id })
+      setMirrorSync(res.data)
+      toast.success(t('mirror.sync_started'))
+    }
+    catch (err) {
+      const detail = errorMessageT(err)
+      toast.error(detail ? `${t('mirror.sync_failed')}: ${detail}` : t('mirror.sync_failed'))
+    }
+  }, [errorMessageT, t])
+
+  const handleCancelMirrorSync = useCallback(async () => {
+    try {
+      await cancelStorageMirrorSync()
+      toast.success(t('mirror.sync_canceled'))
+      void refreshMirrorSync()
+    }
+    catch (err) {
+      toast.error(errorMessageT(err))
+    }
+  }, [errorMessageT, refreshMirrorSync, t])
 
   const handleTestOne = useCallback(async (storage: StorageProviderConfig) => {
     setTestingId(storage.id)
@@ -185,6 +252,7 @@ export function StorageProviderManage() {
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         initStorageProvider={editingStorage}
+        allProviders={storages}
         onCreate={onStorageProviderAnyChange}
       />
       <StorageMigrationDialog
@@ -206,6 +274,43 @@ export function StorageProviderManage() {
       />
       {migration.status && (
         <StorageMigrationProgress status={migration.status} providers={storages} onChange={migration.refresh} />
+      )}
+      {mirrorSync && (
+        <Card className="mb-4">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">
+              {t('mirror.sync_title', {
+                primary: storages.find(p => p.id === mirrorSync.primaryId)?.name ?? `#${mirrorSync.primaryId}`,
+                mirror: storages.find(p => p.id === mirrorSync.mirrorId)?.name ?? `#${mirrorSync.mirrorId}`,
+              })}
+            </CardTitle>
+            <CardDescription className="text-xs">
+              {t('mirror.sync_summary', {
+                done: mirrorSync.done,
+                total: mirrorSync.objects,
+                copied: mirrorSync.copied,
+                skipped: mirrorSync.skipped,
+                failed: mirrorSync.failed,
+              })}
+            </CardDescription>
+            <CardAction className="flex items-center gap-2">
+              <Badge variant={mirrorSync.state === 'failed' ? 'destructive' : mirrorSync.state === 'done' ? 'default' : 'secondary'}>
+                {t(`migration.state.${mirrorSync.state}`)}
+              </Badge>
+              {mirrorSyncRunning && (
+                <Button size="sm" variant="outline" onClick={handleCancelMirrorSync}>
+                  {operationT('cancel')}
+                </Button>
+              )}
+            </CardAction>
+          </CardHeader>
+          <CardContent className="grid gap-2">
+            <Progress value={mirrorSync.objects > 0 ? Math.round((mirrorSync.done / mirrorSync.objects) * 100) : (mirrorSync.state === 'done' ? 100 : 0)} />
+            {mirrorSync.errors?.length > 0 && (
+              <p className="text-xs text-destructive break-all">{mirrorSync.errors[mirrorSync.errors.length - 1]}</p>
+            )}
+          </CardContent>
+        </Card>
       )}
       <div className="overflow-hidden rounded-xl border bg-card divide-y shadow-[0_1px_1px_-0.5px_rgba(0,0,0,0.035),0_3px_8px_-2px_rgba(0,0,0,0.035)] empty:hidden dark:shadow-none">
         {loading && (
@@ -237,10 +342,13 @@ export function StorageProviderManage() {
           <div id={`storage-${storage.id}`} key={storage.id}>
             <StorageProviderItem
               storage={storage}
+              primaryName={storage.mirrorOfId ? storages.find(p => p.id === storage.mirrorOfId)?.name : undefined}
               usage={usage[storage.id] ?? EMPTY_USAGE}
-              canMigrate={storages.length > 1 && !migration.running}
+              canMigrate={storages.filter(p => !p.mirrorOfId).length > 1 && !migration.running}
+              mirrorSyncRunning={mirrorSyncRunning}
               testing={testingId === storage.id}
               onRequestTest={handleTestOne}
+              onRequestMirrorSync={handleMirrorSync}
               onRequestEdit={openEditDialog}
               onRequestMigrate={setMigratingStorage}
               onRequestDelete={setDeletingStorage}

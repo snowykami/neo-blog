@@ -1,4 +1,4 @@
-import type { FileModel, StorageMigrationStatus, StorageProviderConfig, StorageProviderUsage } from '@/models/file'
+import type { FileModel, StorageMigrationStatus, StorageMirrorSyncStatus, StorageProviderConfig, StorageProviderUsage } from '@/models/file'
 import type { BaseResponse } from '@/models/resp'
 import { CanceledError } from 'axios'
 import { compressImage, DEFAULT_COMPRESS_LEVEL } from '@/utils/client/image-compress'
@@ -209,5 +209,24 @@ export async function getStorageMigration(): Promise<BaseResponse<{ migration: S
 
 export async function cancelStorageMigration(): Promise<BaseResponse<null>> {
   const res = await axiosClient.post('/file/migration/cancel')
+  return res.data
+}
+
+export async function startStorageMirrorSync({
+  mirrorProviderId,
+}: {
+  mirrorProviderId: number
+}): Promise<BaseResponse<StorageMirrorSyncStatus>> {
+  const res = await axiosClient.post('/file/mirror/sync', { mirrorProviderId })
+  return res.data
+}
+
+export async function getStorageMirrorSync(): Promise<BaseResponse<{ sync: StorageMirrorSyncStatus | null }>> {
+  const res = await axiosClient.get('/file/mirror/sync')
+  return res.data
+}
+
+export async function cancelStorageMirrorSync(): Promise<BaseResponse<null>> {
+  const res = await axiosClient.post('/file/mirror/sync/cancel')
   return res.data
 }
