@@ -1080,6 +1080,7 @@
       "footer_powered_by_desc": "Leave blank to show the default Powered by Neo Blog; supports basic inline HTML tags (such as <a>)",
       "footer_links": "Footer links",
       "footer_text": "Footer text",
+      "footer_text_desc": "Optional custom text displayed in the footer; supports basic inline HTML tags (such as <a>)",
       "icp_number": "ICP license number",
       "icp_number_desc": "Leave blank to hide ICP filing info",
       "icp_url": "ICP lookup URL",

@@ -1080,6 +1080,7 @@
       "footer_powered_by_desc": "空欄の場合は既定の Powered by Neo Blog を表示します。基本的なインライン HTML タグ（<a> など）を使用できます",
       "footer_links": "フッターリンク",
       "footer_text": "フッターテキスト",
+      "footer_text_desc": "フッターに表示する任意の補足テキスト。基本的なインライン HTML タグ（<a> など）を使用できます",
       "icp_number": "ICP 届出番号",
       "icp_number_desc": "空欄にすると表示されません",
       "icp_url": "ICP 照会リンク",

@@ -56,10 +56,14 @@ export default function Footer() {
     () => (poweredByEnabled && rawCustomPoweredBy ? sanitizeInlineHtml(rawCustomPoweredBy) : ''),
     [poweredByEnabled, rawCustomPoweredBy],
   )
+  const rawFooterText = siteInfo?.footer?.text?.trim() ?? ''
+  const footerTextHtml = useMemo(
+    () => (rawFooterText ? sanitizeInlineHtml(rawFooterText) : ''),
+    [rawFooterText],
+  )
 
   if (!siteInfo)
     return null
-  const footerText = siteInfo.footer?.text?.trim()
   const footerLinks = (siteInfo.footer?.links ?? []).filter(link => link.text && link.href)
   const showIcp = Boolean(icpNumber) && (!icpOnlyCnMainland || isCnMainland)
   return (
@@ -105,7 +109,10 @@ export default function Footer() {
                   </span>
                 )
           )}
-          {footerText && <span>{footerText}</span>}
+          {footerTextHtml && (
+            /* 已通过 sanitizeInlineHtml 严格白名单净化 */
+            <span className={footerInlineHtmlClass} dangerouslySetInnerHTML={{ __html: footerTextHtml }} />
+          )}
         </div>
         <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
           {showIcp && (

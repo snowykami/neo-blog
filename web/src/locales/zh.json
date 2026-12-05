@@ -1080,6 +1080,7 @@
       "footer_powered_by_desc": "留空显示默认的 Powered by Neo Blog；支持基础行内 HTML 标签（如 <a>）",
       "footer_links": "页脚链接",
       "footer_text": "页脚文字",
+      "footer_text_desc": "显示在页脚的自定义补充文字；支持基础行内 HTML 标签（如 <a>）",
       "icp_number": "ICP 备案号",
       "icp_number_desc": "留空则不显示备案信息",
       "icp_url": "备案查询链接",
