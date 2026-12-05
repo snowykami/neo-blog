@@ -560,6 +560,28 @@ export default function RhythmDebugPanel({ onClose }: { onClose: () => void }) {
           </Collapsible>
         </section>
 
+        <section className="grid gap-1 border-t border-white/10 pt-3">
+          <h3 className="text-xs font-semibold text-white/80">{t('chart_input')}</h3>
+          <canvas ref={inputRef} className="h-20 w-full rounded-lg bg-white/5" />
+          <p className="text-[11px] text-white/50">{t('chart_input_hint')}</p>
+        </section>
+        <section className="grid gap-1">
+          <h3 className="text-xs font-semibold text-white/80">{t('chart_output')}</h3>
+          <canvas ref={lanesRef} className="h-32 w-full rounded-lg bg-white/5" />
+        </section>
+        <section className="grid gap-1">
+          <h3 className="text-xs font-semibold text-white/80">{t('chart_kernels')}</h3>
+          <canvas ref={kernelsRef} className="h-56 w-full rounded-lg bg-white/5" />
+          <p className="text-[11px] text-white/50">{t('chart_kernels_hint')}</p>
+        </section>
+        {model && (
+          <section className="grid gap-1">
+            <h3 className="text-xs font-semibold text-white/80">{t('chart_tempo')}</h3>
+            <canvas ref={tempoRef} className="h-28 w-full rounded-lg bg-white/5" />
+            <p className="text-[11px] text-white/50">{t('chart_tempo_hint')}</p>
+          </section>
+        )}
+
         <section className="grid gap-2 border-t border-white/10 pt-3 text-xs">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="text-xs font-semibold text-white/80">{t('motion_title')}</h3>
@@ -616,28 +638,6 @@ export default function RhythmDebugPanel({ onClose }: { onClose: () => void }) {
           <canvas ref={motionRef} className="h-20 w-full rounded-lg bg-white/5" />
           <p className="text-[11px] text-white/50">{t('motion_chart_hint')}</p>
         </section>
-
-        <section className="grid gap-1 border-t border-white/10 pt-3">
-          <h3 className="text-xs font-semibold text-white/80">{t('chart_input')}</h3>
-          <canvas ref={inputRef} className="h-20 w-full rounded-lg bg-white/5" />
-          <p className="text-[11px] text-white/50">{t('chart_input_hint')}</p>
-        </section>
-        <section className="grid gap-1">
-          <h3 className="text-xs font-semibold text-white/80">{t('chart_output')}</h3>
-          <canvas ref={lanesRef} className="h-32 w-full rounded-lg bg-white/5" />
-        </section>
-        <section className="grid gap-1">
-          <h3 className="text-xs font-semibold text-white/80">{t('chart_kernels')}</h3>
-          <canvas ref={kernelsRef} className="h-56 w-full rounded-lg bg-white/5" />
-          <p className="text-[11px] text-white/50">{t('chart_kernels_hint')}</p>
-        </section>
-        {model && (
-          <section className="grid gap-1">
-            <h3 className="text-xs font-semibold text-white/80">{t('chart_tempo')}</h3>
-            <canvas ref={tempoRef} className="h-28 w-full rounded-lg bg-white/5" />
-            <p className="text-[11px] text-white/50">{t('chart_tempo_hint')}</p>
-          </section>
-        )}
 
         <section className="grid gap-3 border-t border-white/10 pt-3">
           <div className="flex items-center justify-between gap-3">
