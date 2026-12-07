@@ -31,11 +31,15 @@ describe('节日主题预览 cookie', () => {
     expect(readPreviewCookie()).toBe(THEME_PREVIEW_AUTO)
   })
 
-  it('非法 id 不会被写入，读到的也是自动', () => {
+  it('非法 id 不会被写入，读到的也是自动；畸形编码 Cookie 安全回退不抛错', () => {
     writePreviewCookie('not-a-theme')
     expect(readPreviewCookie()).toBe(THEME_PREVIEW_AUTO)
     expect(isPreviewableThemeId('not-a-theme')).toBe(false)
     expect(isPreviewableThemeId(THEME_PREVIEW_AUTO)).toBe(false)
+
+    document.cookie = `${THEME_PREVIEW_COOKIE}=%ZZ; path=/`
+    expect(() => readPreviewCookie()).not.toThrow()
+    expect(readPreviewCookie()).toBe(THEME_PREVIEW_AUTO)
   })
 
   it('「从不使用」会被保留，不会被当成非法值清掉', () => {

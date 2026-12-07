@@ -106,11 +106,11 @@ describe('theme-context 动效样式按需加载', () => {
   })
 
   it('用户关闭主题偏好时首屏不加载动效样式，重新开启后按需加载', async () => {
-    const sakura = makeTheme('sakura')
-    mockActiveTheme = sakura
+    const stars = makeTheme('stars')
+    mockActiveTheme = stars
     localStorage.setItem('theme-pack', 'off')
 
-    const { act, getApi } = await mountProvider(sakura)
+    const { act, getApi } = await mountProvider(stars)
     expect(loadEffectStyles).not.toHaveBeenCalled()
     expect(getApi().enabled).toBe(false)
     expect(document.documentElement.getAttribute('data-theme-effect')).toBeNull()
@@ -121,7 +121,25 @@ describe('theme-context 动效样式按需加载', () => {
     await vi.dynamicImportSettled()
     expect(loadEffectStyles).toHaveBeenCalledTimes(1)
     expect(getApi().enabled).toBe(true)
-    expect(document.documentElement.getAttribute('data-theme-effect')).toBe('sakura')
+    expect(document.documentElement.getAttribute('data-theme-effect')).toBe('stars')
+  })
+
+  it('refreshTheme 切换主题时派发 theme-pack-change 同步明暗模式', async () => {
+    const onPackChange = vi.fn()
+    window.addEventListener('theme-pack-change', onPackChange)
+    mockActiveTheme = {
+      id: 'halloween',
+      tokens: { hue: 45 },
+      mode: 'dark',
+    }
+    try {
+      await mountProvider(null)
+      expect(onPackChange).toHaveBeenCalled()
+      expect(document.documentElement.getAttribute('data-theme-mode')).toBe('dark')
+    }
+    finally {
+      window.removeEventListener('theme-pack-change', onPackChange)
+    }
   })
 
   it('启用带 effect 的主题时自动加载动效样式且幂等不重复触发', async () => {

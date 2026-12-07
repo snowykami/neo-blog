@@ -1065,6 +1065,25 @@
       "theme_pack_preview_active": "現在有効：{name}",
       "theme_pack_preview_none": "現在有効な季節テーマはありません",
       "theme_pack_preview_disabled": "テーマは現在無効です（カラーパレットのポップオーバー内のスイッチ）",
+      "section_scene_particles": "シーンパーティクル",
+      "section_scene_particles_desc": "祝日テーマとは独立した環境パーティクル（積雪と霜・雨しぶき・みぞれ・落ち葉）。祝日テーマに粒子がある場合は祝日が優先され、無効時や晴天時はエンジンを読み込みません。",
+      "scene_particles_mode": "動作モード",
+      "scene_particles_mode_desc": "「訪問者のリアルタイム天気に連動」は都市レベルの天気API（非保存）を共有し、雨雪のときのみ粒子エンジンを読み込みます",
+      "scene_particles_mode_off": "オフ（デフォルト）",
+      "scene_particles_mode_weather": "訪問者のリアルタイム天気に連動",
+      "scene_particles_mode_snow": "常時：積雪・氷結",
+      "scene_particles_mode_rain": "常時：雨・水しぶき",
+      "scene_particles_mode_sleet": "常時：みぞれ",
+      "scene_particles_mode_leaves": "常時：落ち葉",
+      "scene_particles_accumulation": "カード上端の堆積・氷結ディテール",
+      "scene_particles_accumulation_desc": "放置するとカード上端に雪や霜・つらら、雨の水滴、落ち葉が自然に溜まります（祝日パーティクルにも適用）",
+      "scene_particles_preview": "シーンパーティクルのプレビュー",
+      "scene_particles_preview_desc": "このブラウザの管理者プレビュー専用です。通常は「サイト・祝日設定に従う」のままにしてください。",
+      "scene_particles_preview_auto": "サイト・祝日設定に従う",
+      "scene_particles_preview_never": "使用しない",
+      "scene_particles_preview_active": "適用中：{name}",
+      "scene_particles_preview_none": "現在パーティクルは無効です（晴天またはオフ）",
+      "scene_particles_preview_disabled": "ヘッダーの配色メニューでオフになっています",
       "default_covers": "既定の記事カバー",
       "default_covers_desc": "カバーのない記事にはこの中からランダムに使用",
       "enable_register": "登録を開放",
@@ -4752,6 +4771,7 @@
     "title": "季節テーマ",
     "enable": "季節テーマを有効にする",
     "disable": "季節テーマを無効にする",
+    "color_override_hint": "祝日テーマが有効です。カスタム配色を使うにはオフにしてください",
     "names": {
       "spring-festival": "春節",
       "lantern-festival": "元宵節",
@@ -4768,9 +4788,19 @@
       "national-day": "国慶節",
       "teachers-day": "教師の日",
       "double-eleven": "ダブルイレブン",
-      "programmers-day": "プログラマーの日",
-      "sakura": "桜の季節",
-      "graduation": "卒業シーズン"
+      "programmers-day": "プログラマーの日"
+    }
+  },
+  "SceneParticles": {
+    "title": "シーンパーティクル",
+    "enable": "シーンパーティクルを有効にする",
+    "disable": "シーンパーティクルを無効にする",
+    "follow_weather": "天気連動",
+    "kinds": {
+      "snow": "雪・霜",
+      "rain": "雨",
+      "sleet": "みぞれ",
+      "leaves": "落ち葉"
     }
   },
   "ThemeMode": {

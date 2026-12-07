@@ -1065,6 +1065,25 @@
       "theme_pack_preview_active": "Active: {name}",
       "theme_pack_preview_none": "No seasonal theme is active",
       "theme_pack_preview_disabled": "The theme is currently disabled (switch in the top bar's color popover)",
+      "section_scene_particles": "Scene particles",
+      "section_scene_particles_desc": "Ambient foreground particles (snow & frost, rain splashes, sleet, falling leaves) decoupled from holiday themes. Active holiday particles take precedence; visitors can toggle them off anytime, and the engine is never loaded when disabled or clear.",
+      "scene_particles_mode": "Trigger mode",
+      "scene_particles_mode_desc": "\"Follow visitor weather\" reuses the city-level IP weather API (not stored) and loads the canvas engine only during rain or snow",
+      "scene_particles_mode_off": "Off (default)",
+      "scene_particles_mode_weather": "Follow visitor live weather",
+      "scene_particles_mode_snow": "Always: Snow & Frost",
+      "scene_particles_mode_rain": "Always: Rain & Splashes",
+      "scene_particles_mode_sleet": "Always: Sleet",
+      "scene_particles_mode_leaves": "Always: Falling leaves",
+      "scene_particles_accumulation": "Card-edge accumulation & frost",
+      "scene_particles_accumulation_desc": "Gradually build snow, top-down frost and icicles, rain splashes/droplets, or resting leaves along card top edges while idle; also applies to holiday particles",
+      "scene_particles_preview": "Scene particles preview",
+      "scene_particles_preview_desc": "Applies only to this browser for admin debugging: force a particle scene regardless of live weather. Keep on \"Follow site & holiday\" normally.",
+      "scene_particles_preview_auto": "Follow site & holiday",
+      "scene_particles_preview_never": "Never use",
+      "scene_particles_preview_active": "Active: {name}",
+      "scene_particles_preview_none": "No scene particles active (clear weather or off)",
+      "scene_particles_preview_disabled": "Scene particles are turned off in the header palette",
       "default_covers": "Default post covers",
       "default_covers_desc": "One is picked at random when a post has no cover",
       "enable_register": "Open registration",
@@ -4752,6 +4771,7 @@
     "title": "Seasonal theme",
     "enable": "Enable seasonal theme",
     "disable": "Disable seasonal theme",
+    "color_override_hint": "Holiday theme is active; turn it off to apply a custom color",
     "names": {
       "spring-festival": "Spring Festival",
       "lantern-festival": "Lantern Festival",
@@ -4768,9 +4788,19 @@
       "national-day": "National Day",
       "teachers-day": "Teachers' Day",
       "double-eleven": "Double 11",
-      "programmers-day": "Programmers' Day",
-      "sakura": "Sakura season",
-      "graduation": "Graduation season"
+      "programmers-day": "Programmers' Day"
+    }
+  },
+  "SceneParticles": {
+    "title": "Scene particles",
+    "enable": "Enable scene particles",
+    "disable": "Disable scene particles",
+    "follow_weather": "Live weather",
+    "kinds": {
+      "snow": "Snow & Frost",
+      "rain": "Rain",
+      "sleet": "Sleet",
+      "leaves": "Autumn leaves"
     }
   },
   "ThemeMode": {

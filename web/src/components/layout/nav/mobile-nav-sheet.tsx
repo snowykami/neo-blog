@@ -140,7 +140,7 @@ function MobileColorSchemeButton({ sheetOpen }: { sheetOpen: boolean }) {
   const t = useTranslations('ColorScheme')
   const schemeName = useColorSchemeName()
   const { color, colorSchemes, selectColor } = useColorScheme()
-  const { theme } = useTheme()
+  const { theme, enabled: themeEnabled } = useTheme()
   const [popoverOpen, setPopoverOpen] = useState(false)
 
   useEffect(() => {
@@ -167,7 +167,7 @@ function MobileColorSchemeButton({ sheetOpen }: { sheetOpen: boolean }) {
             />
             <span className="truncate">{currentLabel}</span>
           </span>
-          {theme
+          {themeEnabled && theme
             ? <SparklesIcon aria-hidden className="size-3.5 shrink-0 text-primary" />
             : <PaletteIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
         </button>

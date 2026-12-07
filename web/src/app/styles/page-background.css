@@ -13,8 +13,9 @@
   overflow: hidden;
   pointer-events: none;
   user-select: none;
-  /* 与 body 底色一致，避免滚动到底部时漏出白边 */
-  background-color: var(--background);
+  /* 默认透明，避免只有两侧节日装饰时把 body 上的节日氛围渐变（--theme-overlay-*）遮盖；
+   * 有自定义背景图/底色/遮罩色时再由 .pb-color 铺满底色 */
+  background-color: transparent;
   animation: pb-fade-in 0.4s ease-out both;
 }
 

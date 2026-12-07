@@ -4,7 +4,7 @@ import { getThemeDecor, THEME_DECOR } from './decor'
 import { getThemeIcon, THEME_ICONS } from './icons'
 import { BUILTIN_THEMES } from './index'
 import { parseThemeDefinition } from './schema'
-import { THEME_ICON_NAMES, THEME_ICON_SLOTS } from './types'
+import { SCENE_PARTICLE_KINDS, THEME_ICON_NAMES, THEME_ICON_SLOTS } from './types'
 
 describe('内置主题数据', () => {
   it('图标槽位与装饰数据都指向真实存在的图元', () => {
@@ -42,9 +42,28 @@ describe('内置主题数据', () => {
     expect(new Set(ids).size).toBe(ids.length)
   })
 
-  it('装饰图元表与类型定义一致', () => {
+  it('装饰图元表与类型定义一致，且不再包含已移除的樱花季与毕业季', () => {
     expect(Object.keys(THEME_DECOR).length).toBeGreaterThan(10)
     expect(Object.keys(THEME_ICONS).length).toBe(THEME_ICON_NAMES.length)
+    const ids = new Set(BUILTIN_THEMES.map(t => t.id))
+    expect(ids.has('sakura')).toBe(false)
+    expect(ids.has('graduation')).toBe(false)
+    for (const theme of BUILTIN_THEMES) {
+      if (theme.particle)
+        expect(SCENE_PARTICLE_KINDS).toContain(theme.particle)
+    }
+  })
+
+  it('仅万圣节、跨年与中秋绑定默认暗色模式', () => {
+    const modeBound = BUILTIN_THEMES.filter(t => t.mode).map(t => `${t.id}:${t.mode}`).sort()
+    expect(modeBound).toEqual(['halloween:dark', 'mid-autumn:dark', 'new-year:dark'])
+  })
+
+  it('圣诞、重阳与清明配置对应的场景粒子', () => {
+    const byId = new Map(BUILTIN_THEMES.map(t => [t.id, t]))
+    expect(byId.get('christmas')?.particle).toBe('snow')
+    expect(byId.get('double-ninth')?.particle).toBe('leaves')
+    expect(byId.get('qingming')?.particle).toBe('rain')
   })
 })
 
@@ -65,14 +84,16 @@ describe('themeCssVars / themeAttributes', () => {
 })
 
 describe('parseThemeDefinition', () => {
-  it('接受带图标与装饰的合法主题', () => {
+  it('接受带图标、装饰与场景粒子的合法主题', () => {
     const parsed = parseThemeDefinition({
       id: 'my-theme',
       tokens: { hue: 200 },
-      icons: { like: 'sakura', comment: 'star' },
+      particle: 'snow',
+      icons: { like: 'lantern', comment: 'star' },
       decorLeft: [{ glyph: 'moon', size: 96, x: 50, y: 20, rotate: -6, opacity: 0.8, flip: true }],
     })
-    expect(parsed?.icons?.like).toBe('sakura')
+    expect(parsed?.particle).toBe('snow')
+    expect(parsed?.icons?.like).toBe('lantern')
     expect(parsed?.decorLeft?.[0].glyph).toBe('moon')
   })
 

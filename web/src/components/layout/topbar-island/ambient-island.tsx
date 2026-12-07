@@ -2,7 +2,7 @@
 
 import type { LucideIcon } from 'lucide-react'
 import type { IslandActivity } from '@/contexts/topbar-island'
-import type { Weather, WeatherCondition } from '@/models/weather'
+import type { WeatherCondition } from '@/models/weather'
 import type { IslandSettings } from '@/utils/common/siteinfo'
 import {
   CloudDrizzleIcon,
@@ -25,11 +25,12 @@ import {
 } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
-import { getWeather, locateWeatherByIP } from '@/api/weather'
 import { useAuth } from '@/contexts/auth-context'
 import { useTheme } from '@/contexts/theme-context'
 import { pushIslandAlert, useIslandActivity } from '@/contexts/topbar-island'
+import { getVisitorWeather } from '@/lib/visitor-weather'
 import { toServiceLanguage } from '@/locales/registry'
+import { resolveActiveTheme } from '@/themes'
 import { getThemeIcon } from '@/themes/icons'
 import { IslandSlot, IslandText } from './island-parts'
 
@@ -155,14 +156,8 @@ function writeStorage(storage: () => Storage, key: string, value: string) {
   }
 }
 
-/** 按访客 IP 粗略定位城市（城市级，不保存）后取当前天气；失败或超时为 null */
-async function loadWeather(lang: string): Promise<Weather | null> {
-  const timeout = new Promise<null>(resolve => window.setTimeout(resolve, WEATHER_TIMEOUT_MS, null))
-  const request = locateWeatherByIP(lang)
-    .then(place => getWeather(place.latitude, place.longitude))
-    .catch(() => null)
-  return Promise.race([request, timeout])
-}
+/** 节日问候黑名单：清明以追思为主，不弹欢快问候 */
+const SILENT_HOLIDAY_IDS = new Set(['qingming'])
 
 /**
  * 氛围彩蛋：节日主题生效的日子里，当天第一次进站提示「今天是某某节」（图标用节日主题的点赞图形）；
@@ -183,8 +178,15 @@ export function AmbientIsland({ settings }: { settings: IslandSettings }) {
       return
     let cancelled = false
     const timer = window.setTimeout(async () => {
-      // 节日：有日期规则的主题即节日 / 季节主题
-      if (settings.holiday && themeEnabled && theme?.schedule) {
+      // 节日：仅当今天日期实际命中该节日（排除管理员预览非当日节日）且不在静默名单内才问候
+      const todayTheme = resolveActiveTheme()
+      if (
+        settings.holiday
+        && themeEnabled
+        && theme?.schedule
+        && todayTheme?.id === theme.id
+        && !SILENT_HOLIDAY_IDS.has(theme.id)
+      ) {
         const now = new Date()
         const mark = `${theme.id}:${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`
         if (readStorage(() => localStorage, HOLIDAY_KEY) !== mark) {
@@ -210,11 +212,12 @@ export function AmbientIsland({ settings }: { settings: IslandSettings }) {
         return
       const part = dayPartOf(new Date().getHours())
       const greeting = name ? t('greeting_named', { greeting: t(`greeting_${part}`), name }) : t(`greeting_${part}`)
-      const weather = settings.weather ? await loadWeather(toServiceLanguage(locale)) : null
+      const rawWeather = settings.weather ? await getVisitorWeather(toServiceLanguage(locale), WEATHER_TIMEOUT_MS) : null
       if (cancelled)
         return
+      const weather = rawWeather && Object.hasOwn(WEATHER_ICONS, rawWeather.condition) ? rawWeather : null
       const Icon = weather
-        ? (!weather.isDay && NIGHT_WEATHER_ICONS[weather.condition]) || WEATHER_ICONS[weather.condition]
+        ? ((!weather.isDay && Object.hasOwn(NIGHT_WEATHER_ICONS, weather.condition) && NIGHT_WEATHER_ICONS[weather.condition]) || WEATHER_ICONS[weather.condition])
         : DAY_PART_ICONS[part]
       const temperature = weather ? Math.round(weather.temperature) : 0
       const pushed = pushIslandAlert({

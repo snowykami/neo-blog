@@ -1065,6 +1065,25 @@
       "theme_pack_preview_active": "当前生效：{name}",
       "theme_pack_preview_none": "当前没有节日主题生效",
       "theme_pack_preview_disabled": "当前主题已被关闭（顶栏配色弹层里的开关）",
+      "section_scene_particles": "场景粒子",
+      "section_scene_particles_desc": "独立于节日主题的前景环境粒子（飘雪冰冻、细雨溅水、雨夹雪、落叶）。若生效中的节日主题自带粒子则节日优先；访客可在顶栏配色弹层中随时关闭，未启用或晴天时不加载引擎。",
+      "scene_particles_mode": "默认触发模式",
+      "scene_particles_mode_desc": "「跟随访客实时天气」会复用天气定位接口（城市级，不存库），仅在雨雪天气时按需加载粒子引擎",
+      "scene_particles_mode_off": "关闭（默认）",
+      "scene_particles_mode_weather": "跟随访客实时天气",
+      "scene_particles_mode_snow": "常驻：飘雪与冰冻",
+      "scene_particles_mode_rain": "常驻：下雨与溅水",
+      "scene_particles_mode_sleet": "常驻：雨夹雪",
+      "scene_particles_mode_leaves": "常驻：秋日落叶",
+      "scene_particles_accumulation": "卡片边缘堆叠与冰冻细节",
+      "scene_particles_accumulation_desc": "允许雪花在卡片顶边挂机积雪并向下结霜、长出冰棱，雨滴溅起水花与水珠，落叶在顶边错落堆叠；同时作用于节日自带粒子",
+      "scene_particles_preview": "场景粒子预览",
+      "scene_particles_preview_desc": "仅对当前浏览器生效，用于调试与预览：强制展示指定场景粒子，不影响其他访客。平时保持「跟随站点与节日设置」。",
+      "scene_particles_preview_auto": "跟随站点与节日设置",
+      "scene_particles_preview_never": "从不使用",
+      "scene_particles_preview_active": "当前生效：{name}",
+      "scene_particles_preview_none": "当前未渲染场景粒子（晴天或未启用）",
+      "scene_particles_preview_disabled": "场景粒子已被关闭（顶栏配色弹层里的开关）",
       "default_covers": "默认文章封面",
       "default_covers_desc": "文章没有封面时随机使用其中一张",
       "enable_register": "开放注册",
@@ -4752,6 +4771,7 @@
     "title": "节日主题",
     "enable": "开启节日主题",
     "disable": "关闭节日主题",
+    "color_override_hint": "节日主题生效中，关闭后切换自定义配色",
     "names": {
       "spring-festival": "春节",
       "lantern-festival": "元宵节",
@@ -4768,9 +4788,19 @@
       "national-day": "国庆节",
       "teachers-day": "教师节",
       "double-eleven": "双十一",
-      "programmers-day": "程序员节",
-      "sakura": "樱花季",
-      "graduation": "毕业季"
+      "programmers-day": "程序员节"
+    }
+  },
+  "SceneParticles": {
+    "title": "场景粒子",
+    "enable": "开启场景粒子",
+    "disable": "关闭场景粒子",
+    "follow_weather": "跟随天气",
+    "kinds": {
+      "snow": "飘雪 · 冰冻",
+      "rain": "细雨",
+      "sleet": "雨夹雪",
+      "leaves": "落叶"
     }
   },
   "ThemeMode": {

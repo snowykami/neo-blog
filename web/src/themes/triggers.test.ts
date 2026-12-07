@@ -34,6 +34,10 @@ describe('matchesSchedule', () => {
     // 2026-09-25 是农历八月十五
     expect(matchesSchedule({ lunar: [[8, 14], [8, 16]] }, beijingNoon('2026-09-25'))).toBe(true)
     expect(matchesSchedule({ lunar: [[8, 14], [8, 16]] }, beijingNoon('2026-08-15'))).toBe(false)
+    // 2028-06-27 是农历闰五月初五：传统历法闰月不过端午，不应命中
+    expect(matchesSchedule({ lunar: [[5, 4], [5, 6]] }, beijingNoon('2028-06-27'))).toBe(false)
+    // 同年正常五月初五（2028-05-28）正常命中
+    expect(matchesSchedule({ lunar: [[5, 4], [5, 6]] }, beijingNoon('2028-05-28'))).toBe(true)
   })
 })
 
@@ -72,6 +76,19 @@ describe('内置主题', () => {
 
   it('情人节按公历命中，且不与春节窗口重叠', () => {
     expect(resolveActiveTheme(beijingNoon('2026-02-14'))?.id).toBe('valentine')
+  })
+
+  it('清明正常触发，原樱花季与毕业季窗口不再触发季节主题', () => {
+    expect(resolveActiveTheme(beijingNoon('2026-04-05'))?.id).toBe('qingming')
+    expect(resolveActiveTheme(beijingNoon('2026-03-25'))).toBeNull()
+    expect(resolveActiveTheme(beijingNoon('2026-06-25'))).toBeNull()
+  })
+
+  it('国庆与重阳、重阳与万圣节重叠时按清晰优先级裁决', () => {
+    // 2030-10-05 同时命中重阳与国庆，国庆优先
+    expect(resolveActiveTheme(beijingNoon('2030-10-05'))?.id).toBe('national-day')
+    // 2025-10-29 同时命中重阳与万圣节，重阳优先
+    expect(resolveActiveTheme(beijingNoon('2025-10-29'))?.id).toBe('double-ninth')
   })
 
   it('平常日期不触发任何主题', () => {

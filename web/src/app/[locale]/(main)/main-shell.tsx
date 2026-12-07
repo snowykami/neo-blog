@@ -10,6 +10,7 @@ import { NavPagesProvider } from '@/components/layout/nav/nav-pages-context'
 import { SiteHeader } from '@/components/layout/nav/site-header'
 import { PageBackground } from '@/components/layout/page-background'
 import { RandomPostDialogHost } from '@/components/random-post/random-post-dialog-host'
+import { SceneParticlesLayer } from '@/components/scene-particles/scene-particles-layer'
 import { useNav } from '@/contexts/nav-context'
 import { PageBackgroundProvider } from '@/contexts/page-background-context'
 
@@ -60,6 +61,8 @@ export function MainShell({
               {children}
             </MainRouteTransition>
           </main>
+          {/* 置于 z-10 堆叠上下文内：Canvas (z-20) 位于普通卡片之上、同时严格位于吸顶顶栏 (z-40) 与弹窗 (z-50) 之下 */}
+          <SceneParticlesLayer />
           {!fullscreen && <div data-site-footer><Footer /></div>}
         </div>
       </PageBackgroundProvider>

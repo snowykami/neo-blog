@@ -46,7 +46,15 @@ export function readPreviewCookie(): string {
     .split(';')
     .map(part => part.trim())
     .find(part => part.startsWith(`${THEME_PREVIEW_COOKIE}=`))
-  const value = raw ? decodeURIComponent(raw.slice(THEME_PREVIEW_COOKIE.length + 1)) : ''
+  if (!raw)
+    return THEME_PREVIEW_AUTO
+  let value = ''
+  try {
+    value = decodeURIComponent(raw.slice(THEME_PREVIEW_COOKIE.length + 1))
+  }
+  catch {
+    return THEME_PREVIEW_AUTO
+  }
   if (isPreviewableThemeId(value))
     return value
   if (isPreviewNever(value))

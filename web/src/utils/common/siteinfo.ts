@@ -36,6 +36,17 @@ export interface PageBackground {
 }
 
 /**
+ * 前台场景粒子配置（与节日主题解耦：节日自带粒子优先，其余可按访客实时天气或常驻模式触发）
+ */
+export type SceneParticlesMode = 'off' | 'weather' | 'snow' | 'rain' | 'sleet' | 'leaves'
+
+export interface SceneParticlesSettings {
+  mode: SceneParticlesMode
+  /** 是否启用卡片顶边堆叠与结霜/冰棱/水珠等物理细节 */
+  accumulation: boolean
+}
+
+/**
  * 顶栏灵动岛（实验性）的开关，后台「前台 → 顶栏灵动岛」配置；enabled 为总开关，关闭时标题区只显示站名。
  * 各项含义见 contexts/topbar-island.ts 的 IslandFeature
  */
@@ -153,6 +164,7 @@ export interface SiteInfo {
   contentTranslationAllowAnonymous?: boolean // 是否允许未登录访客在前台按需触发文章 / 页面 AI 翻译
   enableThirdPartyScript?: boolean // 是否在前台加载全局第三方脚本
   pageBackground?: PageBackground // 前台全站背景（底色 / 背景图 / 模糊 / 节日装饰）
+  sceneParticles?: SceneParticlesSettings // 前台场景粒子（跟随实时天气或常驻环境粒子 + 卡片堆叠）
   island?: IslandSettings // 顶栏灵动岛（实验性）的开关
   interaction?: InteractionSettings // 全站互动功能（评论与点赞）总分开关
   seo?: SeoSettings // 全站 SEO 与订阅配置
@@ -219,6 +231,10 @@ export const fallbackSiteInfo: SiteInfo = {
     decorations: true,
   },
   // 与后端 internal/config/items.go 的默认值一致：后台还没保存过时站点信息里没有这些字段
+  sceneParticles: {
+    mode: 'off',
+    accumulation: true,
+  },
   island: {
     enabled: true,
     expand: true,

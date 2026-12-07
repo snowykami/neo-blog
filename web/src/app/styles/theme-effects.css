@@ -17,7 +17,7 @@ html.dark[data-theme-effect] {
   --effect-color: oklch(1 0 0 / 0.72);
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce), print {
   html[data-theme-effect] body::before,
   html[data-theme-effect] body::after {
     display: none;
@@ -69,76 +69,6 @@ html[data-theme-effect='lantern'] body::after {
   html[data-theme-effect='lantern'] body::before,
   html[data-theme-effect='lantern'] body::after {
     display: none;
-  }
-}
-
-/* 飘雪：圣诞。整层纹理缓慢下移，元素上下各留 60% 余量保证循环时不会露出边缘 */
-html[data-theme-effect='snow'] body::after {
-  content: '';
-  position: fixed;
-  inset: -60% 0;
-  z-index: 30;
-  pointer-events: none;
-  background-image:
-    radial-gradient(2px 2px at 20% 30%, var(--effect-color), transparent 60%),
-    radial-gradient(2.5px 2.5px at 62% 12%, var(--effect-color), transparent 60%),
-    radial-gradient(3px 3px at 84% 58%, var(--effect-color), transparent 60%),
-    radial-gradient(2px 2px at 36% 82%, var(--effect-color), transparent 60%),
-    radial-gradient(2.5px 2.5px at 8% 66%, var(--effect-color), transparent 60%);
-  background-size:
-    340px 340px,
-    260px 260px,
-    420px 420px,
-    300px 300px,
-    380px 380px;
-  animation: theme-snow-drift 22s linear infinite;
-}
-
-@keyframes theme-snow-drift {
-  from {
-    transform: translate3d(0, -18%, 0);
-  }
-
-  to {
-    transform: translate3d(-3%, 18%, 0);
-  }
-}
-
-/* 花瓣：樱花季，比飘雪更慢、更大、更偏粉 */
-html[data-theme-effect='sakura'] {
-  --effect-color: oklch(0.8 0.13 350 / 0.75);
-}
-
-html.dark[data-theme-effect='sakura'] {
-  --effect-color: oklch(0.82 0.14 350 / 0.6);
-}
-
-html[data-theme-effect='sakura'] body::after {
-  content: '';
-  position: fixed;
-  inset: -60% 0;
-  z-index: 30;
-  pointer-events: none;
-  background-image:
-    radial-gradient(7px 4px at 18% 24%, var(--effect-color), transparent 62%),
-    radial-gradient(6px 3px at 58% 16%, var(--effect-color), transparent 62%),
-    radial-gradient(8px 4px at 82% 62%, var(--effect-color), transparent 62%),
-    radial-gradient(6px 3px at 34% 78%, var(--effect-color), transparent 62%);
-  background-size:
-    360px 360px,
-    280px 280px,
-    440px 440px,
-    320px 320px;
-  animation: theme-sakura-drift 30s linear infinite;
-}
-
-@keyframes theme-sakura-drift {
-  from {
-    transform: translate3d(0, -16%, 0) rotate(-4deg);
-  }
-
-  to {
-    transform: translate3d(6%, 16%, 0) rotate(4deg);
   }
 }
 
@@ -239,12 +169,6 @@ html[data-theme-effect='confetti'] body::before {
 @keyframes theme-confetti {
   to {
     background-position: 26px 190px, -34px 230px, 18px 160px, -22px 210px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html[data-theme-effect='confetti'] body::before {
-    animation: none;
   }
 }
 

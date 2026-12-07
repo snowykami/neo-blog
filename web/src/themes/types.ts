@@ -31,8 +31,12 @@ export const THEME_MODES = ['light', 'dark'] as const
 export type ColorMode = (typeof THEME_MODES)[number]
 
 /** 内置动效 id，实现见 app/styles/theme-effects.css */
-export const THEME_EFFECTS = ['lantern', 'snow', 'sakura', 'stars', 'fireworks', 'confetti', 'flicker'] as const
+export const THEME_EFFECTS = ['lantern', 'stars', 'fireworks', 'confetti', 'flicker'] as const
 export type ThemeEffect = (typeof THEME_EFFECTS)[number]
+
+/** 场景粒子类型（Canvas 前景粒子 + 卡片边缘交互，见 components/scene-particles/） */
+export const SCENE_PARTICLE_KINDS = ['snow', 'rain', 'sleet', 'leaves'] as const
+export type SceneParticleKind = (typeof SCENE_PARTICLE_KINDS)[number]
 
 /** 可被主题替换的图标槽位；未提供时回落为默认图标 */
 export const THEME_ICON_SLOTS = ['like', 'comment', 'view', 'pin', 'share'] as const
@@ -44,7 +48,6 @@ export const THEME_ICON_NAMES = [
   'mooncake',
   'zongzi',
   'pumpkin',
-  'sakura',
   'twin-stars',
   'chrysanthemum',
   'snowflake',
@@ -54,7 +57,6 @@ export const THEME_ICON_NAMES = [
   'balloon',
   'gift',
   'heart',
-  'graduation-cap',
   'flower',
   'cloud-rain',
   'bat',
@@ -87,16 +89,16 @@ export const THEME_DECOR_GLYPHS = [
   'tree',
   'snowman',
   'gift',
+  'snowflake',
   'moon',
   'rabbit',
   'mooncake',
   'firework',
-  'sakura-branch',
   'heart',
   'daisy',
-  'cap',
   'zongzi',
   'balloon',
+  'star',
 ] as const
 export type ThemeDecorGlyph = (typeof THEME_DECOR_GLYPHS)[number]
 
@@ -149,6 +151,8 @@ export interface ThemeDefinition {
   schedule?: ThemeSchedule
   tokens: ThemeTokens
   effect?: ThemeEffect
+  /** 节日自带的场景粒子（生效且开启场景粒子开关时优先于访客实时天气） */
+  particle?: SceneParticleKind
   /** 图标槽位 → 图元名，未指定的槽位回落为默认图标 */
   icons?: Partial<Record<ThemeIconSlot, ThemeIconName>>
   /**

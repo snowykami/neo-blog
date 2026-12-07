@@ -13,6 +13,7 @@ import { getConfigSchema, saveConfig } from '@/api/admin'
 import { getSiteInfo } from '@/api/misc'
 import { defaultSidebarCards } from '@/components/blog-sidebar/sidebar-cards'
 import { FormFloatingSaveBar } from '@/components/console/common/floating-save-bar'
+import { SceneParticlesPreviewField } from '@/components/console/scene-particles-preview'
 import { ThemePackPreviewField } from '@/components/console/theme-pack-preview'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -305,6 +306,8 @@ function SectionWidget({ name, items }: { name?: string, items?: ConfigItem[] })
   switch (name) {
     case 'theme_preview':
       return <ThemePackPreviewField />
+    case 'scene_particles_preview':
+      return <SceneParticlesPreviewField />
     case 'email_test':
       return <EmailTestField />
     case 'notification_test':

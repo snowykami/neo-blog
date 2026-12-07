@@ -1,6 +1,6 @@
 'use client'
 
-import { CheckIcon, PaletteIcon, SparklesIcon } from 'lucide-react'
+import { CheckIcon, CloudRainIcon, LeafIcon, PaletteIcon, SnowflakeIcon, SparklesIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import * as React from 'react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -9,6 +9,7 @@ import { updateUser } from '@/api/user'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
 import { useAuth } from '@/contexts/auth-context'
+import { useSceneParticles } from '@/contexts/scene-particles-context'
 import { useSiteInfo } from '@/contexts/site-info-context'
 import { useTheme } from '@/contexts/theme-context'
 import { useColorSchemeName } from '@/hooks/use-color-scheme-name'
@@ -122,42 +123,92 @@ export function ColorSchemeCircles({
 }
 
 /**
- * 节日 / 季节性主题开关：只在当前有生效主题时出现。
- * 关闭后写入本地偏好，之后不会再自动应用（见 contexts/theme-context）
+ * 节日主题与场景粒子双开关：
+ * - 节日主题开关：仅当前有生效节日时显示；开启时提示上方自定义配色会被节日覆盖；
+ * - 场景粒子开关：总控所有 Canvas 粒子（节日自带粒子与实时天气粒子）；关闭节日主题时粒子自动回落至实时天气/站点设置。
  */
 export function ThemePackSection() {
   const t = useTranslations('ThemePack')
   const tMode = useTranslations('ThemeMode')
+  const tParticles = useTranslations('SceneParticles')
   const { theme, enabled, setEnabled } = useTheme()
-  if (!theme)
+  const particles = useSceneParticles()
+
+  if (!theme && !particles.available)
     return null
-  // 内置主题都有对应文案；将来用户自定义主题可能没有，回退到 id
-  const nameKey = `names.${theme.id}`
-  const name = t.has(nameKey) ? t(nameKey) : theme.id
+
+  const nameKey = theme ? `names.${theme.id}` : ''
+  const themeName = theme ? (t.has(nameKey) ? t(nameKey) : theme.id) : ''
+
+  const ParticleIcon = particles.kind === 'rain'
+    ? CloudRainIcon
+    : particles.kind === 'leaves'
+      ? LeafIcon
+      : SnowflakeIcon
+
+  const particleSubLabel = particles.kind
+    ? tParticles(`kinds.${particles.kind}`)
+    : particles.source === 'weather'
+      ? tParticles('follow_weather')
+      : null
+
   return (
     <div className="mt-3 grid gap-2 border-t border-border pt-3 text-xs">
-      <div className="font-medium text-muted-foreground">{t('title')}</div>
-      {/* 整行是开关的 label：点主题名同样切换（之前只有开关本体可点） */}
-      <label className="-mx-1 flex cursor-pointer items-center justify-between gap-3 rounded-md px-1 py-1 hover:bg-accent/50">
-        <span className="flex min-w-0 items-center gap-1.5">
-          <SparklesIcon aria-hidden className="size-3.5 shrink-0 text-primary" />
-          <span className="truncate">{name}</span>
-          {/* 节日绑定的明暗：让用户知道当前为什么是夜里 */}
-          {theme.mode && (
-            <span className="shrink-0 text-muted-foreground/70">
-              ·
-              {' '}
-              {tMode(`${theme.mode}_mode`)}
+      {theme && (
+        <>
+          <div className="font-medium text-muted-foreground">{t('title')}</div>
+          {/* 整行是开关的 label：点主题名同样切换 */}
+          <label className="-mx-1 flex cursor-pointer items-center justify-between gap-3 rounded-md px-1 py-1 hover:bg-accent/50">
+            <span className="flex min-w-0 items-center gap-1.5">
+              <SparklesIcon aria-hidden className="size-3.5 shrink-0 text-primary" />
+              <span className="truncate">{themeName}</span>
+              {/* 节日绑定的明暗：让用户知道当前为什么是夜里 */}
+              {theme.mode && (
+                <span className="shrink-0 text-muted-foreground/70">
+                  ·
+                  {' '}
+                  {tMode(`${theme.mode}_mode`)}
+                </span>
+              )}
             </span>
+            <Switch
+              checked={enabled}
+              onCheckedChange={setEnabled}
+              aria-label={t('title')}
+              title={enabled ? t('disable') : t('enable')}
+            />
+          </label>
+          {enabled && (
+            <p className="text-[11px] leading-snug text-muted-foreground/80">
+              {t('color_override_hint')}
+            </p>
           )}
-        </span>
-        <Switch
-          checked={enabled}
-          onCheckedChange={setEnabled}
-          aria-label={t('title')}
-          title={enabled ? t('disable') : t('enable')}
-        />
-      </label>
+        </>
+      )}
+
+      {particles.available && (
+        <div className={cn(theme && 'mt-1 border-t border-border/70 pt-2')}>
+          <label className="-mx-1 flex cursor-pointer items-center justify-between gap-3 rounded-md px-1 py-1 hover:bg-accent/50">
+            <span className="flex min-w-0 items-center gap-1.5">
+              <ParticleIcon aria-hidden className="size-3.5 shrink-0 text-primary" />
+              <span className="truncate">{tParticles('title')}</span>
+              {particleSubLabel && (
+                <span className="shrink-0 text-muted-foreground/70">
+                  ·
+                  {' '}
+                  {particleSubLabel}
+                </span>
+              )}
+            </span>
+            <Switch
+              checked={particles.enabled}
+              onCheckedChange={particles.setEnabled}
+              aria-label={tParticles('title')}
+              title={particles.enabled ? tParticles('disable') : tParticles('enable')}
+            />
+          </label>
+        </div>
+      )}
     </div>
   )
 }

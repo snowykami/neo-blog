@@ -1065,6 +1065,25 @@
       "theme_pack_preview_active": "현재 적용: {name}",
       "theme_pack_preview_none": "현재 적용된 시즌 테마가 없습니다",
       "theme_pack_preview_disabled": "테마가 현재 꺼져 있습니다(색상 팔레트 팝오버의 스위치)",
+      "section_scene_particles": "장면 파티클",
+      "section_scene_particles_desc": "기념일 테마와 분리된 환경 파티클(눈과 성에, 빗방울, 진눈깨비, 낙엽)입니다. 활성화된 기념일 파티클이 우선 적용되며, 비활성화 또는 맑은 날씨에는 엔진을 로드하지 않습니다.",
+      "scene_particles_mode": "기본 트리거 모드",
+      "scene_particles_mode_desc": "\"방문자 실시간 날씨 연동\"은 도시 단위 IP 날씨 API(비저장)를 공유하며 비나 눈이 올 때만 엔진을 로드합니다",
+      "scene_particles_mode_off": "끄기(기본값)",
+      "scene_particles_mode_weather": "방문자 실시간 날씨 연동",
+      "scene_particles_mode_snow": "항상: 눈과 결빙",
+      "scene_particles_mode_rain": "항상: 비와 물보라",
+      "scene_particles_mode_sleet": "항상: 진눈깨비",
+      "scene_particles_mode_leaves": "항상: 가을 낙엽",
+      "scene_particles_accumulation": "카드 상단 쌓임 및 결빙 디테일",
+      "scene_particles_accumulation_desc": "시간이 지나면 카드 상단에 눈·성에·고드름, 물방울, 낙엽이 자연스럽게 쌓입니다(기념일 파티클에도 적용)",
+      "scene_particles_preview": "장면 파티클 미리보기",
+      "scene_particles_preview_desc": "현재 브라우저의 관리자 디버깅 전용입니다. 평소에는 \"사이트 및 기념일 설정 따르기\"로 두세요.",
+      "scene_particles_preview_auto": "사이트 및 기념일 설정 따르기",
+      "scene_particles_preview_never": "사용 안 함",
+      "scene_particles_preview_active": "적용 중: {name}",
+      "scene_particles_preview_none": "현재 활성화된 파티클이 없습니다(맑음 또는 꺼짐)",
+      "scene_particles_preview_disabled": "상단 색상 메뉴에서 장면 파티클이 꺼져 있습니다",
       "default_covers": "기본 글 커버",
       "default_covers_desc": "커버가 없는 글에 무작위로 사용",
       "enable_register": "회원가입 허용",
@@ -4752,6 +4771,7 @@
     "title": "시즌 테마",
     "enable": "시즌 테마 켜기",
     "disable": "시즌 테마 끄기",
+    "color_override_hint": "기념일 테마가 적용 중입니다. 끄면 사용자 지정 색상이 반영됩니다",
     "names": {
       "spring-festival": "설날",
       "lantern-festival": "정월 대보름",
@@ -4768,9 +4788,19 @@
       "national-day": "국경절",
       "teachers-day": "스승의 날",
       "double-eleven": "광군제",
-      "programmers-day": "프로그래머의 날",
-      "sakura": "벚꽃 시즌",
-      "graduation": "졸업 시즌"
+      "programmers-day": "프로그래머의 날"
+    }
+  },
+  "SceneParticles": {
+    "title": "장면 파티클",
+    "enable": "장면 파티클 켜기",
+    "disable": "장면 파티클 끄기",
+    "follow_weather": "실시간 날씨",
+    "kinds": {
+      "snow": "눈 · 결빙",
+      "rain": "비",
+      "sleet": "진눈깨비",
+      "leaves": "낙엽"
     }
   },
   "ThemeMode": {

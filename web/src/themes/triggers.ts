@@ -20,12 +20,14 @@ const LUNAR_FORMAT = new Intl.DateTimeFormat('en-u-ca-chinese', {
   day: 'numeric',
 })
 
-/** 读取某个时区下的 [月, 日]；农历闰月的 month 形如 `6bis`，去掉后缀按常规月处理 */
-function readMonthDay(format: Intl.DateTimeFormat, date: Date): MonthDay {
+/** 读取某个时区下的 [月, 日]；农历闰月的 month 形如 `6bis`，标记 isLeap 以便跳过正节触发 */
+function readMonthDay(format: Intl.DateTimeFormat, date: Date): { monthDay: MonthDay, isLeap: boolean } {
   const parts = format.formatToParts(date)
-  const month = parts.find(part => part.type === 'month')?.value.replace('bis', '') ?? '1'
+  const rawMonth = parts.find(part => part.type === 'month')?.value ?? '1'
+  const isLeap = rawMonth.includes('bis')
+  const month = rawMonth.replace('bis', '')
   const day = parts.find(part => part.type === 'day')?.value ?? '1'
-  return [Number(month), Number(day)]
+  return { monthDay: [Number(month), Number(day)], isLeap }
 }
 
 /** 把 [月, 日] 压成一个可比较的整数，避免每次都比较两个字段 */
@@ -42,10 +44,17 @@ export function isWithinRange(key: number, [from, to]: MonthDayRange): boolean {
 
 /** 判断某个时间点是否命中触发规则 */
 export function matchesSchedule(schedule: ThemeSchedule, now: Date = new Date()): boolean {
-  if (schedule.solar && isWithinRange(toKey(readMonthDay(SOLAR_FORMAT, now)), schedule.solar))
-    return true
-  if (schedule.lunar && isWithinRange(toKey(readMonthDay(LUNAR_FORMAT, now)), schedule.lunar))
-    return true
+  if (schedule.solar) {
+    const { monthDay } = readMonthDay(SOLAR_FORMAT, now)
+    if (isWithinRange(toKey(monthDay), schedule.solar))
+      return true
+  }
+  if (schedule.lunar) {
+    // 传统历法中闰月不过正节（如闰五月不过端午），跳过带 bis 标记的闰月
+    const { monthDay, isLeap } = readMonthDay(LUNAR_FORMAT, now)
+    if (!isLeap && isWithinRange(toKey(monthDay), schedule.lunar))
+      return true
+  }
   return false
 }
 

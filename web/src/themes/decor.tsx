@@ -79,7 +79,7 @@ function BatArt(props: GlyphProps) {
 function GhostArt(props: GlyphProps) {
   return (
     <Art {...props}>
-      <path d="M32 10c8.3 0 13.5 6.2 13.5 14.4V50l-4.5-3.8-4.5 3.8-4.5-3.8-4.5 3.8-4.5-3.8L18 50V24.4C18 16.2 23.7 10 32 10Z" fill="#f8fafc" />
+      <path d="M32 10c8.3 0 13.5 6.2 13.5 14.4V50l-4.5-3.8-4.5 3.8-4.5-3.8-4.5 3.8-4.5-3.8L18 50V24.4C18 16.2 23.7 10 32 10Z" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.4" />
       <path d="M32 10c8.3 0 13.5 6.2 13.5 14.4V50l-4.5-3.8-4.5 3.8-4.5-3.8-4.5 3.8-4.5-3.8L18 50V24.4C18 16.2 23.7 10 32 10Z" fill="#e2e8f0" opacity=".45" />
       <circle cx="26.6" cy="27" r="2.8" fill="#334155" />
       <circle cx="37.4" cy="27" r="2.8" fill="#334155" />
@@ -185,8 +185,8 @@ function SnowmanArt(props: GlyphProps) {
   return (
     <Art {...props}>
       <path d="M19 38 10 31M45 38l9-7" stroke="#78350f" strokeWidth="2.6" strokeLinecap="round" />
-      <circle cx="32" cy="43" r="13.5" fill="#f1f5f9" />
-      <circle cx="32" cy="24" r="10" fill="#f8fafc" />
+      <circle cx="32" cy="43" r="13.5" fill="#f1f5f9" stroke="#cbd5e1" strokeWidth="1.5" />
+      <circle cx="32" cy="24" r="10" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.5" />
       <rect x="26" y="7" width="12" height="10" rx="2" fill="#334155" />
       <path d="M21.5 17.5h21v3.4h-21z" fill="#334155" />
       <circle cx="28.4" cy="22.6" r="1.5" fill="#0f172a" />
@@ -214,6 +214,21 @@ function GiftArt(props: GlyphProps) {
   )
 }
 
+/** 冰晶雪花（圣诞） */
+function SnowflakeArt(props: GlyphProps) {
+  return (
+    <Art {...props}>
+      <g stroke="#38bdf8" strokeWidth="3.2" strokeLinecap="round" fill="none">
+        <path d="M32 8v48M11 20l42 24M53 20 11 44" />
+        <path d="M26 14l6 6 6-6M26 50l6-6 6 6" />
+        <path d="M14 28l7.5-2.5L19 18M50 36l-7.5 2.5L45 46" />
+        <path d="M50 28l-7.5-2.5L45 18M14 36l7.5 2.5L19 46" />
+      </g>
+      <circle cx="32" cy="32" r="5" fill="#bae6fd" stroke="#38bdf8" strokeWidth="2.4" />
+    </Art>
+  )
+}
+
 /** 满月 */
 function MoonArt(props: GlyphProps) {
   return (
@@ -233,12 +248,12 @@ function MoonArt(props: GlyphProps) {
 function RabbitArt(props: GlyphProps) {
   return (
     <Art {...props}>
-      <ellipse cx="24" cy="18" rx="4.4" ry="12" fill="#f8fafc" />
-      <ellipse cx="40" cy="18" rx="4.4" ry="12" fill="#f8fafc" />
+      <ellipse cx="24" cy="18" rx="4.4" ry="12" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.4" />
+      <ellipse cx="40" cy="18" rx="4.4" ry="12" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.4" />
       <ellipse cx="24" cy="18" rx="2" ry="8" fill="#fda4af" />
       <ellipse cx="40" cy="18" rx="2" ry="8" fill="#fda4af" />
-      <ellipse cx="32" cy="52" rx="10" ry="8" fill="#f1f5f9" />
-      <circle cx="32" cy="34" r="11.5" fill="#f8fafc" />
+      <ellipse cx="32" cy="52" rx="10" ry="8" fill="#f1f5f9" stroke="#cbd5e1" strokeWidth="1.4" />
+      <circle cx="32" cy="34" r="11.5" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.4" />
       <circle cx="27.6" cy="32" r="1.7" fill="#334155" />
       <circle cx="36.4" cy="32" r="1.7" fill="#334155" />
       <path d="M32 36.6l2.4 2.2L32 40.4l-2.4-1.6z" fill="#fb7185" />
@@ -290,21 +305,6 @@ function FireworkArt(props: GlyphProps) {
   )
 }
 
-/** 樱花枝 */
-function SakuraBranchArt(props: GlyphProps) {
-  return (
-    <Art {...props}>
-      <path d="M4 58C18 48 24 36 28 20" stroke="#92400e" strokeWidth="4" fill="none" strokeLinecap="round" />
-      <path d="M28 22c5-4 10-6 17-5" stroke="#92400e" strokeWidth="2.8" fill="none" strokeLinecap="round" />
-      <Blossom cx={27} cy={18} r={8} fill="#fbcfe8" core="#f472b6" />
-      <Blossom cx={44} cy={16} r={6.4} fill="#fce7f3" core="#f472b6" />
-      <Blossom cx={38} cy={34} r={5.4} fill="#fbcfe8" core="#f472b6" />
-      <circle cx="14" cy="42" r="3" fill="#fce7f3" />
-      <circle cx="50" cy="40" r="2.4" fill="#fbcfe8" />
-    </Art>
-  )
-}
-
 /** 心 */
 function HeartArt(props: GlyphProps) {
   return (
@@ -327,6 +327,8 @@ function DaisyArt(props: GlyphProps) {
           rx="5"
           ry="11"
           fill="#fef3c7"
+          stroke="#fcd34d"
+          strokeWidth="1.1"
           transform={`rotate(${angle} 32 32)`}
         />
       ))}
@@ -336,15 +338,18 @@ function DaisyArt(props: GlyphProps) {
   )
 }
 
-/** 学士帽 */
-function CapArt(props: GlyphProps) {
+/** 卡通闪星（儿童节） */
+function StarArt(props: GlyphProps) {
   return (
     <Art {...props}>
-      <path d="M32 12 58 24 32 36 6 24z" fill="#334155" />
-      <path d="M17 30v9c0 5 6.8 8 15 8s15-3 15-8v-9" fill="#475569" />
-      <path d="M53 27v12" stroke="#fbbf24" strokeWidth="2.4" strokeLinecap="round" />
-      <circle cx="53" cy="42" r="3.4" fill="#fbbf24" />
-      <path d="M32 12 58 24" stroke="#1e293b" strokeWidth="1.6" />
+      <path
+        d="M32 8 38.4 22.8 54.4 24.4 42.2 35 45.8 50.8 32 42.6 18.2 50.8 21.8 35 9.6 24.4 25.6 22.8Z"
+        fill="#fbbf24"
+        stroke="#f59e0b"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <circle cx="27" cy="27" r="3" fill="#fef3c7" opacity=".85" />
     </Art>
   )
 }
@@ -391,16 +396,16 @@ export const THEME_DECOR: Record<ThemeDecorGlyph, (props: GlyphProps) => React.R
   'tree': TreeArt,
   'snowman': SnowmanArt,
   'gift': GiftArt,
+  'snowflake': SnowflakeArt,
   'moon': MoonArt,
   'rabbit': RabbitArt,
   'mooncake': MooncakeArt,
   'firework': FireworkArt,
-  'sakura-branch': SakuraBranchArt,
   'heart': HeartArt,
   'daisy': DaisyArt,
-  'cap': CapArt,
   'zongzi': ZongziArt,
   'balloon': BalloonArt,
+  'star': StarArt,
 }
 
 export function getThemeDecor(glyph: ThemeDecorGlyph) {

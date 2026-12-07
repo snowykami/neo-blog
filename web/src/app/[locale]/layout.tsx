@@ -23,6 +23,7 @@ import { DeviceProvider } from '@/contexts/device-context'
 import { ImageOptimizeProvider } from '@/contexts/image-optimize-context'
 import { MusicProvider } from '@/contexts/music-context'
 import { NavProvider } from '@/contexts/nav-context'
+import { SceneParticlesProvider } from '@/contexts/scene-particles-context'
 import { SiteInfoProvider } from '@/contexts/site-info-context'
 import { ThemeProvider } from '@/contexts/theme-context'
 import { resolveRouteLocale, routing } from '@/i18n/routing'
@@ -170,19 +171,21 @@ export default async function RootLayout({
                   <ThemeProvider theme={theme}>
                     {/* 快捷登录弹窗里的注册表单要用到站点信息（验证码冷却），所以站点信息在弹窗外层 */}
                     <SiteInfoProvider initialData={siteInfo}>
-                      {/* 登录后把账号里的界面语言、配色同步到本浏览器（要用站点信息里的可选配色，所以放在这里） */}
-                      <UserPreferenceSync />
-                      {/* 浏览器首选语言与当前页面语言不一致时，空闲后以目标语言弹出轻量切换提示 */}
-                      <DeferredLocaleSuggestToast />
-                      <LoginDialogProvider>
-                        <MusicProvider musicEnabled={Boolean(siteInfo.musicEnabled)}>
-                          <NavProvider>
-                            {children}
-                            {/* 悬浮按钮放在页面内容之后：Tab 顺序先到「跳到正文」与页面本身，最后才是播放器 / 回到顶部 */}
-                            <DeferredFloatingWidgets />
-                          </NavProvider>
-                        </MusicProvider>
-                      </LoginDialogProvider>
+                      <SceneParticlesProvider>
+                        {/* 登录后把账号里的界面语言、配色同步到本浏览器（要用站点信息里的可选配色，所以放在这里） */}
+                        <UserPreferenceSync />
+                        {/* 浏览器首选语言与当前页面语言不一致时，空闲后以目标语言弹出轻量切换提示 */}
+                        <DeferredLocaleSuggestToast />
+                        <LoginDialogProvider>
+                          <MusicProvider musicEnabled={Boolean(siteInfo.musicEnabled)}>
+                            <NavProvider>
+                              {children}
+                              {/* 悬浮按钮放在页面内容之后：Tab 顺序先到「跳到正文」与页面本身，最后才是播放器 / 回到顶部 */}
+                              <DeferredFloatingWidgets />
+                            </NavProvider>
+                          </MusicProvider>
+                        </LoginDialogProvider>
+                      </SceneParticlesProvider>
                     </SiteInfoProvider>
                   </ThemeProvider>
                 </AuthProvider>

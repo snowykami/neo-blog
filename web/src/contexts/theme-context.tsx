@@ -91,14 +91,16 @@ export function ThemeProvider({
     const dated = resolveActiveTheme()
     const resolved = resolvePreviewThemeClient(dated, role ? { role } : null)
     setActiveTheme(resolved.theme)
-    // 预览成具体主题时视为「生效」（管理员就是要看效果），预览「从不使用」则不套
-    const active = Boolean(resolved.theme) && (resolved.override || !readStoredDisabled())
+    // 节日主题开关与管理员预览保持独立：后台切换预览时会先清掉禁用键，之后顶栏手动关闭刷新也保持关闭
+    const active = Boolean(resolved.theme) && !readStoredDisabled()
     setEnabledState(active)
     if (active && resolved.theme?.effect)
       void ensureThemeEffectStyles()
     applyThemeToDocument(active ? resolved.theme : null)
     if (!active)
       clearModeOverride()
+    // 通知 DeviceProvider 按最新的 data-theme-mode 重新解析明暗（解决预览/跨天切节日时明暗不同步）
+    window.dispatchEvent(new Event(THEME_PACK_EVENT))
   }, [role])
 
   // 挂载后（以及登录状态变化后）按本地偏好 + 预览 cookie 对齐一次；服务端渲染阶段默认按「生效」输出

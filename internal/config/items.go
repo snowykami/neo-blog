@@ -42,6 +42,9 @@ var tabs = []Tab{
 // 站点内置的配色方案，对应前端 app/styles 下的主题文件
 var colorSchemes = []string{"blue", "green", "orange", "red", "pink", "rose", "violet", "yellow"}
 
+// 场景粒子模式：关闭、跟随访客实时天气，或常驻指定环境粒子
+var sceneParticleModes = []string{"off", "weather", "snow", "rain", "sleet", "leaves"}
+
 // 各 AI 任务可选的思考强度；空值表示继承模型默认行为
 var aiThinkingModes = []Option{
 	{Value: "", Label: "ai_thinking_mode_default"},
@@ -141,6 +144,10 @@ var sections = []*Section{
 		{Key: "page_background_opacity", Type: TypeFloat, Label: "page_background_opacity", Description: "page_background_opacity_desc", Min: num(0), Max: num(1), Step: 0.05, Default: 1.0, siteInfoPath: path("page_background.opacity")},
 		{Key: "page_background_veil", Type: TypeFloat, Label: "page_background_veil", Description: "page_background_veil_desc", Min: num(0), Max: num(1), Step: 0.05, Default: 0.72, siteInfoPath: path("page_background.veil")},
 		{Key: "page_background_veil_color", Type: TypeColor, Label: "page_background_veil_color", Description: "page_background_veil_color_desc", Default: "", siteInfoPath: path("page_background.veil_color")},
+	}},
+	{Tab: "appearance", Key: "scene_particles", Title: "section_scene_particles", Description: "section_scene_particles_desc", Widget: "scene_particles_preview", Items: []*Item{
+		{Key: "scene_particles_mode", Type: TypeEnum, Label: "scene_particles_mode", Description: "scene_particles_mode_desc", Options: options(sceneParticleModes, "scene_particles_mode_"), Default: "off", siteInfoPath: path("scene_particles.mode")},
+		{Key: "scene_particles_accumulation", Type: TypeBool, Label: "scene_particles_accumulation", Description: "scene_particles_accumulation_desc", Default: true, siteInfoPath: path("scene_particles.accumulation")},
 	}},
 	{Tab: "appearance", Key: "sidebar", Title: "section_sidebar", Description: "section_sidebar_desc", Items: []*Item{
 		// 未配置时前台按默认卡片展示（含旧的嵌入页面配置），由前端组件补全

@@ -10,7 +10,6 @@ import {
   CodeIcon,
   Flower2Icon,
   GiftIcon,
-  GraduationCapIcon,
   HeartIcon,
   LeafIcon,
   MoonIcon,
@@ -86,20 +85,6 @@ function PumpkinGlyph(props: SVGProps<SVGSVGElement>) {
       <path d="M12 5.4c3.6 0 6.6 3 6.6 6.6s-3 6.6-6.6 6.6-6.6-3-6.6-6.6 3-6.6 6.6-6.6Z" />
       <path d="M12 5.4v13.2M8.4 6.8c-1.1 2.9-1.1 7.5 0 10.4M15.6 6.8c1.1 2.9 1.1 7.5 0 10.4" />
       <path d="M12 5.4V3.6a1.2 1.2 0 0 1 1.2-1.2" />
-    </Svg>
-  )
-}
-
-/** 樱花：樱花季 */
-function SakuraGlyph(props: SVGProps<SVGSVGElement>) {
-  return (
-    <Svg {...props}>
-      <circle cx="12" cy="12" r="1.5" />
-      <ellipse cx="12" cy="7" rx="2.3" ry="3.1" />
-      <ellipse cx="12" cy="7" rx="2.3" ry="3.1" transform="rotate(72 12 12)" />
-      <ellipse cx="12" cy="7" rx="2.3" ry="3.1" transform="rotate(144 12 12)" />
-      <ellipse cx="12" cy="7" rx="2.3" ry="3.1" transform="rotate(216 12 12)" />
-      <ellipse cx="12" cy="7" rx="2.3" ry="3.1" transform="rotate(288 12 12)" />
     </Svg>
   )
 }
@@ -234,7 +219,6 @@ export const THEME_ICONS: Record<ThemeIconName, ThemeIconComponent | LucideIcon>
   'mooncake': MooncakeGlyph,
   'zongzi': ZongziGlyph,
   'pumpkin': PumpkinGlyph,
-  'sakura': SakuraGlyph,
   'twin-stars': TwinStarsGlyph,
   'chrysanthemum': ChrysanthemumGlyph,
   'snowflake': SnowflakeIcon,
@@ -244,7 +228,6 @@ export const THEME_ICONS: Record<ThemeIconName, ThemeIconComponent | LucideIcon>
   'balloon': BalloonIcon,
   'gift': GiftIcon,
   'heart': HeartIcon,
-  'graduation-cap': GraduationCapIcon,
   'flower': Flower2Icon,
   'cloud-rain': CloudRainIcon,
   'bat': BatGlyph,

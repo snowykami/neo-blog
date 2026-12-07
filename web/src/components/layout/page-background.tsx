@@ -64,14 +64,19 @@ export function PageBackground() {
   const hasColor = background.enabled && Boolean(background.color)
   // 蒙版颜色单独也能顶一个纯色背景，所以它自己也算「有内容」
   const hasVeilColor = background.enabled && Boolean(background.veilColor)
+  // 只有实际绘制背景层（图片、自定义底色、纯色蒙版或底层槽位）时才铺不透明底色，
+  // 否则保持透明，避免把 body 上的节日主题氛围渐变（--theme-overlay-*）盖死
+  const needsSolidBackdrop = hasImage || hasColor || hasVeilColor || Boolean(slots.base)
 
-  if (!hasImage && !hasColor && !hasVeilColor && !showDecor && !hasSlots)
+  if (!needsSolidBackdrop && !showDecor && !hasSlots)
     return null
 
   return (
     <div aria-hidden className="pb-root">
-      {/* 底色：缺省用主题的 --background，因此明暗切换与节日配色变化都会自动跟随 */}
-      <div className="pb-color" style={hasColor ? { background: background.color } : undefined} />
+      {/* 底色：仅在需要承托背景图/蒙版时渲染，缺省跟随主题 --background */}
+      {needsSolidBackdrop && (
+        <div className="pb-color" style={hasColor ? { background: background.color } : undefined} />
+      )}
 
       {/* 任意内容：最底层，遮在底色之上、背景图之下（渐变 div、色块、视频等） */}
       {slots.base && <div className="pb-slot-base">{slots.base}</div>}

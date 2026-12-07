@@ -1,7 +1,6 @@
 import type { ThemeDefinition } from './types'
 import { CHINESE_FESTIVAL_THEMES } from './builtin/chinese'
 import { INTERNATIONAL_THEMES } from './builtin/international'
-import { SEASONAL_THEMES } from './builtin/seasonal'
 import { resolveScheduledTheme } from './triggers'
 
 /**
@@ -18,7 +17,6 @@ import { resolveScheduledTheme } from './triggers'
 export const BUILTIN_THEMES: ThemeDefinition[] = [
   ...CHINESE_FESTIVAL_THEMES,
   ...INTERNATIONAL_THEMES,
-  ...SEASONAL_THEMES,
 ]
 
 /** 内置主题表：按 id 索引，便于后台预览或按 id 指定主题 */
@@ -40,12 +38,14 @@ export { isWithinRange, matchesSchedule, resolveScheduledTheme } from './trigger
 // 校验 schema（parseThemeDefinition / themeDefinitionSchema）在 ./schema，需要时直接从那里引用：
 // 入口被根布局用到，从这里再导出会把 zod 带进所有页面的首屏包
 export {
+  SCENE_PARTICLE_KINDS,
   THEME_EFFECTS,
   THEME_ICON_SLOTS,
 } from './types'
 export type {
   MonthDay,
   MonthDayRange,
+  SceneParticleKind,
   ThemeDefinition,
   ThemeEffect,
   ThemeIconName,

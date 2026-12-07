@@ -21,7 +21,6 @@ export const CHINESE_FESTIVAL_THEMES: ThemeDefinition[] = [
       primaryImage: 'linear-gradient(160deg, oklch(0.92 0.12 85 / 0.35), transparent 58%)',
     },
     effect: 'lantern',
-    mode: 'dark',
     icons: { like: 'lantern', comment: 'dumpling', view: 'plum-blossom', pin: 'firework', share: 'sparkles' },
     decorLeft: [
       { glyph: 'lantern', size: 92, x: 48, y: 14, rotate: -7 },
@@ -48,7 +47,6 @@ export const CHINESE_FESTIVAL_THEMES: ThemeDefinition[] = [
       overlayDark: 'radial-gradient(70% 50% at 50% -12%, oklch(0.62 0.15 72 / 0.3), transparent 74%)',
     },
     effect: 'lantern',
-    mode: 'dark',
     icons: { like: 'lantern', comment: 'dumpling', view: 'plum-blossom', pin: 'lantern', share: 'sparkles' },
     decorLeft: [
       { glyph: 'lantern', size: 88, x: 46, y: 18, rotate: -6 },
@@ -72,7 +70,6 @@ export const CHINESE_FESTIVAL_THEMES: ThemeDefinition[] = [
       overlay: 'radial-gradient(58% 40% at 50% -8%, oklch(0.74 0.13 150 / 0.2), transparent 72%), radial-gradient(40% 30% at 0% 100%, oklch(0.78 0.09 210 / 0.14), transparent 72%)',
       overlayDark: 'radial-gradient(58% 40% at 50% -8%, oklch(0.55 0.13 150 / 0.28), transparent 72%), radial-gradient(40% 30% at 0% 100%, oklch(0.6 0.1 210 / 0.18), transparent 72%)',
     },
-    mode: 'light',
     icons: { like: 'zongzi', comment: 'leaf', view: 'cloud-rain', pin: 'zongzi', share: 'sparkles' },
     decorLeft: [
       { glyph: 'zongzi', size: 78, x: 48, y: 26, rotate: -6 },
@@ -97,7 +94,6 @@ export const CHINESE_FESTIVAL_THEMES: ThemeDefinition[] = [
       overlayDark: 'radial-gradient(80% 55% at 12% -10%, oklch(0.55 0.15 330 / 0.28), transparent 72%), radial-gradient(70% 50% at 92% -6%, oklch(0.52 0.14 285 / 0.26), transparent 72%)',
     },
     effect: 'stars',
-    mode: 'dark',
     icons: { like: 'twin-stars', comment: 'magpie', view: 'star', pin: 'heart', share: 'sparkles' },
     decorLeft: [
       { glyph: 'heart', size: 62, x: 46, y: 22, rotate: -10, opacity: 0.95 },
@@ -136,10 +132,10 @@ export const CHINESE_FESTIVAL_THEMES: ThemeDefinition[] = [
     ],
     builtin: true,
   },
-  // 九月初八 ~ 初十：菊黄，暖而不艳
+  // 九月初八 ~ 初十：菊黄 + 秋日落叶粒子，暖而不艳
   {
     id: 'double-ninth',
-    priority: 55,
+    priority: 58,
     schedule: { lunar: [[9, 8], [9, 10]] },
     tokens: {
       hue: 50,
@@ -149,7 +145,7 @@ export const CHINESE_FESTIVAL_THEMES: ThemeDefinition[] = [
       overlay: 'radial-gradient(66% 46% at 50% -10%, oklch(0.84 0.13 70 / 0.2), transparent 72%)',
       overlayDark: 'radial-gradient(66% 46% at 50% -10%, oklch(0.6 0.13 68 / 0.26), transparent 72%)',
     },
-    mode: 'light',
+    particle: 'leaves',
     icons: { like: 'chrysanthemum', comment: 'flower', view: 'leaf', pin: 'star', share: 'sparkles' },
     decorLeft: [
       { glyph: 'daisy', size: 92, x: 47, y: 26, rotate: -6 },
@@ -160,10 +156,10 @@ export const CHINESE_FESTIVAL_THEMES: ThemeDefinition[] = [
     ],
     builtin: true,
   },
-  // 4/4 ~ 4/6：清明是节气不是农历日期，用固定公历窗口近似；配色刻意素雅，不做喜庆装饰
+  // 4/4 ~ 4/6：清明是节气不是农历日期，用固定公历窗口近似；配色刻意素雅 + 细雨场景粒子，不做喜庆装饰
   {
     id: 'qingming',
-    priority: 40,
+    priority: 50,
     schedule: { solar: [[4, 4], [4, 6]] },
     tokens: {
       hue: 165,
@@ -173,7 +169,7 @@ export const CHINESE_FESTIVAL_THEMES: ThemeDefinition[] = [
       overlay: 'radial-gradient(90% 60% at 50% -14%, oklch(0.86 0.05 175 / 0.2), transparent 74%)',
       overlayDark: 'radial-gradient(90% 60% at 50% -14%, oklch(0.55 0.05 175 / 0.24), transparent 74%)',
     },
-    mode: 'light',
+    particle: 'rain',
     icons: { like: 'cloud-rain', comment: 'leaf', view: 'flower', pin: 'leaf', share: 'sparkles' },
     builtin: true,
   },

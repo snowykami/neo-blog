@@ -323,12 +323,14 @@ html[data-console] body::after {
 }
 
 /* ---------------------------------------------------------------------------
- * 主题包（节日 / 季节性 / 将来用户自定义）：把 html 上注入的 --theme-* 原料
- * 映射到既有 token。`html[data-theme]` 比 `[data-user-color]` 与 `.dark` 特异性高，
- * 因此主题优先于用户选择的配色方案；关闭主题只需移除 data-theme 属性即可整体回退。
+ * 主题包（节日 / 将来用户自定义）：把 html 上注入的 --theme-* 原料
+ * 映射到既有 token。同时覆盖亮色与暗色（`html.dark[data-theme]` 特异性 0,2,1 高于
+ * `.dark[data-user-color='...']` 的 0,2,0），确保暗色下节日主色不被用户配色覆盖；
+ * 关闭主题只需移除 data-theme 属性即可整体回退。
  * 主题不提供任何尺寸 / 圆角 / 布局变量，所以不可能改变界面形状。
  * ------------------------------------------------------------------------- */
-html[data-theme] {
+html[data-theme],
+html.dark[data-theme] {
   --hue: var(--theme-hue);
   --chroma: var(--theme-chroma, 0.16);
   --chroma-dark: var(--theme-chroma, 0.14);

@@ -1,6 +1,6 @@
 import type { ThemeDefinition } from './types'
 import { z } from 'zod'
-import { THEME_DECOR_GLYPHS, THEME_EFFECTS, THEME_ICON_NAMES, THEME_ICON_SLOTS, THEME_MODES } from './types'
+import { SCENE_PARTICLE_KINDS, THEME_DECOR_GLYPHS, THEME_EFFECTS, THEME_ICON_NAMES, THEME_ICON_SLOTS, THEME_MODES } from './types'
 
 /**
  * 主题数据的校验 schema：只在需要校验外部来源（后台 / 本地存储 / 接口）的主题时引用。
@@ -53,6 +53,7 @@ export const themeDefinitionSchema = z.object({
   schedule: scheduleSchema.optional(),
   tokens: tokensSchema,
   effect: z.enum(THEME_EFFECTS).optional(),
+  particle: z.enum(SCENE_PARTICLE_KINDS).optional(),
   mode: z.enum(THEME_MODES).optional(),
   icons: iconSlotSchema.optional(),
   decorLeft: decorSchema.optional(),
