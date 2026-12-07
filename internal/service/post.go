@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/sirupsen/logrus"
 	"github.com/snowykami/neo-blog/internal/config"
@@ -268,6 +269,133 @@ func (p *PostService) getPublicPost(slugOrId string) (*dto.PostDto, *errs.Servic
 	postDto.DraftVersion = 0
 	postDto.HasDraft = false
 	return postDto, nil
+}
+
+// maxRandomExcludeIDs 单次请求最多排除的会话已看文章数，防止恶意构造超大查询参数
+const maxRandomExcludeIDs = 100
+
+// estimatePostReadMinutes 根据已发布正文粗略估算阅读时间（分钟），剥离 HTML 标签后按 CJK 350 字/分 + 英文 200 词/分计算
+func estimatePostReadMinutes(content string) int {
+	if content == "" {
+		return 1
+	}
+	var cjkCount, wordCount int
+	inTag := false
+	inWord := false
+	for _, r := range content {
+		if r == '<' {
+			inTag = true
+			inWord = false
+			continue
+		}
+		if r == '>' {
+			inTag = false
+			continue
+		}
+		if inTag {
+			continue
+		}
+		if unicode.Is(unicode.Han, r) || unicode.Is(unicode.Hiragana, r) || unicode.Is(unicode.Katakana, r) || unicode.Is(unicode.Hangul, r) {
+			cjkCount++
+			inWord = false
+		} else if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			if !inWord {
+				wordCount++
+				inWord = true
+			}
+		} else {
+			inWord = false
+		}
+	}
+	minutes := float64(cjkCount)/350.0 + float64(wordCount)/200.0
+	if minutes < 1 {
+		return 1
+	}
+	return int(math.Ceil(minutes))
+}
+
+// GetRandomPostSlots 获取随机三槽漫游卡片与站内真实标题池（只含公开已发布文章，不返回正文与草稿）
+func (p *PostService) GetRandomPostSlots(ctx context.Context, req *dto.RandomPostSlotsReq) (*dto.RandomPostSlotsResp, *errs.ServiceError) {
+	if req == nil {
+		req = &dto.RandomPostSlotsReq{}
+	}
+	mode := strings.TrimSpace(strings.ToLower(req.Mode))
+	switch mode {
+	case "", "all", "vintage", "popular":
+	default:
+		mode = "all"
+	}
+	categorySlug := strings.TrimSpace(req.Category)
+
+	var excludeIDs []uint
+	if raw := strings.TrimSpace(req.Exclude); raw != "" {
+		seen := make(map[uint]struct{})
+		for _, part := range strings.Split(raw, ",") {
+			if len(excludeIDs) >= maxRandomExcludeIDs {
+				break
+			}
+			part = strings.TrimSpace(part)
+			if part == "" {
+				continue
+			}
+			v, err := strconv.ParseUint(part, 10, strconv.IntSize)
+			if err != nil || v == 0 {
+				continue
+			}
+			id := uint(v)
+			if _, ok := seen[id]; ok {
+				continue
+			}
+			seen[id] = struct{}{}
+			excludeIDs = append(excludeIDs, id)
+		}
+	}
+
+	result, err := repo.Post.GetRandomPublicPostSlots(mode, categorySlug, excludeIDs)
+	if err != nil {
+		return nil, errs.Internal("failed_to_get_target", err).WithResource("post")
+	}
+
+	picks := make([]dto.RandomPostSlotItemDto, 0, len(result.Picks))
+	for _, pick := range result.Picks {
+		post := pick.Post
+		var catDto *dto.CategoryDto
+		if post.Category != nil {
+			catDto = post.Category.ToDto()
+		}
+		labels := make([]dto.LabelDto, 0, len(post.Labels))
+		for _, l := range post.Labels {
+			labels = append(labels, l.ToDto())
+		}
+		picks = append(picks, dto.RandomPostSlotItemDto{
+			Slot:         pick.Slot,
+			ID:           post.ID,
+			Slug:         post.Slug,
+			Title:        post.Title,
+			Description:  post.Description,
+			Excerpt:      post.Excerpt,
+			Cover:        post.Cover,
+			Category:     catDto,
+			Labels:       labels,
+			CreatedAt:    post.CreatedAt,
+			ViewCount:    LivePostViewCount(post.ID, post.ViewCount),
+			LikeCount:    post.LikeCount,
+			CommentCount: post.CommentCount,
+			ReadMinutes:  estimatePostReadMinutes(post.Content),
+		})
+	}
+
+	resp := &dto.RandomPostSlotsResp{
+		Picks:      picks,
+		ReelTitles: result.ReelTitles,
+		ReelIDs:    result.ReelIDs,
+		Total:      result.Total,
+		RoundReset: result.RoundReset,
+	}
+	if resp.ReelTitles == nil {
+		resp.ReelTitles = []string{}
+	}
+	return resp, nil
 }
 
 // GetRandomPost 随机读取一篇公开已发布文章（含作者、分类、标签、协作者完整关联，不带草稿；空库或仅私密/草稿时返回 404）

@@ -206,3 +206,42 @@ type PostNeighborsResp struct {
 	Next    *PostNeighborItemDto  `json:"next"`
 	Related []PostNeighborItemDto `json:"related"`
 }
+
+// RandomPostSlotsReq 随机三槽漫游查询参数
+type RandomPostSlotsReq struct {
+	// Exclude 逗号分隔的本次会话已抽文章 ID（防连续撞车，最多取前 100 个）
+	Exclude string `query:"exclude"`
+	// Mode 抽选模式：all（热门 + 考古 + 邂逅三槽策展，默认）/ vintage（只抽较早文章）/ popular（只抽高热度文章）
+	Mode string `query:"mode"`
+	// Category 可选分类 slug，限定在该分类内抽选
+	Category string `query:"category"`
+	// Lang 可选展示语言，存在对应译文时叠加标题、简介与摘要
+	Lang string `query:"lang"`
+}
+
+// RandomPostSlotItemDto 随机三槽漫游单槽卡片：不含正文与草稿，仅含前台展示所需的精简公开字段
+type RandomPostSlotItemDto struct {
+	CreatedAt    time.Time    `json:"created_at"`
+	Slug         *string      `json:"slug"`
+	Category     *CategoryDto `json:"category"`
+	Slot         string       `json:"slot"` // popular（读者常翻） / vintage（尘封考古） / serendipity（意外邂逅）
+	Title        string       `json:"title"`
+	Description  string       `json:"description"`
+	Excerpt      string       `json:"excerpt"`
+	Cover        string       `json:"cover"`
+	Labels       []LabelDto   `json:"labels"`
+	ID           uint         `json:"id"`
+	ViewCount    uint64       `json:"view_count"`
+	LikeCount    uint64       `json:"like_count"`
+	CommentCount uint64       `json:"comment_count"`
+	ReadMinutes  int          `json:"read_minutes"`
+}
+
+// RandomPostSlotsResp 随机三槽漫游响应
+type RandomPostSlotsResp struct {
+	Picks      []RandomPostSlotItemDto `json:"picks"`
+	ReelTitles []string                `json:"reel_titles"` // 站内真实公开文章标题（供老虎机滚轮飞掠）
+	ReelIDs    []uint                  `json:"-"`           // 内部对齐 reel_titles 的文章 ID，用于叠加多语言译文
+	Total      uint64                  `json:"total"`       // 当前筛选池内的公开文章总数
+	RoundReset bool                    `json:"round_reset"` // 排除已看后不足一轮而触发重置洗牌时为 true
+}

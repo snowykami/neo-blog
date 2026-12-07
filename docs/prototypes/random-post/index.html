@@ -1,0 +1,2087 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>neo-blog 随机体验原型 · 真实主页 UI/UX 基准版</title>
+<style>
+  /* ==========================================================================
+   * 1. 严格对齐 web/src/app/globals.css 设计 Token 与布局尺寸
+   * ======================================================================== */
+  :root {
+    --hue: 255;
+    --chroma: 0.185;
+    --chroma-dark: 0.14;
+    --primary-l: 0.56;
+    --primary-l-dark: 0.75;
+    --radius: 0.625rem;
+    --page-w: 75rem;       /* 1200px */
+    --sidebar-w: 17.5rem;  /* 280px */
+    --nav-h: 4.5rem;       /* 72px */
+    color-scheme: light;
+
+    --background: oklch(0.955 0.01 var(--hue));
+    --foreground: oklch(0.22 0.02 var(--hue));
+    --card: oklch(1 0 0);
+    --card-foreground: var(--foreground);
+    --card-pinned: oklch(0.985 0.014 var(--hue));
+    --popover: oklch(1 0 0);
+    --popover-foreground: var(--foreground);
+    --primary: oklch(var(--primary-l) var(--chroma) var(--hue));
+    --primary-foreground: oklch(1 0 0);
+    --primary-soft: color-mix(in oklch, var(--primary) 12%, transparent);
+    --primary-active: color-mix(in oklch, var(--primary) 80%, transparent);
+    --secondary: oklch(0.955 0.022 var(--hue));
+    --secondary-hover: oklch(0.91 0.032 var(--hue));
+    --secondary-active: oklch(0.86 0.04 var(--hue));
+    --secondary-foreground: oklch(calc(var(--primary-l) - 0.05) calc(var(--chroma) * 0.9) var(--hue));
+    --muted: oklch(0.95 0.01 var(--hue));
+    --muted-foreground: oklch(0.5 0.02 var(--hue));
+    --post-summary-fg: oklch(0.445 0.015 var(--hue));
+    --border: oklch(0.9 0.01 var(--hue));
+    --surface-shadow:
+      0px 0px 0px 1px rgba(15, 23, 42, 0.05),
+      0px 4px 12px -2px rgba(15, 23, 42, 0.06);
+    --surface-shadow-scrolled:
+      0px 0px 0px 1px rgba(15, 23, 42, 0.065),
+      0px 10px 24px -4px rgba(15, 23, 42, 0.1);
+    --overlay-shadow:
+      0 2.8px 2.2px rgb(0 0 0 / 0.034),
+      0 6.7px 5.3px rgb(0 0 0 / 0.048),
+      0 12.5px 10px rgb(0 0 0 / 0.06),
+      0 22.3px 17.9px rgb(0 0 0 / 0.072),
+      0 41.8px 33.4px rgb(0 0 0 / 0.086);
+
+    --spring: cubic-bezier(0.22, 1.24, 0.36, 1);
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  html.dark {
+    color-scheme: dark;
+    --background: oklch(0.16 0.014 var(--hue));
+    --foreground: oklch(0.93 0.01 var(--hue));
+    --card: oklch(0.23 0.015 var(--hue));
+    --card-foreground: var(--foreground);
+    --card-pinned: oklch(0.25 0.02 var(--hue));
+    --popover: oklch(0.23 0.015 var(--hue));
+    --popover-foreground: var(--foreground);
+    --primary: oklch(var(--primary-l-dark) var(--chroma-dark) var(--hue));
+    --primary-foreground: oklch(0.2 0.03 var(--hue));
+    --primary-soft: color-mix(in oklch, var(--primary) 15%, transparent);
+    --secondary: oklch(0.33 0.035 var(--hue));
+    --secondary-hover: oklch(0.39 0.042 var(--hue));
+    --secondary-active: oklch(0.35 0.04 var(--hue));
+    --secondary-foreground: oklch(0.85 0.08 var(--hue));
+    --muted: oklch(0.27 0.015 var(--hue));
+    --muted-foreground: oklch(0.7 0.015 var(--hue));
+    --post-summary-fg: oklch(0.78 0.012 var(--hue));
+    --border: oklch(1 0 0 / 10%);
+    --surface-shadow:
+      0px 0px 0px 1px rgba(255, 255, 255, 0.065),
+      0px 6px 16px -4px rgba(0, 0, 0, 0.36);
+    --surface-shadow-scrolled:
+      0px 0px 0px 1px rgba(255, 255, 255, 0.095),
+      0px 12px 24px -6px rgba(0, 0, 0, 0.5);
+    --overlay-shadow: 0 24px 48px -12px rgb(0 0 0 / 0.65);
+  }
+
+  * { box-sizing: border-box; }
+  html { scrollbar-gutter: stable; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--background);
+    color: var(--foreground);
+    font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-autospace: normal;
+    padding-bottom: 84px; /* 为底部悬浮原型控制器预留空间 */
+  }
+  button { font: inherit; color: inherit; cursor: pointer; border: none; background: none; }
+  button:focus-visible { outline: 2px solid color-mix(in oklch, var(--primary) 50%, transparent); outline-offset: 2px; }
+  a { color: inherit; text-decoration: none; }
+
+  .surface-card {
+    background: var(--card);
+    border-radius: 1rem; /* rounded-2xl */
+    box-shadow: var(--surface-shadow);
+  }
+
+  /* 区块标题：严格复刻 site-shell.tsx 的 SectionTitle（左侧 4×16px 主色竖条） */
+  .section-title {
+    position: relative;
+    padding-left: 1rem;
+    font-weight: 700;
+    color: color-mix(in oklch, var(--foreground) 90%, transparent);
+    margin: 0;
+  }
+  .section-title::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 4px;
+    height: 16px;
+    border-radius: 6px;
+    background: var(--primary);
+  }
+
+  /* ==========================================================================
+   * 2. 严格还原 SiteHeader + Navbar（max-w-75rem, h-4.5rem, rounded-b-2xl）
+   * ======================================================================== */
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    width: 100%;
+    max-width: var(--page-w);
+    margin: 0 auto;
+    padding: 0 1rem;
+  }
+  @media (max-width: 767px) { .site-header { padding: 0 0.75rem; } }
+
+  .navbar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: var(--nav-h);
+    width: 100%;
+    border-radius: 0 0 1rem 1rem;
+    background: var(--card);
+    padding: 0 1rem;
+    box-shadow: var(--surface-shadow);
+    transition: box-shadow 200ms ease;
+    position: relative;
+  }
+  .navbar.scrolled { box-shadow: var(--surface-shadow-scrolled); }
+
+  /* 左侧：TopbarIsland（真实位置在最左侧，flex-1 与右侧等分保证主菜单绝对居中） */
+  .nav-left {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    flex: 1;
+    position: relative;
+  }
+  .site-brand-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.35rem 0.6rem;
+    border-radius: 0.6rem;
+    font-weight: 700;
+    font-size: 1rem;
+    letter-spacing: -0.015em;
+    color: var(--foreground);
+    transition: background-color 150ms ease, color 150ms ease;
+    white-space: nowrap;
+  }
+  .site-brand-link:hover { background: var(--primary-soft); color: var(--primary); }
+  .site-brand-mark {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: linear-gradient(135deg, var(--primary), oklch(0.68 0.16 calc(var(--hue) + 34)));
+    color: #fff; font-size: 13px; font-weight: 800;
+    display: grid; place-items: center; flex-shrink: 0;
+  }
+
+  /* 真实 TopbarIsland 胶囊（位于左侧，h-9 = 36px，bg-neutral-950，Popover align="start"） */
+  .topbar-island-wrap {
+    position: relative;
+    margin-left: 0.5rem;
+    display: flex;
+    align-items: center;
+  }
+  .island-capsule {
+    height: 36px;
+    min-width: 36px;
+    padding: 0 11px;
+    border-radius: 999px;
+    background: #0a0a0a;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
+    transition: transform 200ms var(--spring), box-shadow 200ms ease, opacity 140ms ease;
+    white-space: nowrap;
+    max-width: 240px;
+  }
+  .island-capsule:hover { transform: scale(1.02); }
+  .island-capsule.hidden-by-panel { opacity: 0; pointer-events: none; }
+  .island-weather-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #38bdf8; box-shadow: 0 0 8px #38bdf8;
+    flex-shrink: 0;
+  }
+
+  /* 真实 TopbarIsland 展开 Popover：align="start"，sideOffset=-36（盖在左侧胶囊上原地长大，宽 22rem = 352px） */
+  .island-popover {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: min(22rem, calc(100vw - 1.5rem)); /* 严格对齐 topbar-island.tsx L794 */
+    border-radius: 2rem; /* rounded-[2rem] = 32px */
+    background: #0a0a0a;
+    color: #fff;
+    padding: 16px;
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.12),
+      0 22px 48px -10px rgba(0, 0, 0, 0.55);
+    z-index: 60;
+    transform-origin: top left;
+    opacity: 0;
+    visibility: hidden;
+    transform: scale(0.84) translateY(-4px);
+    transition: opacity 200ms ease, transform 340ms var(--spring), visibility 200ms;
+  }
+  .island-popover.open {
+    opacity: 1;
+    visibility: visible;
+    transform: scale(1) translateY(0);
+  }
+  /* 宽三槽测试（故意对比宽面板在左侧展开的效果） */
+  .island-popover.wide-test {
+    width: min(35rem, calc(100vw - 1.5rem));
+  }
+
+  /* 中间：主菜单（绝对居中，严格对齐 NavMenuCenter） */
+  .nav-center {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    flex-shrink: 0;
+  }
+  @media (max-width: 767px) { .nav-center { display: none; } }
+
+  .nav-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2.75rem; /* h-11 */
+    padding: 0 1rem;
+    border-radius: 0.5rem;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: color-mix(in oklch, var(--foreground) 75%, transparent);
+    transition: color 150ms ease, background-color 150ms ease, transform 120ms ease;
+  }
+  .nav-item:hover, .nav-item.open {
+    background: var(--primary-soft);
+    color: var(--primary);
+  }
+  .nav-item:active { transform: scale(0.97); }
+  .nav-item.active {
+    background: var(--primary-soft);
+    color: var(--secondary-foreground);
+    font-weight: 600;
+  }
+
+  .nav-menu-wrap { position: relative; }
+  .nav-dropdown {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%) translateY(-6px) scale(0.97);
+    width: 176px;
+    padding: 6px;
+    border-radius: 0.75rem; /* rounded-xl */
+    background: var(--popover);
+    border: 1px solid var(--border);
+    box-shadow: var(--overlay-shadow);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 150ms ease, transform 180ms var(--ease-out), visibility 150ms;
+    z-index: 55;
+  }
+  .nav-menu-wrap.open .nav-dropdown {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+  .nav-drop-btn {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 13.5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--foreground);
+    transition: background-color 130ms ease, color 130ms ease;
+  }
+  .nav-drop-btn:hover { background: var(--primary-soft); color: var(--primary); }
+  .nav-drop-btn.active { background: var(--primary-soft); color: var(--secondary-foreground); font-weight: 600; }
+  .nav-drop-left { display: inline-flex; align-items: center; gap: 8px; }
+  .nav-drop-tag {
+    font-size: 10.5px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-weight: 600;
+  }
+
+  /* 右侧：图标按钮区（搜索、明暗、配色、头像） */
+  .nav-right {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+  }
+  .nav-icon-btn {
+    width: 40px; height: 40px;
+    border-radius: 0.5rem;
+    display: inline-flex; align-items: center; justify-content: center;
+    color: color-mix(in oklch, var(--foreground) 75%, transparent);
+    transition: background-color 150ms ease, color 150ms ease, transform 120ms ease;
+    position: relative;
+  }
+  .nav-icon-btn:hover { background: var(--primary-soft); color: var(--primary); }
+  .nav-icon-btn:active { transform: scale(0.95); }
+  .nav-avatar {
+    width: 28px; height: 28px; border-radius: 999px;
+    background: var(--secondary); color: var(--secondary-foreground);
+    font-size: 12px; font-weight: 700; display: grid; place-items: center;
+  }
+
+  /* 配色切换弹层 */
+  .hue-popover {
+    position: absolute; top: calc(100% + 8px); right: 0;
+    padding: 10px 12px; border-radius: 14px;
+    background: var(--popover); border: 1px solid var(--border);
+    box-shadow: var(--overlay-shadow);
+    display: none; gap: 8px; align-items: center; z-index: 60;
+  }
+  .hue-popover.open { display: flex; }
+  .hue-swatch {
+    width: 20px; height: 20px; border-radius: 50%;
+    border: 2px solid transparent; transition: transform 140ms ease;
+  }
+  .hue-swatch:hover { transform: scale(1.15); }
+  .hue-swatch.active { border-color: var(--foreground); transform: scale(1.1); }
+
+  /* ==========================================================================
+   * 3. 严格还原 SiteShell 两栏主体 + Fuwari 风格 PostList + BlogSidebar
+   * ======================================================================== */
+  .site-shell {
+    width: 100%;
+    max-width: var(--page-w);
+    margin: 0 auto;
+    padding: 1.75rem 1rem 2rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--sidebar-w);
+    gap: 1rem;
+    align-items: start;
+  }
+  .site-shell.single-col {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 60rem;
+  }
+  @media (max-width: 1023px) {
+    .site-shell { grid-template-columns: minmax(0, 1fr); padding: 1.25rem 0.75rem; }
+  }
+
+  .main-col { display: grid; gap: 1rem; min-width: 0; }
+  .sidebar-col {
+    display: grid; gap: 1rem; min-width: 0;
+    position: sticky; top: calc(var(--nav-h) + 1rem);
+  }
+  @media (max-width: 1023px) { .sidebar-col { position: static; } }
+
+  /* 首页列表头部（SectionTitle + 最新/最热 ToggleGroup） */
+  .home-list-header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 0.75rem; padding: 0 0.5rem; flex-wrap: wrap;
+  }
+  .home-list-title-wrap { display: flex; align-items: center; gap: 0.5rem; }
+  .home-count { font-size: 0.875rem; font-weight: 500; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+  .sort-toggle {
+    display: inline-flex; gap: 4px; padding: 4px;
+    border-radius: 0.5rem; background: var(--card); box-shadow: var(--surface-shadow);
+  }
+  .sort-btn {
+    height: 36px; padding: 0 12px; border-radius: 6px; font-size: 13.5px;
+    color: var(--muted-foreground); display: inline-flex; align-items: center; gap: 6px;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+  .sort-btn:hover { color: var(--foreground); }
+  .sort-btn.active {
+    background: var(--primary-soft); color: var(--secondary-foreground); font-weight: 600;
+  }
+
+  /* 严格还原 PostList 卡片（参考 Fuwari：左侧标题主色竖条 + PostMeta 色块图标 + 右侧 28% 封面或 52px 进入条带） */
+  .post-list { display: grid; gap: 1rem; }
+  .post-card {
+    position: relative;
+    overflow: clip;
+    border-radius: 1rem;
+    background: var(--card);
+    box-shadow: var(--surface-shadow);
+    display: flex;
+    flex-direction: column;
+    padding: 1.5rem 5.5rem 1.25rem 2.25rem;
+    cursor: pointer;
+    transition: transform 160ms ease;
+  }
+  .post-card.pinned { background: var(--card-pinned); }
+  .post-card.has-cover { padding-right: calc(28% + 2.75rem); }
+  @media (max-width: 767px) {
+    .post-card, .post-card.has-cover { padding: 1.25rem 1.25rem 1rem; }
+  }
+
+  .pinned-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 8px; border-radius: 6px; margin-bottom: 0.5rem; width: fit-content;
+    font-size: 12px; font-weight: 600;
+    background: var(--primary-soft); color: var(--secondary-foreground);
+  }
+
+  .post-title {
+    margin: 0 0 0.75rem;
+    font-size: 1.4rem;
+    line-height: 1.35;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    color: var(--card-foreground);
+    position: relative;
+    transition: color 150ms ease;
+  }
+  .post-title::before {
+    content: "";
+    position: absolute;
+    left: -1.125rem;
+    top: 0.375rem;
+    width: 4px;
+    height: 1.25rem;
+    border-radius: 6px;
+    background: var(--primary);
+  }
+  @media (max-width: 767px) { .post-title::before { display: none; } .post-title { font-size: 1.2rem; } }
+  .post-title-chev {
+    display: inline-block; margin-left: 4px; color: var(--primary);
+    opacity: 0; transition: opacity 150ms ease;
+  }
+  .post-card:hover .post-title { color: var(--primary); }
+  .post-card:hover .post-title-chev { opacity: 1; }
+
+  /* 严格还原 PostMeta：28×28 bg-secondary 圆角图标块 */
+  .post-meta-row {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem;
+    margin-bottom: 0.75rem; font-size: 0.875rem; font-weight: 500; color: var(--muted-foreground);
+  }
+  .meta-unit { display: inline-flex; align-items: center; gap: 0.45rem; }
+  .meta-icon-box {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: var(--secondary); color: var(--secondary-foreground);
+    display: inline-flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0;
+  }
+  .meta-avatar {
+    width: 28px; height: 28px; border-radius: 999px;
+    background: linear-gradient(135deg, var(--primary), oklch(0.68 0.16 calc(var(--hue) + 34)));
+    color: #fff; font-size: 12px; font-weight: 700;
+    display: inline-grid; place-items: center; flex-shrink: 0;
+  }
+  .post-summary {
+    margin: 0 0 0.75rem; font-size: 0.875rem; line-height: 1.62;
+    color: var(--post-summary-fg);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .post-metrics {
+    display: flex; align-items: center; gap: 0.6rem;
+    font-size: 0.75rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums;
+  }
+  .metric-sep { color: var(--border); }
+
+  /* 右侧视觉槽位：有封面(28%) / 无封面(52px 柔和主色进入块) */
+  .post-cover-slot {
+    position: absolute; top: 0.875rem; bottom: 0.875rem; right: 0.875rem; width: 28%;
+    border-radius: 0.75rem; overflow: hidden; pointer-events: none;
+  }
+  .post-cover-slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .post-cover-overlay {
+    position: absolute; inset: 0; background: rgb(0 0 0 / 0.36); opacity: 0;
+    display: grid; place-items: center; color: #fff; font-size: 28px; font-weight: 300;
+    transition: opacity 160ms ease;
+  }
+  .post-card:hover .post-cover-overlay { opacity: 0.82; }
+  @media (max-width: 767px) {
+    .post-cover-slot { position: relative; inset: auto; width: 100%; height: 150px; order: -1; margin-bottom: 1rem; }
+  }
+
+  .post-enter-slot {
+    position: absolute; top: 0.875rem; bottom: 0.875rem; right: 0.875rem; width: 3.25rem;
+    border-radius: 0.75rem; background: var(--secondary); color: var(--secondary-foreground);
+    display: flex; align-items: center; justify-content: center; font-size: 24px;
+    transition: background-color 150ms ease, color 150ms ease; pointer-events: none;
+  }
+  .post-card:hover .post-enter-slot { background: var(--secondary-hover); color: var(--primary); }
+  @media (max-width: 767px) { .post-enter-slot { display: none; } }
+
+  /* 严格还原右侧栏 BlogSidebar（关于我 + 热门文章 + 标签云） */
+  .sidebar-card { padding: 1rem; }
+  .about-banner {
+    width: 100%; aspect-ratio: 2/1; border-radius: 0.75rem; overflow: hidden;
+    background: linear-gradient(135deg, oklch(0.45 0.14 var(--hue)), oklch(0.65 0.14 calc(var(--hue) + 38)));
+  }
+  .about-avatar {
+    width: 76px; height: 76px; border-radius: 999px; margin: -38px auto 10px;
+    background: var(--secondary); color: var(--secondary-foreground);
+    border: 4px solid var(--card); font-size: 24px; font-weight: 800;
+    display: grid; place-items: center; position: relative;
+  }
+  .about-bar { width: 20px; height: 4px; border-radius: 999px; background: var(--primary); margin: 6px auto 8px; }
+  .about-links { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
+  .about-link-btn {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: var(--primary-soft); color: var(--primary);
+    display: grid; place-items: center; font-size: 14px;
+    transition: background-color 140ms ease, transform 120ms ease;
+  }
+  .about-link-btn:hover { background: color-mix(in oklch, var(--primary) 20%, transparent); transform: translateY(-1px); }
+
+  .side-post-list { margin-top: 12px; display: grid; gap: 6px; }
+  .side-post-item {
+    padding: 7px 8px; border-radius: 8px; text-align: left; width: 100%;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+  .side-post-item:hover { background: var(--secondary); color: var(--primary); }
+  .side-post-title {
+    font-size: 13px; font-weight: 500; line-height: 1.4;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .side-post-meta { font-size: 11.5px; color: var(--muted-foreground); margin-top: 2px; }
+
+  .tag-cloud { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag-cloud-item {
+    padding: 4px 10px; border-radius: 8px; font-size: 12.5px;
+    background: var(--secondary); color: var(--secondary-foreground);
+    transition: background-color 140ms ease;
+  }
+  .tag-cloud-item:hover { background: var(--secondary-hover); }
+
+  /* ==========================================================================
+   * 4. 通用按钮 / 控件
+   * ======================================================================== */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 38px; padding: 0 16px; border-radius: 10px; font-size: 13.5px; font-weight: 600;
+    transition: transform 130ms var(--spring), background-color 150ms ease, filter 140ms ease;
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn-primary { background: var(--primary); color: var(--primary-foreground); }
+  .btn-primary:hover { filter: brightness(1.06); }
+  .btn-secondary { background: var(--secondary); color: var(--secondary-foreground); }
+  .btn-secondary:hover { background: var(--secondary-hover); }
+  .btn-outline { background: var(--card); color: var(--foreground); border: 1px solid var(--border); }
+  .btn-outline:hover { background: var(--muted); }
+  .btn-sm { height: 32px; padding: 0 12px; border-radius: 8px; font-size: 12.5px; }
+  .kbd {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px; padding: 1px 5px; border-radius: 5px;
+    background: color-mix(in oklch, var(--foreground) 8%, transparent);
+    border: 1px solid var(--border);
+  }
+
+  /* ==========================================================================
+   * 5. 视图切换（主页 / 独立 /random 发现页 / 文章详情页 / 现状 300ms 对照）
+   * ======================================================================== */
+  .page-view { display: none; }
+  .page-view.active { display: block; animation: viewIn 220ms var(--ease-out); }
+  @keyframes viewIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* ==========================================================================
+   * 6. 方案 1（推荐折中）：居中轻弹层「三槽错峰老虎机」（复用 ⌘K 同款弹层语言，零灵动岛打扰）
+   * ======================================================================== */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 80;
+    background: rgba(15, 18, 28, 0.42);
+    backdrop-filter: blur(5px);
+    display: none; align-items: flex-start; justify-content: center;
+    padding: min(11vh, 96px) 16px 24px;
+  }
+  .modal-backdrop.open { display: flex; animation: fadeBg 160ms ease; }
+  @keyframes fadeBg { from { opacity: 0; } to { opacity: 1; } }
+
+  .slot-dialog {
+    width: min(820px, 100%);
+    background: var(--card);
+    border-radius: 1.25rem;
+    box-shadow: var(--overlay-shadow);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    animation: dialogPop 260ms var(--spring);
+  }
+  @keyframes dialogPop {
+    from { opacity: 0; transform: translateY(-10px) scale(0.96); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .slot-dialog-head {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .slot-dialog-sub { font-size: 12.5px; color: var(--muted-foreground); margin-top: 2px; }
+  .slot-dialog-body { padding: 18px 20px 20px; }
+  .slot-dialog-foot {
+    padding: 12px 20px;
+    background: var(--muted);
+    border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    font-size: 12px; color: var(--muted-foreground);
+  }
+
+  /* 三槽老虎机卡片（弹层与独立 /random 页共用同一套原生站点视觉语言！） */
+  .slot-trio-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+  @media (max-width: 760px) { .slot-trio-grid { grid-template-columns: 1fr; } }
+
+  .slot-machine-card {
+    border-radius: 1rem;
+    background: var(--background);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    min-height: 296px;
+    position: relative;
+    transition: border-color 200ms ease, transform 240ms var(--spring), box-shadow 220ms ease;
+  }
+  .slot-machine-card.locked {
+    background: var(--card);
+    box-shadow: var(--surface-shadow);
+    border-color: color-mix(in oklch, var(--primary) 30%, var(--border));
+    animation: cardLockBounce 340ms var(--spring);
+  }
+  .slot-machine-card.locked.clickable { cursor: pointer; }
+  .slot-machine-card.locked.clickable:hover {
+    transform: translateY(-3px);
+    border-color: var(--primary);
+    box-shadow: var(--surface-shadow-scrolled);
+  }
+  @keyframes cardLockBounce {
+    0% { transform: scale(0.975); }
+    50% { transform: scale(1.022); }
+    100% { transform: scale(1); }
+  }
+
+  .slot-card-top {
+    padding: 10px 14px;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12px; font-weight: 600;
+    border-bottom: 1px solid var(--border);
+    background: var(--card);
+  }
+  .slot-lamp {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--muted-foreground); opacity: 0.4;
+    transition: background-color 180ms ease, box-shadow 180ms ease;
+  }
+  .slot-machine-card.spinning .slot-lamp { background: #f59e0b; opacity: 1; box-shadow: 0 0 8px #f59e0b; }
+  .slot-machine-card.locked .slot-lamp { background: #10b981; opacity: 1; box-shadow: 0 0 8px #10b981; }
+
+  .slot-card-stage {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* 滚动视窗 */
+  .slot-reel-wrap {
+    position: absolute; inset: 0;
+    padding: 16px 14px;
+    display: flex; flex-direction: column; justify-content: center;
+    transition: opacity 200ms ease;
+  }
+  .slot-machine-card.locked .slot-reel-wrap { opacity: 0; pointer-events: none; }
+  .slot-window {
+    height: 120px;
+    overflow: hidden;
+    position: relative;
+    border-radius: 10px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 0 12px;
+    mask-image: linear-gradient(to bottom, transparent, #000 24%, #000 76%, transparent);
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 24%, #000 76%, transparent);
+  }
+  .slot-window::after {
+    content: "";
+    position: absolute; left: 8px; right: 8px; top: 50%; transform: translateY(-50%);
+    height: 40px; border-radius: 8px;
+    border: 1.5px solid color-mix(in oklch, var(--primary) 35%, transparent);
+    background: var(--primary-soft);
+    pointer-events: none;
+  }
+  .slot-track { display: flex; flex-direction: column; will-change: transform; }
+  .slot-cell {
+    height: 40px; display: flex; align-items: center;
+    font-size: 13px; font-weight: 600; color: var(--foreground);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* 锁定后内容（支持明牌 / 半盲盒线索翻牌两种状态） */
+  .slot-locked-view {
+    flex: 1;
+    display: flex; flex-direction: column;
+    opacity: 0; transform: translateY(6px);
+    transition: opacity 240ms ease, transform 280ms var(--ease-out);
+    pointer-events: none;
+  }
+  .slot-machine-card.locked .slot-locked-view { opacity: 1; transform: translateY(0); pointer-events: auto; }
+
+  .slot-cover-box {
+    width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: var(--muted); position: relative;
+  }
+  .slot-cover-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .slot-body { padding: 12px 14px 14px; display: flex; flex-direction: column; flex: 1; }
+  .slot-title {
+    margin: 0 0 6px; font-size: 14.5px; font-weight: 700; line-height: 1.38;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .slot-desc {
+    margin: 0 0 10px; font-size: 12.5px; color: var(--post-summary-fg); line-height: 1.55;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .slot-foot {
+    margin-top: auto; padding-top: 8px; border-top: 1px dashed var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12px; color: var(--muted-foreground);
+  }
+  .slot-go-link { color: var(--primary); font-weight: 600; }
+
+  /* 半盲盒线索态（在锁定后未揭晓前显示金句+年代，点一下揭晓封面与标题） */
+  .mystery-cloak {
+    padding: 16px 14px 14px;
+    flex: 1;
+    display: flex; flex-direction: column; justify-content: space-between;
+    cursor: pointer;
+  }
+  .mystery-quote {
+    font-size: 13.5px; line-height: 1.65; font-weight: 500;
+    color: var(--foreground); margin: 10px 0 12px;
+    padding-left: 10px; border-left: 3px solid var(--primary);
+  }
+  .mystery-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .mystery-pill {
+    font-size: 11.5px; padding: 2px 8px; border-radius: 6px;
+    background: var(--secondary); color: var(--secondary-foreground);
+  }
+  .mystery-cta {
+    margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12.5px; font-weight: 600; color: var(--primary);
+  }
+
+  /* ==========================================================================
+   * 7. 独立 /random 发现页（与归档/分类/标签一致的 SiteShell 页面语言）
+   * ======================================================================== */
+  .random-page-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 0 0.25rem;
+  }
+  .mood-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .mood-pill {
+    height: 32px; padding: 0 12px; border-radius: 999px; font-size: 12.5px; font-weight: 500;
+    background: var(--card); box-shadow: var(--surface-shadow); color: var(--muted-foreground);
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+  .mood-pill:hover { color: var(--foreground); }
+  .mood-pill.active { background: var(--primary); color: var(--primary-foreground); font-weight: 600; }
+
+  .segmented-mini {
+    display: inline-flex; padding: 3px; border-radius: 9px;
+    background: var(--muted); gap: 3px;
+  }
+  .seg-mini-btn {
+    padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 550;
+    color: var(--muted-foreground);
+  }
+  .seg-mini-btn.active {
+    background: var(--card); color: var(--foreground); box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+
+  /* ==========================================================================
+   * 8. 左上角灵动岛内部（严格按真实 22rem 面板比例还原）
+   * ======================================================================== */
+  .isl-reel-box {
+    height: 32px; overflow: hidden; border-radius: 10px;
+    background: rgba(255,255,255,0.06); padding: 0 10px; margin: 10px 0;
+    mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent);
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent);
+  }
+  .isl-reel-cell {
+    height: 32px; line-height: 32px; font-size: 13px; font-weight: 500;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .isl-res-row { display: flex; gap: 10px; align-items: center; margin: 10px 0 12px; }
+  .isl-res-thumb { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; flex-shrink: 0; }
+  .isl-btn {
+    height: 28px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+  .isl-btn-ghost { background: rgba(255,255,255,0.11); color: rgba(255,255,255,0.9); }
+  .isl-btn-ghost:hover { background: rgba(255,255,255,0.2); }
+  .isl-btn-white { background: #fff; color: #0a0a0a; }
+  .isl-btn-white:hover { background: #e8ebf7; }
+
+  /* ==========================================================================
+   * 9. 模拟文章阅读页 + 现状 300ms 对照
+   * ======================================================================== */
+  .article-panel { padding: 1.75rem 2rem; }
+  @media (max-width: 767px) { .article-panel { padding: 1.25rem; } }
+  .article-cover { width: 100%; aspect-ratio: 2.2/1; border-radius: 0.75rem; object-fit: cover; margin-bottom: 1.25rem; }
+  .article-prose { margin-top: 1.25rem; font-size: 15px; line-height: 1.85; }
+  .article-prose h2 { margin: 1.5rem 0 0.6rem; font-size: 18px; }
+  .article-prose blockquote {
+    margin: 1rem 0; padding: 10px 16px; border-left: 3px solid var(--primary);
+    background: var(--primary-soft); border-radius: 0 10px 10px 0; color: var(--post-summary-fg);
+  }
+  .neighbors-grid {
+    margin-top: 1.75rem; padding-top: 1.25rem; border-top: 1px solid var(--border);
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  }
+  @media (max-width: 640px) { .neighbors-grid { grid-template-columns: 1fr; } }
+  .neighbor-box {
+    padding: 12px 14px; border-radius: 12px; background: var(--muted); text-align: left;
+  }
+  .neighbor-box:hover { background: var(--secondary); color: var(--primary); }
+  .wander-dock {
+    margin-top: 12px; padding: 14px 16px; border-radius: 14px;
+    background: var(--primary-soft);
+    border: 1px solid color-mix(in oklch, var(--primary) 22%, transparent);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+
+  /* 现状 300ms 对照 */
+  .legacy-box {
+    min-height: 420px; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 18px; padding: 28px;
+  }
+  .spinner {
+    width: 36px; height: 36px; border-radius: 50%;
+    border: 3px solid var(--muted); border-top-color: var(--primary);
+    animation: spin 750ms linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .skel { border-radius: 10px; background: var(--muted); animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+  /* 模拟 ⌘K 弹层 */
+  .cmd-dialog {
+    width: min(520px, 100%); background: var(--card); border-radius: 16px;
+    border: 1px solid var(--border); box-shadow: var(--overlay-shadow); overflow: hidden;
+    animation: dialogPop 200ms var(--spring);
+  }
+  .cmd-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  .cmd-input { flex: 1; border: none; background: transparent; color: var(--foreground); font: inherit; outline: none; }
+  .cmd-body { padding: 8px; }
+  .cmd-row {
+    width: 100%; padding: 9px 10px; border-radius: 10px; display: flex;
+    align-items: center; justify-content: space-between; font-size: 13.5px; text-align: left;
+  }
+  .cmd-row:hover { background: var(--secondary); color: var(--primary); }
+  .cmd-row.featured { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+
+  /* ==========================================================================
+   * 10. 底部悬浮原型控制台（不占据顶栏，让博客顶栏保持 100% 真实贴顶！）
+   * ======================================================================== */
+  .proto-dock {
+    position: fixed;
+    left: 50%;
+    bottom: 14px;
+    transform: translateX(-50%);
+    z-index: 70;
+    max-width: calc(100vw - 20px);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    border-radius: 16px;
+    background: rgba(16, 17, 22, 0.92);
+    backdrop-filter: blur(16px);
+    color: #f4f4f8;
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.12), 0 14px 36px rgba(0,0,0,0.38);
+    overflow-x: auto;
+  }
+  .proto-dock-label {
+    font-size: 11px; color: rgba(255,255,255,0.52);
+    padding: 0 6px; white-space: nowrap;
+  }
+  .dock-mode-btn {
+    padding: 6px 11px; border-radius: 10px; font-size: 12px; font-weight: 500;
+    color: rgba(255,255,255,0.74); white-space: nowrap;
+    transition: background-color 150ms ease, color 150ms ease;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .dock-mode-btn:hover { background: rgba(255,255,255,0.1); color: #fff; }
+  .dock-mode-btn.active { background: #fff; color: #111; font-weight: 650; }
+  .dock-sep { width: 1px; height: 18px; background: rgba(255,255,255,0.14); flex-shrink: 0; }
+  .dock-trigger-btn {
+    padding: 6px 12px; border-radius: 10px; font-size: 12px; font-weight: 600;
+    background: oklch(0.62 0.18 var(--hue)); color: #fff; white-space: nowrap;
+  }
+  .dock-trigger-btn:hover { filter: brightness(1.1); }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 72px; transform: translate(-50%, 10px);
+    opacity: 0; pointer-events: none; z-index: 95;
+    padding: 8px 15px; border-radius: 999px; background: #14151c; color: #fff;
+    font-size: 12.5px; box-shadow: 0 10px 28px rgba(0,0,0,0.3);
+    border: 1px solid rgba(255,255,255,0.12);
+    transition: opacity 200ms ease, transform 240ms var(--spring);
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- ======================================================================
+       严格 1:1 还原真实 SiteHeader + Navbar（贴顶、max-w-75rem、圆下角）
+       左：站名 + TopbarIsland | 中：居中主菜单（首页 / 文章▾ / 友链）| 右：搜索/明暗/配色/头像
+       ====================================================================== -->
+  <header class="site-header">
+    <nav class="navbar" id="navbar">
+      <!-- 左侧：站名 + 真实的左侧 TopbarIsland -->
+      <div class="nav-left">
+        <button class="site-brand-link" id="brandHomeBtn" type="button">
+          <span class="site-brand-mark">N</span>
+          <span>Neo Blog</span>
+        </button>
+
+        <div class="topbar-island-wrap">
+          <!-- 真实左侧灵动岛胶囊（平时只显示天气或阅读进度） -->
+          <button class="island-capsule" id="islandCapsule" type="button" title="真实位置：顶栏左侧（非居中）">
+            <span class="island-weather-dot" id="islandCapDot"></span>
+            <span id="islandCapText">晴 · 18°C</span>
+          </button>
+
+          <!-- 真实 TopbarIsland 展开面板（align="start"，宽 22rem = 352px，贴左上角向下展开） -->
+          <div class="island-popover" id="islandPopover" role="dialog" aria-label="灵动岛临时随机面板">
+            <div style="display:flex; align-items:center; justify-content:space-between; font-size:11.5px; color:rgba(255,255,255,0.55);">
+              <span id="islPopStatus">🎰 老虎机转动中…（真实左侧 22rem 位置）</span>
+              <button type="button" id="islPopClose" style="color:rgba(255,255,255,0.65);">✕</button>
+            </div>
+
+            <!-- 单槽滚轮 -->
+            <div class="isl-reel-box" id="islReelBox">
+              <div class="slot-track" id="islReelTrack"></div>
+            </div>
+
+            <!-- 锁定结果 -->
+            <div id="islResArea" style="display:none;">
+              <div class="isl-res-row">
+                <img class="isl-res-thumb" id="islResThumb" alt="">
+                <div style="min-width:0; flex:1;">
+                  <div style="font-size:11px; color:rgba(255,255,255,0.55);" id="islResMeta"></div>
+                  <div style="font-size:14px; font-weight:650; line-height:1.35; margin-top:2px;" id="islResTitle"></div>
+                </div>
+              </div>
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.1);">
+                <button class="isl-btn isl-btn-ghost" id="islToPageBtn" type="button">🃏 去三选一页</button>
+                <div style="display:flex; gap:6px;">
+                  <button class="isl-btn isl-btn-ghost" id="islRerollBtn" type="button">🎰 再拉</button>
+                  <button class="isl-btn isl-btn-white" id="islGoBtn" type="button">阅读 ↵</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 中间：绝对居中的主导航菜单 -->
+      <div class="nav-center">
+        <button class="nav-item active" id="navHomeItem" type="button">
+          <span>🏠</span><span>首页</span>
+        </button>
+
+        <div class="nav-menu-wrap" id="postMenuWrap">
+          <button class="nav-item" id="postMenuBtn" type="button" aria-expanded="false">
+            <span>📰</span><span>文章</span><span style="font-size:11px; opacity:0.65;">▾</span>
+          </button>
+          <div class="nav-dropdown" role="menu">
+            <button class="nav-drop-btn" data-nav="archive" type="button">
+              <span class="nav-drop-left"><span>🗂️</span><span>归档</span></span>
+            </button>
+            <button class="nav-drop-btn" data-nav="category" type="button">
+              <span class="nav-drop-left"><span>📁</span><span>分类</span></span>
+            </button>
+            <button class="nav-drop-btn" data-nav="label" type="button">
+              <span class="nav-drop-left"><span>🏷️</span><span>标签</span></span>
+            </button>
+            <button class="nav-drop-btn" id="menuRandomBtn" data-nav="random" type="button">
+              <span class="nav-drop-left"><span>🔀</span><span>随机</span></span>
+              <span class="nav-drop-tag" id="menuRandomTag">居中三槽</span>
+            </button>
+          </div>
+        </div>
+
+        <button class="nav-item" id="navLinksItem" type="button">
+          <span>🔗</span><span>友链</span>
+        </button>
+      </div>
+
+      <!-- 右侧：真实图标按钮区（搜索 / 明暗 / 配色 / 头像） -->
+      <div class="nav-right">
+        <button class="nav-icon-btn" id="navSearchBtn" type="button" title="搜索 (⌘K)">🔍</button>
+        <button class="nav-icon-btn" id="navThemeBtn" type="button" title="切换明暗模式">🌙</button>
+        <div style="position:relative;">
+          <button class="nav-icon-btn" id="navColorBtn" type="button" title="切换主题色">🎨</button>
+          <div class="hue-popover" id="huePopover">
+            <button class="hue-swatch active" data-hue="255" style="background:oklch(0.6 0.18 255)"></button>
+            <button class="hue-swatch" data-hue="295" style="background:oklch(0.6 0.18 295)"></button>
+            <button class="hue-swatch" data-hue="350" style="background:oklch(0.6 0.18 350)"></button>
+            <button class="hue-swatch" data-hue="155" style="background:oklch(0.6 0.16 155)"></button>
+            <button class="hue-swatch" data-hue="45" style="background:oklch(0.66 0.17 45)"></button>
+          </div>
+        </div>
+        <button class="nav-icon-btn" type="button" title="用户菜单">
+          <span class="nav-avatar">S</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- ======================================================================
+       视图 1：严格 1:1 还原真实博客首页（SiteShell 两栏 + Fuwari PostList + BlogSidebar）
+       ====================================================================== -->
+  <div class="page-view active" id="view-home">
+    <div class="site-shell">
+      <div class="main-col">
+        <!-- 真实首页标题栏：SectionTitle + 文章总数 + 最新/最热 ToggleGroup -->
+        <div class="home-list-header">
+          <div class="home-list-title-wrap">
+            <h2 class="section-title" id="homeListHeading" style="font-size:1.25rem;">最新文章</h2>
+            <span class="home-count">10</span>
+          </div>
+          <div class="sort-toggle" role="tablist">
+            <button class="sort-btn active" data-sort="latest" type="button">🕒 最新</button>
+            <button class="sort-btn" data-sort="heat" type="button">📈 最热</button>
+          </div>
+        </div>
+
+        <!-- 真实 Fuwari 风格独立圆角文章卡片列表 -->
+        <div class="post-list" id="homePostList"></div>
+      </div>
+
+      <!-- 真实右侧栏 BlogSidebar（280px sticky） -->
+      <aside class="sidebar-col">
+        <div class="surface-card sidebar-card">
+          <div class="about-banner"></div>
+          <div class="about-avatar">S</div>
+          <div style="text-align:center;">
+            <div style="font-size:1.15rem; font-weight:700;">Snowykami</div>
+            <div class="about-bar"></div>
+            <div style="font-size:13.5px; color:var(--post-summary-fg);">写代码、调动效、记点慢下来的日子。</div>
+            <div class="about-links">
+              <button class="about-link-btn" type="button" title="GitHub">GH</button>
+              <button class="about-link-btn" type="button" title="RSS">RSS</button>
+              <button class="about-link-btn" type="button" title="音乐">🎵</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="surface-card sidebar-card">
+          <h3 class="section-title" style="font-size:1rem;">热门文章</h3>
+          <div class="side-post-list" id="sidebarHotPosts"></div>
+        </div>
+
+        <div class="surface-card sidebar-card">
+          <h3 class="section-title" style="font-size:1rem;">标签</h3>
+          <div class="tag-cloud" id="sidebarTags"></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       视图 2：方案「独立 /random 发现页」（严格复用 SiteShell + SectionTitle，不动灵动岛）
+       ====================================================================== -->
+  <div class="page-view" id="view-random-page">
+    <div class="site-shell single-col">
+      <div class="main-col">
+        <div class="random-page-head">
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <h1 class="section-title" style="font-size:1.25rem;">随机漫游</h1>
+            <span style="font-size:13px; color:var(--muted-foreground);">三槽错峰老虎机 · 选一篇合眼缘的</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div class="segmented-mini" id="pageModeSeg">
+              <button class="seg-mini-btn active" data-reveal="open" type="button">✨ 停稳即明牌</button>
+              <button class="seg-mini-btn" data-reveal="mystery" type="button">🃏 停稳为线索盲盒</button>
+            </div>
+            <button class="btn btn-primary btn-sm" id="pageSpinBtn" type="button">🎰 再拉一轮 <span class="kbd" style="color:#fff; border-color:rgba(255,255,255,0.25);">Space</span></button>
+          </div>
+        </div>
+
+        <div class="mood-pills" id="pageMoodBar">
+          <button class="mood-pill active" data-mood="all" type="button">全站策展（热门 + 考古 + 邂逅）</button>
+          <button class="mood-pill" data-mood="vintage" type="button">🕰️ 只抽尘封老文</button>
+          <button class="mood-pill" data-mood="tech" type="button">⚙️ 只抽技术笔记</button>
+          <button class="mood-pill" data-mood="essay" type="button">☕ 只抽随笔夜记</button>
+        </div>
+
+        <div class="surface-card" style="padding:18px;">
+          <div class="slot-trio-grid" id="pageSlotGrid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       视图 3：现状 300ms 闪现对照（放在真实 SiteShell 里）
+       ====================================================================== -->
+  <div class="page-view" id="view-legacy">
+    <div class="site-shell single-col" style="max-width:48rem;">
+      <div class="main-col">
+        <div class="surface-card legacy-box" id="legacyStage"></div>
+        <div style="text-align:center;">
+          <button class="btn btn-outline btn-sm" id="legacyReplayBtn" type="button">↻ 重播当前 300ms 闪现</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       视图 4：模拟文章详情页（检验读完后的自然承接 + 左上角真实 ReadingIsland）
+       ====================================================================== -->
+  <div class="page-view" id="view-post">
+    <div class="site-shell">
+      <div class="main-col">
+        <article class="surface-card article-panel">
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
+            <span style="font-size:12.5px; color:var(--muted-foreground);">来源：随机漫游 · 本趟已读 <strong id="postWanderCount" style="color:var(--primary);">1</strong> 篇</span>
+            <button class="btn btn-outline btn-sm" id="postBackHomeBtn" type="button">← 返回主页</button>
+          </div>
+          <img class="article-cover" id="postCover" alt="">
+          <h1 style="margin:0 0 10px; font-size:1.75rem; line-height:1.3;" id="postTitle"></h1>
+          <div class="post-meta-row" id="postMeta"></div>
+          <div class="article-prose" id="postProse"></div>
+
+          <div class="neighbors-grid">
+            <button class="neighbor-box" id="postPrevBtn" type="button">
+              <div style="font-size:11.5px; color:var(--muted-foreground); margin-bottom:3px;">← 上一篇</div>
+              <div style="font-size:13.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="postPrevTitle"></div>
+            </button>
+            <button class="neighbor-box" id="postNextBtn" type="button" style="text-align:right;">
+              <div style="font-size:11.5px; color:var(--muted-foreground); margin-bottom:3px;">下一篇 →</div>
+              <div style="font-size:13.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="postNextTitle"></div>
+            </button>
+          </div>
+
+          <div class="wander-dock">
+            <div>
+              <div style="font-weight:700; font-size:14.5px;">🎲 继续随机漫游</div>
+              <div style="font-size:12.5px; color:var(--muted-foreground);" id="postWanderSub">已自动避开本趟读过的文章</div>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-outline btn-sm" id="postOpenSlotBtn" type="button">再拉三槽老虎机</button>
+              <button class="btn btn-primary btn-sm" id="postDirectNextBtn" type="button">直接下一篇 →</button>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <aside class="sidebar-col">
+        <div class="surface-card sidebar-card">
+          <h3 class="section-title" style="font-size:1rem;">文章目录</h3>
+          <div class="side-post-list" style="margin-top:10px;">
+            <div class="side-post-item" style="font-size:13px; color:var(--primary); font-weight:600;">1. 为什么从这里说起</div>
+            <div class="side-post-item" style="font-size:13px; color:var(--muted-foreground);">2. 核心实现与思考</div>
+            <div class="side-post-item" style="font-size:13px; color:var(--muted-foreground);">3. 写在最后</div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       方案 1（推荐折中）：居中轻弹层「三槽错峰老虎机」（复用 ⌘K 同款居中模态语言，零灵动岛打扰）
+       ====================================================================== -->
+  <div class="modal-backdrop" id="slotModalBackdrop" role="dialog" aria-modal="true" aria-label="随机三槽老虎机">
+    <div class="slot-dialog">
+      <div class="slot-dialog-head">
+        <div>
+          <h2 class="section-title" style="font-size:1.05rem;">随机漫游 · 三槽老虎机</h2>
+          <div class="slot-dialog-sub" id="modalSlotStatus">高速飞旋中，左 → 中 → 右依次错峰锁定…</div>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <div class="segmented-mini" id="modalModeSeg">
+            <button class="seg-mini-btn active" data-reveal="open" type="button">✨ 明牌</button>
+            <button class="seg-mini-btn" data-reveal="mystery" type="button">🃏 线索盲盒</button>
+          </div>
+          <button class="btn btn-outline btn-sm" id="modalCloseBtn" type="button">✕</button>
+        </div>
+      </div>
+
+      <div class="slot-dialog-body">
+        <div class="slot-trio-grid" id="modalSlotGrid"></div>
+      </div>
+
+      <div class="slot-dialog-foot">
+        <span>不离开当前页 · 不打扰左上角灵动岛 · <span class="kbd">Space</span> 再拉 · <span class="kbd">Esc</span> 关闭</span>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-outline btn-sm" id="modalToPageBtn" type="button">打开独立 /random 页</button>
+          <button class="btn btn-primary btn-sm" id="modalSpinBtn" type="button">🎰 再拉一轮</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       模拟 ⌘K 命令面板（真实点击搜索按钮或按 ⌘K 打开）
+       ====================================================================== -->
+  <div class="modal-backdrop" id="cmdBackdrop" role="dialog" aria-modal="true" aria-label="站内搜索">
+    <div class="cmd-dialog">
+      <div class="cmd-head">
+        <span>🔍</span>
+        <input class="cmd-input" id="cmdInput" placeholder="搜索文章或执行快捷操作…">
+        <span class="kbd">Esc</span>
+      </div>
+      <div class="cmd-body">
+        <button class="cmd-row featured" id="cmdRandomBtn" type="button">
+          <span>🔀 随机文章</span>
+          <span style="font-size:12px; opacity:0.8;" id="cmdRandomHint">弹出居中三槽老虎机</span>
+        </button>
+        <button class="cmd-row" data-cmd-msg="模拟跳转：/archive" type="button">
+          <span>🗂️ 文章归档</span><span style="font-size:12px; color:var(--muted-foreground);">/archive</span>
+        </button>
+        <button class="cmd-row" data-cmd-msg="模拟跳转：/category" type="button">
+          <span>📁 文章分类</span><span style="font-size:12px; color:var(--muted-foreground);">/category</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       底部悬浮原型对比切换栏（不干扰顶部真实贴顶导航！）
+       ====================================================================== -->
+  <div class="proto-dock" role="region" aria-label="原型承载方式切换">
+    <span class="proto-dock-label">点「文章▾→随机」的承载方式：</span>
+    <button class="dock-mode-btn active" data-strategy="modal-trio" type="button">① 居中弹层·三槽老虎机（不碰岛）</button>
+    <button class="dock-mode-btn" data-strategy="page-trio" type="button">② 独立 /random 页·三槽老虎机（不碰岛）</button>
+    <button class="dock-mode-btn" data-strategy="left-island" type="button">③ 真实左上角灵动岛（对照检验）</button>
+    <button class="dock-mode-btn" data-strategy="legacy" type="button">④ 现状 300ms 闪现</button>
+    <span class="dock-sep"></span>
+    <button class="dock-trigger-btn" id="dockTestBtn" type="button">🎰 立即测试当前方式</button>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  /* ==========================================================================
+   * 1. 纯 SVG 封面 & 真实感文章数据（含无封面文章以还原右侧 52px 进入色块）
+   * ======================================================================== */
+  function makeCover(hue, accent, label) {
+    const svg = `
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420">
+        <defs>
+          <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="hsl(${hue}, 52%, 24%)"/>
+            <stop offset="55%" stop-color="hsl(${(hue + 24) % 360}, 48%, 36%)"/>
+            <stop offset="100%" stop-color="hsl(${accent}, 60%, 46%)"/>
+          </linearGradient>
+          <radialGradient id="r" cx="28%" cy="30%" r="58%">
+            <stop offset="0%" stop-color="hsl(${accent}, 90%, 80%)" stop-opacity="0.5"/>
+            <stop offset="100%" stop-color="hsl(${accent}, 90%, 80%)" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <rect width="800" height="420" fill="url(#g)"/>
+        <rect width="800" height="420" fill="url(#r)"/>
+        <circle cx="640" cy="110" r="120" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1.5"/>
+        <circle cx="640" cy="110" r="68" fill="rgba(255,255,255,0.08)"/>
+        <text x="40" y="64" fill="rgba(255,255,255,0.38)" font-family="ui-monospace,monospace" font-size="16" letter-spacing="3">${label}</text>
+      </svg>`;
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  }
+
+  const POSTS = [
+    {
+      id: 1, pinned: true,
+      title: '给网页装上一枚「物理灵动岛」：从弹簧曲线到连续超椭圆',
+      description: '拆解我们在博客顶栏左侧实现超椭圆胶囊形变、手势阻尼与多状态优先级调度的全过程，以及为什么灵动岛要保持克制。',
+      quote: '“好的动效不是为了让用户注意到动画，而是让界面像一块有质量的液体一样自然回应你的手指。”',
+      category: '技术笔记', mood: ['tech'], labels: ['交互动效', 'CSS', '灵动岛'],
+      createdAt: '2026-10-19', era: '2 个月前', readMinutes: 9, views: 1842, likes: 126, comments: 18,
+      cover: makeCover(248, 286, 'ISLAND · PHYSICS')
+    },
+    {
+      id: 2, pinned: false,
+      title: '凌晨两点听完一张老专辑后，我对独立博客的三个执念',
+      description: '在算法推荐和短视频占据所有缝隙的时代，为什么我们依然愿意花周末给一个只有几十位读者的博客调行高与配色？',
+      quote: '“算法永远给你最容易上瘾的下一秒，而独立博客给你的，是某个陌生人认真整理过的一段安静时间。”',
+      category: '随笔夜记', mood: ['essay'], labels: ['独立博客', '写作'],
+      createdAt: '2026-08-04', era: '4 个月前', readMinutes: 5, views: 2410, likes: 204, comments: 31,
+      cover: makeCover(324, 24, 'MIDNIGHT · NOTES')
+    },
+    {
+      id: 3, pinned: false,
+      title: '用 OKLCH 统一八套主题色：如何让浅色不发灰、深色不刺眼',
+      description: '记录如何用单一 --hue 变量派生出整套通过 WCAG AA 对比度校验的博客配色系统（这篇故意设为无封面，还原右侧柔和色块进入按钮）。',
+      quote: '“在 HSL 里同样是 50% 亮度，黄色亮得刺眼，蓝色却暗成一团——换到 OKLCH 之后，配色终于讲道理了。”',
+      category: '技术笔记', mood: ['tech'], labels: ['设计系统', 'OKLCH'],
+      createdAt: '2026-05-11', era: '半年前', readMinutes: 11, views: 1590, likes: 118, comments: 12,
+      cover: null
+    },
+    {
+      id: 4, pinned: false,
+      title: '两年前写下的第一版博客后端架构复盘：哪些坑今天看来格外温柔',
+      description: '翻出 2024 年初次提交的 Go + Hertz 代码库，回头看当年过度设计的中间件、稚嫩的 SQLite 迁移，以及后来如何一步步瘦身。',
+      quote: '“每一行让你今天想重构的旧代码，都证明你在那两年里真的向前走了很远。”',
+      category: '工程复盘', mood: ['tech', 'vintage'], labels: ['Go', '架构', '考古'],
+      createdAt: '2024-11-18', era: '2 年前的深秋', readMinutes: 12, views: 3120, likes: 268, comments: 27,
+      cover: makeCover(28, 54, 'ARCHIVE · 2024')
+    },
+    {
+      id: 5, pinned: false,
+      title: '给音乐播放器加上歌词粒子与同步翻译：一个过度认真的周末项目',
+      description: '本来只想在博客角落放一首 BGM，结果顺手写完了逐字歌词高亮、背景光晕粒子，还顺带做了 macOS 原生菜单栏灵动岛伴侣。',
+      quote: '“做个人项目的乐趣就在于：没人给你排期，你可以为了 16 毫秒的帧率打磨整整一个周六。”',
+      category: '创造记录', mood: ['tech', 'essay'], labels: ['音乐', 'SwiftUI', 'Canvas'],
+      createdAt: '2026-09-27', era: '2 个月前', readMinutes: 7, views: 2180, likes: 189, comments: 22,
+      cover: makeCover(284, 332, 'LYRICS · STAGE')
+    },
+    {
+      id: 6, pinned: false,
+      title: '下雨天在京都鸭川边走完六公里，什么也没拍，只记下了风声',
+      description: '把相机收进背包后的那段散步，反而成了整趟关西之行记忆最清晰的两个小时。',
+      quote: '“当你不再急着把眼前的一切装进取景框，风景才会真正开始流进眼睛里。”',
+      category: '旅途拾遗', mood: ['essay', 'vintage'], labels: ['旅行', '京都'],
+      createdAt: '2025-04-09', era: '1 年半前的春雨季', readMinutes: 4, views: 2740, likes: 245, comments: 19,
+      cover: makeCover(196, 162, 'KYOTO · RAIN')
+    },
+    {
+      id: 7, pinned: false,
+      title: '为什么我把站内全文检索换成了 Meilisearch，又加上了拼音容错',
+      description: '从 PostgreSQL LIKE 查询到中文分词、拼音首字母直达与高亮片段裁剪，让 ⌘K 搜索框真正做到敲一半就命中。',
+      quote: '“搜索框是读者信任你的快捷通道——如果搜两个字要等半秒，大家就再也不会按 ⌘K 了。”',
+      category: '技术笔记', mood: ['tech'], labels: ['搜索', 'Meilisearch'],
+      createdAt: '2026-07-15', era: '5 个月前', readMinutes: 8, views: 1390, likes: 94, comments: 9,
+      cover: null
+    },
+    {
+      id: 8, pinned: false,
+      title: '关于「把小事做精致」：那些几乎没人会主动发现的 UI 细节清单',
+      description: '同心圆角法则、输入法组字态豁免关闭、滚动条暗色锁定……整理这一年里为了“看起来顺眼一点点”改过的 18 处微末细节。',
+      quote: '“大多数人说不出界面为什么好用，但手指滑过那一瞬间的舒服，其实全是这些看不见的毫米级较真堆出来的。”',
+      category: '设计观察', mood: ['essay'], labels: ['UI细节', '前端'],
+      createdAt: '2026-11-02', era: '1 个月前', readMinutes: 10, views: 2890, likes: 276, comments: 34,
+      cover: makeCover(14, 42, 'CRAFT · DETAILS')
+    },
+    {
+      id: 9, pinned: false,
+      title: '2023 年底的书单与代码：一份迟到的年度碎碎念',
+      description: '那一年第一次系统读完《数据密集型应用系统设计》，也在冬天学会了做一碗不翻车的寿喜烧。',
+      quote: '“回看旧年度总结，最治愈的发现是：当年以为天塌下来的焦虑，两年后甚至想不起具体原因。”',
+      category: '年终考古', mood: ['essay', 'vintage'], labels: ['年终总结', '考古'],
+      createdAt: '2023-12-30', era: '3 年前的跨年夜', readMinutes: 6, views: 3480, likes: 312, comments: 41,
+      cover: makeCover(266, 224, 'REWIND · 2023')
+    },
+    {
+      id: 10, pinned: false,
+      title: '给 RSS 和无 JS 浏览器留一扇体面的窗：现代博客的渐进降级实践',
+      description: '当正文里塞满了互动卡片和可折叠面板，我们如何保证它在 RSS 阅读器和纯文本摘要里依然优雅可读？',
+      quote: '“酷炫的交互是给现代浏览器的加分项，但干净的文字结构永远是内容最体面的底线。”',
+      category: '技术笔记', mood: ['tech', 'vintage'], labels: ['RSS', 'Next.js'],
+      createdAt: '2025-02-14', era: '1 年多前', readMinutes: 7, views: 1620, likes: 134, comments: 11,
+      cover: makeCover(144, 186, 'RSS · CLEAN')
+    }
+  ];
+
+  const FALLBACK_COVER = makeCover(250, 290, 'NEO · BLOG');
+
+  /* ==========================================================================
+   * 2. 状态管理
+   * ======================================================================== */
+  const state = {
+    strategy: 'modal-trio', // modal-trio | page-trio | left-island | legacy
+    view: 'home',           // home | random-page | legacy | post
+    sort: 'latest',
+    revealMode: 'open',     // open (停稳即明牌) | mystery (停稳为线索盲盒，点一下翻开)
+    pageMood: 'all',
+    activeRafs: [],
+    legacyTimers: [],
+    islPost: null,
+    wanderVisited: new Set(),
+    currentPost: POSTS[0]
+  };
+
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => Array.from(document.querySelectorAll(s));
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = $('#toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+  }
+
+  function stopAllSlotRafs() {
+    state.activeRafs.forEach(id => cancelAnimationFrame(id));
+    state.activeRafs = [];
+  }
+
+  /* ==========================================================================
+   * 3. 物理老虎机变速引擎（加速 -> 动态模糊飞掠 -> 逐格咔哒减速 -> 5px 弹性落定）
+   * ======================================================================== */
+  function animateSlotReel({ trackEl, totalSteps, itemHeight, durationMs, onSettled }) {
+    const totalDist = totalSteps * itemHeight;
+    const startTime = performance.now();
+    let prevY = 0;
+
+    function evalPos(t) {
+      if (t >= 1) return totalDist;
+      if (t < 0.90) {
+        const u = t / 0.90;
+        const eased = u < 0.10
+          ? (u / 0.10) * (u / 0.10) * 0.08
+          : 0.08 + 0.92 * (1 - Math.pow(1 - (u - 0.10) / 0.90, 4.3));
+        return eased * (totalDist + 5);
+      }
+      const b = (t - 0.90) / 0.10;
+      return totalDist + 5 * Math.cos(b * Math.PI * 0.5);
+    }
+
+    function frame(now) {
+      const t = Math.min(1, (now - startTime) / durationMs);
+      const y = evalPos(t);
+      const speed = Math.abs(y - prevY);
+      prevY = y;
+      const blur = speed > 7.5 ? Math.min(2.5, (speed - 7.5) * 0.085) : 0;
+      trackEl.style.transform = `translate3d(0, -${y.toFixed(2)}px, 0)`;
+      trackEl.style.filter = blur > 0.15 ? `blur(${blur.toFixed(2)}px)` : 'none';
+      if (t < 1) {
+        state.activeRafs.push(requestAnimationFrame(frame));
+      } else {
+        trackEl.style.transform = `translate3d(0, -${totalDist}px, 0)`;
+        trackEl.style.filter = 'none';
+        onSettled?.();
+      }
+    }
+    state.activeRafs.push(requestAnimationFrame(frame));
+  }
+
+  function buildStrip(targetPost, length = 22) {
+    const arr = [];
+    for (let i = 0; i < length - 1; i++) {
+      const p = POSTS[Math.floor(Math.random() * POSTS.length)];
+      if (i >= length - 3 && p.id === targetPost.id) {
+        arr.push(POSTS.find(x => x.id !== targetPost.id) || p);
+      } else {
+        arr.push(p);
+      }
+    }
+    arr.push(targetPost);
+    return arr;
+  }
+
+  function pickTrio(mood = 'all') {
+    const used = new Set();
+    const pick = (list) => {
+      const pool = list.filter(p => !used.has(p.id));
+      const fallback = pool.length ? pool : POSTS.filter(p => !used.has(p.id));
+      const item = fallback[Math.floor(Math.random() * fallback.length)];
+      used.add(item.id);
+      return item;
+    };
+    if (mood !== 'all') {
+      const filtered = POSTS.filter(p => p.mood.includes(mood));
+      const roleLabels = { vintage: ['🕰️ 尘封老文 I', '🕰️ 尘封老文 II', '🕰️ 尘封老文 III'], tech: ['⚙️ 技术笔记 I', '⚙️ 技术笔记 II', '⚙️ 技术笔记 III'], essay: ['☕ 随笔夜记 I', '☕ 随笔夜记 II', '☕ 随笔夜记 III'] }[mood];
+      return [0, 1, 2].map(i => ({ post: pick(filtered), role: roleLabels[i] }));
+    }
+    return [
+      { post: pick([...POSTS].sort((a, b) => b.likes - a.likes).slice(0, 4)), role: '🔥 读者常翻' },
+      { post: pick(POSTS.filter(p => p.mood.includes('vintage'))), role: '🕰️ 尘封考古' },
+      { post: pick(POSTS), role: '🎲 意外邂逅' }
+    ];
+  }
+
+  /* ==========================================================================
+   * 4. 渲染真实首页（PostList + BlogSidebar）
+   * ======================================================================== */
+  function renderHomeList() {
+    const list = state.sort === 'heat'
+      ? [...POSTS].sort((a, b) => b.views - a.views)
+      : POSTS;
+    $('#homeListHeading').textContent = state.sort === 'heat' ? '最热文章' : '最新文章';
+
+    $('#homePostList').innerHTML = list.map(p => `
+      <article class="post-card ${p.pinned && state.sort === 'latest' ? 'pinned' : ''} ${p.cover ? 'has-cover' : ''}" data-open-post="${p.id}">
+        ${p.pinned && state.sort === 'latest' ? '<div class="pinned-badge">📌 置顶</div>' : ''}
+        <h3 class="post-title">${p.title}<span class="post-title-chev">›</span></h3>
+        <div class="post-meta-row">
+          <span class="meta-unit"><span class="meta-avatar">S</span><span>Snowykami</span></span>
+          <span class="meta-unit"><span class="meta-icon-box">📅</span><span>${p.createdAt}</span></span>
+          <span class="meta-unit"><span class="meta-icon-box">📁</span><span>${p.category}</span></span>
+          <span class="meta-unit"><span class="meta-icon-box">#</span><span>${p.labels.join(' / ')}</span></span>
+        </div>
+        <p class="post-summary">${p.description}</p>
+        <div class="post-metrics">
+          <span>👁 ${p.views}</span>
+          <span class="metric-sep">|</span>
+          <span>♡ ${p.likes}</span>
+          <span class="metric-sep">|</span>
+          <span>💬 ${p.comments}</span>
+        </div>
+        ${p.cover
+          ? `<div class="post-cover-slot"><img src="${p.cover}" alt=""><span class="post-cover-overlay">›</span></div>`
+          : `<div class="post-enter-slot" aria-hidden="true">›</div>`
+        }
+      </article>
+    `).join('');
+
+    $$('[data-open-post]').forEach(el => {
+      el.addEventListener('click', () => {
+        const post = POSTS.find(p => p.id === Number(el.dataset.openPost));
+        if (post) openPostView(post, false);
+      });
+    });
+  }
+
+  function renderSidebar() {
+    const hot = [...POSTS].sort((a, b) => b.likes - a.likes).slice(0, 4);
+    $('#sidebarHotPosts').innerHTML = hot.map(p => `
+      <button class="side-post-item" data-side-post="${p.id}" type="button">
+        <div class="side-post-title">${p.title}</div>
+        <div class="side-post-meta">${p.createdAt} · ♡ ${p.likes}</div>
+      </button>
+    `).join('');
+    $$('[data-side-post]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const post = POSTS.find(p => p.id === Number(btn.dataset.sidePost));
+        if (post) openPostView(post, false);
+      });
+    });
+
+    const allTags = Array.from(new Set(POSTS.flatMap(p => p.labels)));
+    $('#sidebarTags').innerHTML = allTags.map(t => `<button class="tag-cloud-item" type="button"># ${t}</button>`).join('');
+  }
+
+  $$('.sort-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      $$('.sort-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.sort = btn.dataset.sort;
+      renderHomeList();
+    });
+  });
+
+  /* ==========================================================================
+   * 5. 三槽错峰老虎机渲染器（供「居中弹层」与「独立 /random 页」共用）
+   * ======================================================================== */
+  function runTrioSlotMachine({ containerEl, statusEl, mood = 'all', onPickPost }) {
+    stopAllSlotRafs();
+    const trio = pickTrio(mood);
+    const strips = trio.map((t, i) => buildStrip(t.post, 19 + i * 5));
+
+    if (statusEl) statusEl.textContent = '🎰 三槽高速飞旋中，依次错峰锁定…';
+
+    containerEl.innerHTML = trio.map((item, idx) => `
+      <div class="slot-machine-card spinning" data-slot-card="${idx}">
+        <div class="slot-card-top">
+          <span>${item.role}</span>
+          <span class="slot-lamp"></span>
+        </div>
+        <div class="slot-card-stage">
+          <div class="slot-reel-wrap">
+            <div class="slot-window">
+              <div class="slot-track" data-slot-track="${idx}">
+                <div class="slot-cell" style="opacity:0;">spacer</div>
+                ${strips[idx].map(p => `<div class="slot-cell">${p.title}</div>`).join('')}
+                <div class="slot-cell" style="opacity:0;">spacer</div>
+              </div>
+            </div>
+          </div>
+          <div class="slot-locked-view" data-slot-locked="${idx}"></div>
+        </div>
+      </div>
+    `).join('');
+
+    const durations = [1050, 1420, 1780];
+    let lockedCount = 0;
+
+    function renderLockedCardContent(cardEl, lockedEl, post, asMystery) {
+      if (asMystery) {
+        cardEl.classList.remove('clickable');
+        lockedEl.innerHTML = `
+          <div class="mystery-cloak">
+            <div>
+              <div style="font-size:11.5px; color:var(--muted-foreground);">写于 ${post.era}</div>
+              <div class="mystery-quote">${post.quote}</div>
+              <div class="mystery-pills">
+                <span class="mystery-pill">${post.category}</span>
+                <span class="mystery-pill">约 ${post.readMinutes} 分钟</span>
+                <span class="mystery-pill">♡ ${post.likes}</span>
+              </div>
+            </div>
+            <div class="mystery-cta">
+              <span>点击揭晓标题与封面</span>
+              <span>翻开 ↻</span>
+            </div>
+          </div>
+        `;
+        lockedEl.querySelector('.mystery-cloak').addEventListener('click', () => {
+          renderLockedCardContent(cardEl, lockedEl, post, false);
+        });
+      } else {
+        cardEl.classList.add('clickable');
+        lockedEl.innerHTML = `
+          <div class="slot-cover-box"><img src="${post.cover || FALLBACK_COVER}" alt=""></div>
+          <div class="slot-body">
+            <div style="font-size:11.5px; color:var(--muted-foreground); margin-bottom:4px;">${post.category} · ${post.era}</div>
+            <h3 class="slot-title">${post.title}</h3>
+            <p class="slot-desc">${post.description}</p>
+            <div class="slot-foot">
+              <span>约 ${post.readMinutes} 分钟 · 👁 ${post.views}</span>
+              <span class="slot-go-link">阅读 →</span>
+            </div>
+          </div>
+        `;
+        lockedEl.onclick = () => onPickPost(post);
+      }
+    }
+
+    requestAnimationFrame(() => {
+      trio.forEach((item, idx) => {
+        const trackEl = containerEl.querySelector(`[data-slot-track="${idx}"]`);
+        const cardEl = containerEl.querySelector(`[data-slot-card="${idx}"]`);
+        const lockedEl = containerEl.querySelector(`[data-slot-locked="${idx}"]`);
+        animateSlotReel({
+          trackEl,
+          totalSteps: strips[idx].length - 1,
+          itemHeight: 40,
+          durationMs: durations[idx],
+          onSettled: () => {
+            cardEl.classList.remove('spinning');
+            cardEl.classList.add('locked');
+            renderLockedCardContent(cardEl, lockedEl, item.post, state.revealMode === 'mystery');
+            lockedCount += 1;
+            if (statusEl) {
+              if (lockedCount < 3) statusEl.textContent = `✨ 已锁定 ${lockedCount} / 3 槽…`;
+              else statusEl.textContent = state.revealMode === 'mystery'
+                ? '🃏 三张线索盲盒已停稳，凭直觉翻开一张吧'
+                : '🎉 三槽已定格，点任意一篇立即开始阅读';
+            }
+          }
+        });
+      });
+    });
+  }
+
+  /* ==========================================================================
+   * 6. 四种随机承载方式的触发逻辑
+   * ======================================================================== */
+  function setView(viewId) {
+    state.view = viewId;
+    $$('.page-view').forEach(v => v.classList.toggle('active', v.id === `view-${viewId}`));
+    $('#navHomeItem').classList.toggle('active', viewId === 'home');
+    $('#postMenuBtn').classList.toggle('active', viewId === 'random-page' || viewId === 'legacy' || viewId === 'post');
+    $('#menuRandomBtn').classList.toggle('active', viewId === 'random-page');
+    updateLeftIslandNormalState();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function updateLeftIslandNormalState() {
+    if (state.view === 'post') {
+      $('#islandCapDot').style.background = '#818cf8';
+      $('#islandCapDot').style.boxShadow = '0 0 8px #818cf8';
+      $('#islandCapText').textContent = '1. 为什么从这里说起 · 12%';
+    } else {
+      $('#islandCapDot').style.background = '#38bdf8';
+      $('#islandCapDot').style.boxShadow = '0 0 8px #38bdf8';
+      $('#islandCapText').textContent = '晴 · 18°C';
+    }
+  }
+
+  function openSlotModal() {
+    closeLeftIslandPopover();
+    closeCmdModal();
+    $('#slotModalBackdrop').classList.add('open');
+    runTrioSlotMachine({
+      containerEl: $('#modalSlotGrid'),
+      statusEl: $('#modalSlotStatus'),
+      mood: 'all',
+      onPickPost: (post) => {
+        closeSlotModal();
+        openPostView(post, true);
+      }
+    });
+  }
+  function closeSlotModal() {
+    stopAllSlotRafs();
+    $('#slotModalBackdrop').classList.remove('open');
+  }
+
+  function openRandomPage() {
+    closeSlotModal();
+    closeLeftIslandPopover();
+    setView('random-page');
+    runTrioSlotMachine({
+      containerEl: $('#pageSlotGrid'),
+      statusEl: null,
+      mood: state.pageMood,
+      onPickPost: (post) => openPostView(post, true)
+    });
+  }
+
+  // 对照组 ③：严格按真实 TopbarIsland 左上角 align="start" 22rem 展开
+  function triggerLeftIslandRandom() {
+    closeSlotModal();
+    closeCmdModal();
+    stopAllSlotRafs();
+    if (state.view !== 'home') setView('home');
+
+    const picked = POSTS[Math.floor(Math.random() * POSTS.length)];
+    state.islPost = picked;
+    const strip = buildStrip(picked, 22);
+
+    $('#islandCapsule').classList.add('hidden-by-panel');
+    $('#islandPopover').classList.add('open');
+    $('#islPopStatus').textContent = '🎰 真实左上角 22rem 灵动岛转动中…';
+    $('#islReelBox').style.display = 'block';
+    $('#islResArea').style.display = 'none';
+
+    const track = $('#islReelTrack');
+    track.innerHTML = strip.map(p => `<div class="isl-reel-cell">${p.title}</div>`).join('');
+
+    requestAnimationFrame(() => {
+      animateSlotReel({
+        trackEl: track,
+        totalSteps: strip.length - 1,
+        itemHeight: 32,
+        durationMs: 1380,
+        onSettled: () => {
+          $('#islPopStatus').textContent = '✨ 锁定！观察它在左上角是否压住主页';
+          $('#islReelBox').style.display = 'none';
+          $('#islResArea').style.display = 'block';
+          $('#islResThumb').src = picked.cover || FALLBACK_COVER;
+          $('#islResMeta').textContent = `${picked.category} · ${picked.era}`;
+          $('#islResTitle').textContent = picked.title;
+        }
+      });
+    });
+  }
+  function closeLeftIslandPopover() {
+    stopAllSlotRafs();
+    $('#islandPopover').classList.remove('open');
+    $('#islandCapsule').classList.remove('hidden-by-panel');
+  }
+
+  // 对照组 ④：现状 300ms 闪现
+  function runLegacyDemo() {
+    closeSlotModal();
+    closeLeftIslandPopover();
+    state.legacyTimers.forEach(clearTimeout);
+    state.legacyTimers = [];
+    setView('legacy');
+    const picked = POSTS[Math.floor(Math.random() * POSTS.length)];
+    const stage = $('#legacyStage');
+    stage.innerHTML = `
+      <div class="spinner"></div>
+      <div style="text-align:center;">
+        <div style="font-size:17px; font-weight:600;">正在跳转到随机文章...</div>
+        <div style="font-size:13px; color:var(--muted-foreground); margin-top:4px;">正在为你选择一篇精品文章，请稍候...</div>
+      </div>
+      <div style="width:100%; display:grid; gap:10px;">
+        <div class="skel" style="aspect-ratio:2/1; width:100%;"></div>
+        <div class="skel" style="height:24px; width:70%;"></div>
+        <div class="skel" style="height:14px; width:100%;"></div>
+      </div>
+    `;
+    state.legacyTimers.push(setTimeout(() => {
+      stage.innerHTML = `
+        <div class="spinner"></div>
+        <div style="font-size:17px; font-weight:600;">即将前往</div>
+        <div style="width:100%; display:grid; gap:10px;">
+          <img src="${picked.cover || FALLBACK_COVER}" alt="" style="width:100%; aspect-ratio:2/1; object-fit:cover; border-radius:12px;">
+          <h2 style="margin:0; font-size:20px;">${picked.title}</h2>
+          <p style="margin:0; color:var(--post-summary-fg);">${picked.description}</p>
+        </div>
+      `;
+    }, 520));
+    state.legacyTimers.push(setTimeout(() => {
+      stage.innerHTML = `
+        <div style="text-align:center; padding:16px;">
+          <div style="font-size:28px; margin-bottom:8px;">⚡</div>
+          <h3 style="margin:0 0 8px;">300ms 到了！刚才那张卡片刚画出来就被强制跳走了</h3>
+          <p style="margin:0 0 16px; color:var(--muted-foreground); font-size:13px;">刚才闪过的是《${picked.title}》，既看不清也换不了。</p>
+          <button class="btn btn-primary btn-sm" id="legTryModalBtn" type="button">试试「① 居中弹层·三槽老虎机」→</button>
+        </div>
+      `;
+      $('#legTryModalBtn')?.addEventListener('click', () => {
+        setStrategy('modal-trio');
+        setView('home');
+        openSlotModal();
+      });
+    }, 820));
+  }
+
+  function triggerRandomByStrategy() {
+    setPostMenuOpen(false);
+    closeCmdModal();
+    if (state.strategy === 'modal-trio') openSlotModal();
+    else if (state.strategy === 'page-trio') openRandomPage();
+    else if (state.strategy === 'left-island') triggerLeftIslandRandom();
+    else runLegacyDemo();
+  }
+
+  /* ==========================================================================
+   * 7. 文章详情页视图（验证漫游闭环与 ReadingIsland）
+   * ======================================================================== */
+  function openPostView(post, fromRandom = true) {
+    state.currentPost = post;
+    if (fromRandom) state.wanderVisited.add(post.id);
+    setView('post');
+
+    $('#postWanderCount').textContent = String(Math.max(1, state.wanderVisited.size));
+    $('#postCover').src = post.cover || FALLBACK_COVER;
+    $('#postCover').style.display = post.cover ? 'block' : 'none';
+    $('#postTitle').textContent = post.title;
+    $('#postMeta').innerHTML = `
+      <span class="meta-unit"><span class="meta-avatar">S</span><span>Snowykami</span></span>
+      <span class="meta-unit"><span class="meta-icon-box">📅</span><span>${post.createdAt}</span></span>
+      <span class="meta-unit"><span class="meta-icon-box">📁</span><span>${post.category}</span></span>
+      <span class="meta-unit"><span class="meta-icon-box">#</span><span>${post.labels.join(' / ')}</span></span>
+    `;
+    $('#postProse').innerHTML = `
+      <h2>1. 为什么从这里说起</h2>
+      <p>${post.description}</p>
+      <blockquote>${post.quote}</blockquote>
+      <h2>2. 核心实现与思考</h2>
+      <p>往下滚动时，顶栏左侧灵动岛会像真实站点一样更新阅读进度百分比与当前章节；它绝不会被随机按钮干扰，保持沉浸阅读的纯粹感。</p>
+      <h2>3. 写在最后</h2>
+      <p>读完文章到达底部，除了常规的「上一篇 / 下一篇」，因为你是由随机进入的，底部自然承接了一张「继续随机漫游」的卡片。</p>
+    `;
+
+    const idx = POSTS.findIndex(p => p.id === post.id);
+    const prev = POSTS[(idx - 1 + POSTS.length) % POSTS.length];
+    const next = POSTS[(idx + 1) % POSTS.length];
+    $('#postPrevTitle').textContent = prev.title;
+    $('#postNextTitle').textContent = next.title;
+    $('#postPrevBtn').onclick = () => openPostView(prev, false);
+    $('#postNextBtn').onclick = () => openPostView(next, false);
+
+    const remain = Math.max(0, POSTS.length - state.wanderVisited.size);
+    $('#postWanderSub').textContent = remain > 0
+      ? `本趟已漫游 ${state.wanderVisited.size} 篇，还有 ${remain} 篇未相遇（自动去重）。`
+      : '全站文章已漫游完一圈，再点将开启新一轮洗牌！';
+  }
+
+  /* ==========================================================================
+   * 8. 导航、弹层、主题色、策略切换事件绑定
+   * ======================================================================== */
+  function setPostMenuOpen(open) {
+    $('#postMenuWrap').classList.toggle('open', open);
+    $('#postMenuBtn').classList.toggle('open', open);
+    $('#postMenuBtn').setAttribute('aria-expanded', String(open));
+  }
+  $('#postMenuBtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    setPostMenuOpen(!$('#postMenuWrap').classList.contains('open'));
+  });
+  document.addEventListener('click', (e) => {
+    if (!$('#postMenuWrap').contains(e.target)) setPostMenuOpen(false);
+    if (!$('#navColorBtn').parentElement.contains(e.target)) $('#huePopover').classList.remove('open');
+  });
+
+  $$('[data-nav]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.nav;
+      if (target === 'random') triggerRandomByStrategy();
+      else {
+        setPostMenuOpen(false);
+        showToast(`模拟入口：/${target}`);
+      }
+    });
+  });
+
+  $('#brandHomeBtn').addEventListener('click', () => { closeLeftIslandPopover(); setView('home'); });
+  $('#navHomeItem').addEventListener('click', () => { closeLeftIslandPopover(); setView('home'); });
+  $('#navLinksItem').addEventListener('click', () => showToast('模拟入口：/links 友链页'));
+  $('#postBackHomeBtn').addEventListener('click', () => setView('home'));
+
+  // 明暗 & 配色
+  $('#navThemeBtn').addEventListener('click', () => {
+    const dark = document.documentElement.classList.toggle('dark');
+    $('#navThemeBtn').textContent = dark ? '☀️' : '🌙';
+  });
+  $('#navColorBtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    $('#huePopover').classList.toggle('open');
+  });
+  $$('.hue-swatch').forEach(sw => {
+    sw.addEventListener('click', () => {
+      $$('.hue-swatch').forEach(s => s.classList.remove('active'));
+      sw.classList.add('active');
+      document.documentElement.style.setProperty('--hue', sw.dataset.hue);
+      $('#huePopover').classList.remove('open');
+    });
+  });
+
+  // ⌘K 弹层
+  function openCmdModal() {
+    setPostMenuOpen(false);
+    $('#cmdBackdrop').classList.add('open');
+    setTimeout(() => $('#cmdInput').focus(), 40);
+  }
+  function closeCmdModal() { $('#cmdBackdrop').classList.remove('open'); }
+  $('#navSearchBtn').addEventListener('click', openCmdModal);
+  $('#cmdBackdrop').addEventListener('click', (e) => { if (e.target === $('#cmdBackdrop')) closeCmdModal(); });
+  $('#cmdRandomBtn').addEventListener('click', triggerRandomByStrategy);
+  $$('[data-cmd-msg]').forEach(btn => btn.addEventListener('click', () => { closeCmdModal(); showToast(btn.dataset.cmdMsg); }));
+
+  // 居中三槽弹层交互
+  $('#slotModalBackdrop').addEventListener('click', (e) => { if (e.target === $('#slotModalBackdrop')) closeSlotModal(); });
+  $('#modalCloseBtn').addEventListener('click', closeSlotModal);
+  $('#modalSpinBtn').addEventListener('click', () => {
+    runTrioSlotMachine({
+      containerEl: $('#modalSlotGrid'),
+      statusEl: $('#modalSlotStatus'),
+      mood: 'all',
+      onPickPost: (post) => { closeSlotModal(); openPostView(post, true); }
+    });
+  });
+  $('#modalToPageBtn').addEventListener('click', () => {
+    setStrategy('page-trio');
+    openRandomPage();
+  });
+
+  // 独立 /random 页交互
+  $('#pageSpinBtn').addEventListener('click', () => {
+    runTrioSlotMachine({
+      containerEl: $('#pageSlotGrid'),
+      statusEl: null,
+      mood: state.pageMood,
+      onPickPost: (post) => openPostView(post, true)
+    });
+  });
+  $$('#pageMoodBar .mood-pill').forEach(pill => {
+    pill.addEventListener('click', () => {
+      $$('#pageMoodBar .mood-pill').forEach(p => p.classList.remove('active'));
+      pill.classList.add('active');
+      state.pageMood = pill.dataset.mood;
+      $('#pageSpinBtn').click();
+    });
+  });
+
+  // 同步「明牌 / 线索盲盒」切换
+  function bindRevealSeg(segSelector, onChanged) {
+    $$(segSelector + ' .seg-mini-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.revealMode = btn.dataset.reveal;
+        $$('.seg-mini-btn').forEach(b => b.classList.toggle('active', b.dataset.reveal === state.revealMode));
+        onChanged();
+      });
+    });
+  }
+  bindRevealSeg('#modalModeSeg', () => $('#modalSpinBtn').click());
+  bindRevealSeg('#pageModeSeg', () => $('#pageSpinBtn').click());
+
+  // 真实左侧灵动岛对照组按钮
+  $('#islPopClose').addEventListener('click', closeLeftIslandPopover);
+  $('#islRerollBtn').addEventListener('click', triggerLeftIslandRandom);
+  $('#islGoBtn').addEventListener('click', () => {
+    if (state.islPost) { closeLeftIslandPopover(); openPostView(state.islPost, true); }
+  });
+  $('#islToPageBtn').addEventListener('click', () => { setStrategy('page-trio'); openRandomPage(); });
+  $('#legacyReplayBtn').addEventListener('click', runLegacyDemo);
+
+  // 文章页底部继续漫游
+  $('#postOpenSlotBtn').addEventListener('click', () => {
+    if (state.strategy === 'page-trio') openRandomPage();
+    else openSlotModal();
+  });
+  $('#postDirectNextBtn').addEventListener('click', () => {
+    let pool = POSTS.filter(p => !state.wanderVisited.has(p.id));
+    if (pool.length === 0) {
+      state.wanderVisited.clear();
+      state.wanderVisited.add(state.currentPost.id);
+      pool = POSTS.filter(p => p.id !== state.currentPost.id);
+      showToast('全站文章已漫游完一轮，已重新洗牌 ✨');
+    }
+    openPostView(pool[Math.floor(Math.random() * pool.length)], true);
+  });
+
+  // 底部策略切换 Dock
+  function setStrategy(strat) {
+    state.strategy = strat;
+    $$('.dock-mode-btn').forEach(b => b.classList.toggle('active', b.dataset.strategy === strat));
+    const labels = {
+      'modal-trio': ['居中三槽', '弹出居中三槽老虎机（不碰灵动岛）'],
+      'page-trio': ['独立发现页', '前往 /random 三槽老虎机发现页'],
+      'left-island': ['左上角借岛', '在真实左上角灵动岛展开单槽老虎机'],
+      'legacy': ['现状闪现', '重播当前 300ms 闪现中转页']
+    };
+    $('#menuRandomTag').textContent = labels[strat][0];
+    $('#cmdRandomHint').textContent = labels[strat][1];
+  }
+
+  $$('.dock-mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setStrategy(btn.dataset.strategy);
+      triggerRandomByStrategy();
+    });
+  });
+  $('#dockTestBtn').addEventListener('click', triggerRandomByStrategy);
+
+  // 滚动顶栏阴影 + 文章页阅读进度模拟
+  window.addEventListener('scroll', () => {
+    $('#navbar').classList.toggle('scrolled', window.scrollY > 8);
+    if (state.view === 'post') {
+      const maxS = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const pct = Math.min(100, Math.max(8, Math.round((window.scrollY / maxS) * 100)));
+      const chapter = pct > 70 ? '3. 写在最后' : pct > 35 ? '2. 核心实现与思考' : '1. 为什么从这里说起';
+      $('#islandCapText').textContent = `${chapter} · ${pct}%`;
+    }
+  }, { passive: true });
+
+  // 快捷键
+  window.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if ($('#cmdBackdrop').classList.contains('open')) closeCmdModal();
+      else openCmdModal();
+      return;
+    }
+    if (e.key === 'Escape') {
+      closeCmdModal();
+      closeSlotModal();
+      closeLeftIslandPopover();
+      setPostMenuOpen(false);
+      return;
+    }
+    if (e.target.tagName === 'INPUT') return;
+    if (e.code === 'Space') {
+      if ($('#slotModalBackdrop').classList.contains('open')) {
+        e.preventDefault();
+        $('#modalSpinBtn').click();
+      } else if (state.view === 'random-page') {
+        e.preventDefault();
+        $('#pageSpinBtn').click();
+      }
+    }
+  });
+
+  /* 初始化真实首页 */
+  renderHomeList();
+  renderSidebar();
+  setStrategy('modal-trio');
+})();
+</script>
+</body>
+</html>

@@ -9,6 +9,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { CommandDialog, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from '@/components/ui/command'
 import { Spinner } from '@/components/ui/spinner'
+import { openRandomPostDialog } from '@/contexts/random-post-dialog'
 import { useSiteInfo } from '@/contexts/site-info-context'
 import { useCommonT, useOperationT } from '@/hooks/use-translations'
 import { useRouter } from '@/i18n/navigation'
@@ -167,7 +168,14 @@ export function NavSearchDialog({ open, setOpen, onNavigate }: { open: boolean, 
                 <HashIcon className="text-muted-foreground" />
                 <span>{routeT('label')}</span>
               </CommandItem>
-              <CommandItem value="quick-random" onSelect={() => closeAndNavigate(mainPath.random)}>
+              <CommandItem
+                value="quick-random"
+                onSelect={() => {
+                  setOpen(false)
+                  setQuery('')
+                  requestAnimationFrame(() => openRandomPostDialog())
+                }}
+              >
                 <ShuffleIcon className="text-muted-foreground" />
                 <span>{routeT('random')}</span>
               </CommandItem>

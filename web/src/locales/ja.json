@@ -4097,10 +4097,24 @@
     "username": "ユーザー名"
   },
   "Random": {
-    "title": "ランダム記事",
+    "title": "ランダム",
     "coming_soon": "まもなく移動します",
-    "jumping_to_post": "ランダム記事へ移動中...",
-    "selecting_post": "おすすめの記事を選んでいます..."
+    "jumping_to_post": "ランダム記事を選んでいます...",
+    "selecting_post": "本棚から選んでいます...",
+    "slot_heading": "ランダム",
+    "slot_popular": "人気",
+    "slot_vintage": "過去記事",
+    "slot_serendipity": "ランダム",
+    "read_minutes": "約 {minutes} 分",
+    "read_now": "読む",
+    "spin_again": "入れ替える",
+    "round_reset_notice": "一周したためシャッフルしました",
+    "filter_label": "絞り込み",
+    "filter_all": "すべて",
+    "filter_vintage": "過去記事",
+    "filter_popular": "人気",
+    "empty_title": "公開記事がありません",
+    "empty_desc": "公開記事が投稿されるとここに表示されます。"
   },
   "Register": {
     "title": "登録",

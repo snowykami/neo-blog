@@ -37,6 +37,7 @@ export const SCOPES = {
     'Metrics',
     'Nav',
     'Notifications',
+    'Random',
     'Search',
     'ThemeMode',
     'ThemePack',
@@ -85,7 +86,6 @@ export const SCOPES = {
     'Privacy',
   ],
   '(main)/random': [
-    'Random',
   ],
   '(main)/u/[username]': [
     'Comment',
@@ -269,6 +269,7 @@ export const SCOPES = {
     'ImageViewer',
     'Nav',
     'Notifications',
+    'Random',
     'Search',
     'ThemePack',
     'TopbarIsland',
@@ -310,6 +311,7 @@ export const SCOPES = {
     'ImageViewer',
     'Nav',
     'Notifications',
+    'Random',
     'Role',
     'Search',
     'Share',

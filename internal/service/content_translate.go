@@ -1202,6 +1202,60 @@ func ApplyPostCardTranslations(ctx context.Context, cards []dto.PostCardDto, raw
 	return out
 }
 
+// ApplyRandomPostSlotsTranslations 按目标语言为随机三槽漫游卡片与滚轮标题批量叠加译文
+func ApplyRandomPostSlotsTranslations(ctx context.Context, resp *dto.RandomPostSlotsResp, rawLang string) *dto.RandomPostSlotsResp {
+	if resp == nil || (len(resp.Picks) == 0 && len(resp.ReelIDs) == 0) || !tools.GetAIContentTranslationEnabled() {
+		return resp
+	}
+	targetLang := NormalizeContentTargetLang(rawLang)
+	if targetLang == "" {
+		return resp
+	}
+	idSet := make(map[uint]struct{}, len(resp.Picks)+len(resp.ReelIDs))
+	ids := make([]uint, 0, len(resp.Picks)+len(resp.ReelIDs))
+	addID := func(id uint) {
+		if id == 0 {
+			return
+		}
+		if _, ok := idSet[id]; ok {
+			return
+		}
+		idSet[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	for _, p := range resp.Picks {
+		addID(p.ID)
+	}
+	for _, id := range resp.ReelIDs {
+		addID(id)
+	}
+	transMap, err := repo.ContentTranslation.MapByTargets(ctx, constant.TargetTypePost, ids, targetLang)
+	if err != nil || len(transMap) == 0 {
+		return resp
+	}
+	for i := range resp.Picks {
+		if tr, ok := transMap[resp.Picks[i].ID]; ok {
+			if tr.Title != "" {
+				resp.Picks[i].Title = tr.Title
+			}
+			if tr.Description != "" {
+				resp.Picks[i].Description = tr.Description
+			}
+			if tr.Content != "" {
+				resp.Picks[i].Excerpt = model.PostExcerpt(tr.Content)
+			}
+		}
+	}
+	for i, id := range resp.ReelIDs {
+		if i < len(resp.ReelTitles) {
+			if tr, ok := transMap[id]; ok && tr.Title != "" {
+				resp.ReelTitles[i] = tr.Title
+			}
+		}
+	}
+	return resp
+}
+
 // ApplyPageListTranslations 按目标语言为公开页面列表（含顶栏导航菜单）批量叠加译文
 func ApplyPageListTranslations(ctx context.Context, pages []*dto.PageDto, rawLang string) []*dto.PageDto {
 	if len(pages) == 0 || !tools.GetAIContentTranslationEnabled() {

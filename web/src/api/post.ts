@@ -1,7 +1,7 @@
 import type { Category } from '@/models/category'
 import type { PaginationParams } from '@/models/common'
 import type { ContentSaveResult } from '@/models/edit-session'
-import type { Post, PostCard, PostStats } from '@/models/post'
+import type { Post, PostCard, PostStats, RandomPostSlotMode, RandomPostSlots } from '@/models/post'
 import type { BaseResponse } from '@/models/resp'
 import { OrderBy } from '@/models/common'
 import axiosClient from './client'
@@ -27,6 +27,31 @@ export async function getPostStats(id: number): Promise<BaseResponse<PostStats>>
 
 export async function getRandomPost(): Promise<BaseResponse<Post>> {
   const res = await axiosClient.get('/post/random')
+  return res.data
+}
+
+/**
+ * 随机三槽漫游：一次取最多 3 篇互补策展的公开文章摘要卡片与站内真实标题池（供老虎机滚轮使用）
+ */
+export async function getRandomPostSlots({
+  exclude,
+  mode = 'all',
+  category,
+  lang,
+}: {
+  exclude?: number[]
+  mode?: RandomPostSlotMode
+  category?: string
+  lang?: string
+} = {}): Promise<BaseResponse<RandomPostSlots>> {
+  const res = await axiosClient.get('/post/random/slots', {
+    params: {
+      exclude: exclude?.length ? exclude.join(',') : undefined,
+      mode: mode !== 'all' ? mode : undefined,
+      category: category || undefined,
+      lang: lang || undefined,
+    },
+  })
   return res.data
 }
 

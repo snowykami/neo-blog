@@ -4097,10 +4097,24 @@
     "username": "使用者名稱"
   },
   "Random": {
-    "title": "隨機文章",
+    "title": "隨機",
     "coming_soon": "即將前往",
-    "jumping_to_post": "正在跳轉到隨機文章...",
-    "selecting_post": "正在為您挑選優質文章..."
+    "jumping_to_post": "正在挑選隨機文章...",
+    "selecting_post": "正在翻閱書架，請稍候...",
+    "slot_heading": "隨機",
+    "slot_popular": "熱門",
+    "slot_vintage": "舊文",
+    "slot_serendipity": "隨機",
+    "read_minutes": "約 {minutes} 分鐘",
+    "read_now": "閱讀",
+    "spin_again": "換一批",
+    "round_reset_notice": "已翻完一輪，重新洗牌",
+    "filter_label": "篩選範圍",
+    "filter_all": "全部",
+    "filter_vintage": "舊文",
+    "filter_popular": "熱門",
+    "empty_title": "暫無公開文章",
+    "empty_desc": "發布公開文章後即可在這裡隨機瀏覽。"
   },
   "Register": {
     "title": "註冊",

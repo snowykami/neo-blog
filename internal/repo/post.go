@@ -3,6 +3,7 @@ package repo
 import (
 	"context"
 	"errors"
+	"math/rand/v2"
 	"slices"
 	"sort"
 	"strconv"
@@ -197,6 +198,208 @@ func (p *postRepo) GetPostByID(id uint) (*model.Post, error) {
 		return nil, err
 	}
 	return &post, nil
+}
+
+// RandomSlotPick 仓储层返回的单个随机槽位结果（带文章实体与槽位类型）
+type RandomSlotPick struct {
+	Slot string
+	Post model.Post
+}
+
+// RandomSlotsResult 仓储层返回的随机三槽与滚轮标题素材
+type RandomSlotsResult struct {
+	Picks      []RandomSlotPick
+	ReelIDs    []uint
+	ReelTitles []string
+	Total      uint64
+	RoundReset bool
+}
+
+type randomPostIndexRow struct {
+	CreatedAt time.Time
+	Title     string
+	ID        uint
+	ViewCount uint64
+	LikeCount uint64
+	Heat      uint64
+}
+
+const (
+	randomSlotMaxCount  = 3
+	randomReelMaxTitles = 18
+)
+
+// GetRandomPublicPostSlots 随机策展最多 3 篇公开已发布文章（!is_private && !is_draft）以及最多 18 条真实公开标题供老虎机滚轮使用。
+// 仅对最终选中的至多 3 篇文章读取详情与分类/标签关联，避免全表加载正文大字段。
+func (p *postRepo) GetRandomPublicPostSlots(mode, categorySlug string, excludeIDs []uint) (*RandomSlotsResult, error) {
+	q := GetDB().Model(&model.Post{}).
+		Select("posts.id, posts.title, posts.created_at, posts.view_count, posts.like_count, posts.heat").
+		Where("posts.is_private = ? AND posts.is_draft = ?", false, false)
+
+	if categorySlug != "" {
+		q = q.Joins("JOIN categories ON categories.id = posts.category_id AND categories.deleted_at IS NULL").
+			Where("categories.slug = ?", categorySlug)
+	}
+
+	var rows []randomPostIndexRow
+	if err := q.Find(&rows).Error; err != nil {
+		return nil, err
+	}
+
+	res := &RandomSlotsResult{
+		Total: uint64(len(rows)),
+	}
+	if len(rows) == 0 {
+		return res, nil
+	}
+
+	// 抽取最多 18 条站内真实公开文章标题供老虎机滚轮飞掠
+	reelPool := make([]randomPostIndexRow, len(rows))
+	copy(reelPool, rows)
+	rand.Shuffle(len(reelPool), func(i, j int) {
+		reelPool[i], reelPool[j] = reelPool[j], reelPool[i]
+	})
+	reelCount := min(len(reelPool), randomReelMaxTitles)
+	res.ReelIDs = make([]uint, 0, reelCount)
+	res.ReelTitles = make([]string, 0, reelCount)
+	for i := 0; i < reelCount; i++ {
+		res.ReelIDs = append(res.ReelIDs, reelPool[i].ID)
+		res.ReelTitles = append(res.ReelTitles, reelPool[i].Title)
+	}
+
+	// 过滤掉本次会话已抽过的 ID；若未看池为空则回退全池并标记重置
+	excludeSet := make(map[uint]struct{}, len(excludeIDs))
+	for _, id := range excludeIDs {
+		excludeSet[id] = struct{}{}
+	}
+	fresh := make([]randomPostIndexRow, 0, len(rows))
+	for _, r := range rows {
+		if _, excluded := excludeSet[r.ID]; !excluded {
+			fresh = append(fresh, r)
+		}
+	}
+	roundReset := false
+	if len(fresh) == 0 && len(excludeSet) > 0 {
+		fresh = rows
+		roundReset = true
+	}
+
+	desired := min(len(rows), randomSlotMaxCount)
+	pickedIDs := make([]uint, 0, desired)
+	pickedSlots := make([]string, 0, desired)
+	used := make(map[uint]struct{}, desired)
+
+	pickFromTop := func(pool []randomPostIndexRow, cmp func(a, b randomPostIndexRow) int, ratio float64, minSlice int, slot string) bool {
+		cands := make([]randomPostIndexRow, 0, len(pool))
+		for _, r := range pool {
+			if _, ok := used[r.ID]; !ok {
+				cands = append(cands, r)
+			}
+		}
+		if len(cands) == 0 {
+			return false
+		}
+		if cmp != nil {
+			slices.SortFunc(cands, cmp)
+			limit := max(minSlice, int(float64(len(cands))*ratio+0.999))
+			if limit < len(cands) {
+				cands = cands[:limit]
+			}
+		}
+		chosen := cands[rand.IntN(len(cands))]
+		used[chosen.ID] = struct{}{}
+		pickedIDs = append(pickedIDs, chosen.ID)
+		pickedSlots = append(pickedSlots, slot)
+		return true
+	}
+
+	cmpPopular := func(a, b randomPostIndexRow) int {
+		if a.Heat != b.Heat {
+			if a.Heat > b.Heat {
+				return -1
+			}
+			return 1
+		}
+		if a.LikeCount != b.LikeCount {
+			if a.LikeCount > b.LikeCount {
+				return -1
+			}
+			return 1
+		}
+		if a.ViewCount != b.ViewCount {
+			if a.ViewCount > b.ViewCount {
+				return -1
+			}
+			return 1
+		}
+		return b.CreatedAt.Compare(a.CreatedAt)
+	}
+	cmpVintage := func(a, b randomPostIndexRow) int {
+		return a.CreatedAt.Compare(b.CreatedAt)
+	}
+
+	pickWithFallback := func(cmp func(a, b randomPostIndexRow) int, ratio float64, minSlice int, slot string) {
+		if len(pickedIDs) >= desired {
+			return
+		}
+		if pickFromTop(fresh, cmp, ratio, minSlice, slot) {
+			return
+		}
+		if len(excludeSet) > 0 {
+			roundReset = true
+			pickFromTop(rows, cmp, ratio, minSlice, slot)
+		}
+	}
+
+	switch mode {
+	case "vintage":
+		for i := 0; i < desired; i++ {
+			pickWithFallback(cmpVintage, 0.5, 6, "vintage")
+		}
+	case "popular":
+		for i := 0; i < desired; i++ {
+			pickWithFallback(cmpPopular, 0.5, 6, "popular")
+		}
+	default:
+		// 默认三槽互补策展：读者常翻 + 尘封考古 + 意外邂逅
+		pickWithFallback(cmpPopular, 0.35, 6, "popular")
+		pickWithFallback(cmpVintage, 0.4, 6, "vintage")
+		pickWithFallback(nil, 1, 1, "serendipity")
+	}
+
+	if len(pickedIDs) == 0 {
+		return res, nil
+	}
+
+	var posts []model.Post
+	if err := GetDB().
+		Omit("draft_content").
+		Preload("Category").
+		Preload("Labels").
+		Where("id IN ? AND is_private = ? AND is_draft = ?", pickedIDs, false, false).
+		Find(&posts).Error; err != nil {
+		return nil, err
+	}
+
+	postMap := make(map[uint]model.Post, len(posts))
+	for i := range posts {
+		if err := sortLabelsByPostCount(GetDB(), posts[i].Labels); err != nil {
+			return nil, err
+		}
+		postMap[posts[i].ID] = posts[i]
+	}
+
+	res.Picks = make([]RandomSlotPick, 0, len(pickedIDs))
+	for i, id := range pickedIDs {
+		if post, ok := postMap[id]; ok {
+			res.Picks = append(res.Picks, RandomSlotPick{
+				Slot: pickedSlots[i],
+				Post: post,
+			})
+		}
+	}
+	res.RoundReset = roundReset
+	return res, nil
 }
 
 // GetRandomPublicPost 随机返回一篇公开已发布文章（!is_private && !is_draft），并完整预加载作者、分类、标签与协作者关联

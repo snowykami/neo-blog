@@ -4238,10 +4238,24 @@
     "username": "用户名"
   },
   "Random": {
-    "title": "随机文章",
+    "title": "随机",
     "coming_soon": "即将前往",
-    "jumping_to_post": "正在跳转到随机文章...",
-    "selecting_post": "正在为你选择一篇精品文章，请稍候..."
+    "jumping_to_post": "正在挑选随机文章...",
+    "selecting_post": "正在翻阅书架，请稍候...",
+    "slot_heading": "随机",
+    "slot_popular": "热门",
+    "slot_vintage": "旧文",
+    "slot_serendipity": "随机",
+    "read_minutes": "约 {minutes} 分钟",
+    "read_now": "阅读",
+    "spin_again": "换一批",
+    "round_reset_notice": "已翻完一轮，重新洗牌",
+    "filter_label": "筛选范围",
+    "filter_all": "全部",
+    "filter_vintage": "旧文",
+    "filter_popular": "热门",
+    "empty_title": "暂无公开文章",
+    "empty_desc": "发布公开文章后即可在这里随机浏览。"
   },
   "Register": {
     "title": "注册",

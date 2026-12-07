@@ -4097,10 +4097,24 @@
     "username": "사용자명"
   },
   "Random": {
-    "title": "무작위 게시물",
+    "title": "랜덤",
     "coming_soon": "곧 이동합니다",
-    "jumping_to_post": "무작위 게시물로 이동 중...",
-    "selecting_post": "좋은 게시물을 선택하는 중..."
+    "jumping_to_post": "무작위 게시물을 고르는 중...",
+    "selecting_post": "책장에서 글을 고르는 중...",
+    "slot_heading": "랜덤",
+    "slot_popular": "인기",
+    "slot_vintage": "지난 글",
+    "slot_serendipity": "랜덤",
+    "read_minutes": "약 {minutes}분",
+    "read_now": "읽기",
+    "spin_again": "다시 뽑기",
+    "round_reset_notice": "한 바퀴 돌아 다시 섞었습니다",
+    "filter_label": "범위",
+    "filter_all": "전체",
+    "filter_vintage": "지난 글",
+    "filter_popular": "인기",
+    "empty_title": "공개된 글이 없습니다",
+    "empty_desc": "공개 글이 등록되면 이곳에서 랜덤으로 볼 수 있습니다."
   },
   "Register": {
     "title": "가입",

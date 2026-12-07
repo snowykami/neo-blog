@@ -25,7 +25,8 @@ func registerPostRoutes(group *route.RouterGroup) {
 		postGroupPublic.GET("/list", postController.List)                  // 获取文章列表
 		postGroupPublic.GET("/cards", postController.GetPostCards)       // 批量获取正文「文章引用」卡片
 		postGroupPublic.GET("/categories", postController.GetCategories) // 获取文章分类列表
-		postGroupPublic.GET("/random", postController.GetRandom)         // 获取随机文章ID
+		postGroupPublic.GET("/random", postController.GetRandom)            // 获取随机文章（保留兼容）
+		postGroupPublic.GET("/random/slots", postController.GetRandomSlots) // 获取随机三槽漫游卡片与滚轮标题
 		// 需要鉴权且有编辑权限
 		postGroupWithAuth.POST("/p", postController.Create)                          // 创建文章
 		postGroupWithAuth.PUT("/p/:id", postController.Update)                       // 更新文章

@@ -150,6 +150,24 @@ func (p *PostController) GetRandom(ctx context.Context, c *app.RequestContext) {
 	resps.Ok(c, resps.Success, postDto)
 }
 
+// GetRandomSlots 随机三槽漫游：一次返回最多 3 篇互补策展的公开文章摘要卡片及滚轮真实标题池
+func (p *PostController) GetRandomSlots(ctx context.Context, c *app.RequestContext) {
+	var req dto.RandomPostSlotsReq
+	if err := c.BindAndValidate(&req); err != nil {
+		resps.BadRequest(c, resps.ErrParamInvalid)
+		return
+	}
+	resp, svcerr := p.service.GetRandomPostSlots(ctx, &req)
+	if svcerr != nil {
+		resps.Error(c, svcerr)
+		return
+	}
+	if lang := strings.TrimSpace(req.Lang); lang != "" {
+		resp = service.ApplyRandomPostSlotsTranslations(ctx, resp, lang)
+	}
+	resps.Ok(c, resps.Success, resp)
+}
+
 func (p *PostController) Update(ctx context.Context, c *app.RequestContext) {
 	var req dto.CreateOrUpdatePostReq
 	if err := c.BindAndValidate(&req); err != nil {

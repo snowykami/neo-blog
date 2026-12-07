@@ -27,6 +27,16 @@ export function resetVisitReporterForTests() {
   activeReporterCount = 0
 }
 
+/**
+ * 从站内全局随机弹层直接跳转到文章页时调用：
+ * 将下一跳的站内来源标记为 /random，使后端访问统计继续准确归因为 SourceRandom
+ */
+export function markNextVisitAsRandom() {
+  leavePageview()
+  previousPath = '/random'
+  lastReportedKey = null
+}
+
 // 仅用于订阅同路由下查询参数变化（如 / ↔ /?label=go）以唤醒父级 useEffect；
 // 实际地址统一读取浏览器已完成提交的 window.location.search，避免跨路由切换时状态滞后或 %20/+ 编码差异
 function VisitSearchBridge({ onChange }: { onChange: (signal: string) => void }) {

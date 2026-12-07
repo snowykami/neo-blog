@@ -4097,10 +4097,24 @@
     "username": "Username"
   },
   "Random": {
-    "title": "Random post",
+    "title": "Random",
     "coming_soon": "Taking you there…",
-    "jumping_to_post": "Jumping to random post...",
-    "selecting_post": "Selecting a quality post..."
+    "jumping_to_post": "Picking random posts…",
+    "selecting_post": "Pulling from the shelf…",
+    "slot_heading": "Random",
+    "slot_popular": "Popular",
+    "slot_vintage": "Archive",
+    "slot_serendipity": "Random",
+    "read_minutes": "~{minutes} min read",
+    "read_now": "Read",
+    "spin_again": "Shuffle",
+    "round_reset_notice": "Reshuffled after cycling through all posts",
+    "filter_label": "Filter",
+    "filter_all": "All",
+    "filter_vintage": "Older",
+    "filter_popular": "Popular",
+    "empty_title": "No public posts yet",
+    "empty_desc": "Public posts will appear here once published."
   },
   "Register": {
     "title": "Register",

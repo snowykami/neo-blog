@@ -104,6 +104,33 @@ export interface PostNeighbors {
   related: PostNeighborItem[]
 }
 
+export type RandomSlotKind = 'popular' | 'vintage' | 'serendipity'
+export type RandomPostSlotMode = 'all' | 'vintage' | 'popular'
+
+export interface RandomPostSlotItem {
+  slot: RandomSlotKind
+  id: number
+  slug: string | null
+  title: string
+  description: string
+  excerpt: string
+  cover: string
+  category: Category | null
+  labels: Label[]
+  createdAt: string
+  viewCount: number
+  likeCount: number
+  commentCount: number
+  readMinutes: number
+}
+
+export interface RandomPostSlots {
+  picks: RandomPostSlotItem[]
+  reelTitles: string[]
+  total: number
+  roundReset: boolean
+}
+
 export interface ListPostsParams {
   page?: number
   size?: number

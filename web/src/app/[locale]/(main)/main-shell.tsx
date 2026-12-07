@@ -9,6 +9,7 @@ import Footer from '@/components/layout/footer'
 import { NavPagesProvider } from '@/components/layout/nav/nav-pages-context'
 import { SiteHeader } from '@/components/layout/nav/site-header'
 import { PageBackground } from '@/components/layout/page-background'
+import { RandomPostDialogHost } from '@/components/random-post/random-post-dialog-host'
 import { useNav } from '@/contexts/nav-context'
 import { PageBackgroundProvider } from '@/contexts/page-background-context'
 
@@ -52,6 +53,7 @@ export function MainShell({
           <NavPagesProvider pages={navPages}>
             <SiteHeader />
           </NavPagesProvider>
+          <RandomPostDialogHost />
 
           <main id="main-content" className="w-full min-w-0 flex-1">
             <MainRouteTransition>
