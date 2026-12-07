@@ -492,19 +492,19 @@ function splitGraphemes(text: string): string[] {
 /** 把词首尾的空格换成不换行空格：词为 inline-block，普通空格会被折叠，拉丁文字的单词会粘连 */
 let measureContext: CanvasRenderingContext2D | null | undefined
 
-/** 文字（去掉首尾空白）按元素的字体排出的宽度（px）：用 canvas 测量，不受行的缩放与字的特效变换影响；无法测量时为 null */
-function textWidth(el: HTMLElement, text: string): number | null {
+/** 文字按元素的字体排出的宽度（px）：用 canvas 测量，不受行的缩放与字的特效变换影响；trim=false 时保留 white-space:pre 渲染的词间空格 */
+function textWidth(el: HTMLElement, text: string, trim = true): number | null {
   measureContext ??= el.ownerDocument.createElement('canvas').getContext('2d')
-  const trimmed = text.trim()
-  if (!measureContext || !trimmed)
+  const sample = trim ? text.trim() : text
+  if (!measureContext || !sample)
     return null
   const style = getComputedStyle(el)
   measureContext.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
-  return measureContext.measureText(trimmed).width
+  return measureContext.measureText(sample).width
 }
 
-// 同一排相邻两段音译的最小间距（音译字号的倍数）
-const RUBY_GAP_EM = 0.35
+// 同一排相邻两段音译的最小间距（音译字号的倍数，兼顾紧凑节奏与防粘连）
+const RUBY_GAP_EM = 0.22
 const CJK_SYLLABLE_RE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
 
 function isIntraWordJoin(prevText: string, curText: string): boolean {
@@ -519,9 +519,10 @@ function isIntraWordJoin(prevText: string, curText: string): boolean {
  * 排版一行的注音单元（上方日文振假名 + 下方逐字音译）：
  * - 先清除上次的外边距再测量宽度；
  * - 振假名比底字宽时，两侧按超出宽度的一半撑开（spec 8.5），并居中于底字上方；
- * - 逐字音译可见时，再调用 placeRuby 防止相邻音译重叠（与振假名的左撑开叠加）
+ * - 逐字音译可见时，调用 placeRuby（整段居中 + 左右边界钳制 + 双向借位优先不推正文）；
+ * - 若写完 marginLeft 后有单元被挤到下一行（L1 折行缩进），清零新行行首外边距后再重排一轮
  */
-function layoutRubyUnits(units: RubyUnitView[], showRomanization: boolean) {
+function layoutRubyUnits(units: RubyUnitView[], showRomanization: boolean, mainEl?: HTMLElement | null) {
   for (const unit of units) {
     unit.el.style.marginLeft = ''
     unit.el.style.marginRight = ''
@@ -552,29 +553,82 @@ function layoutRubyUnits(units: RubyUnitView[], showRomanization: boolean) {
     .filter((item): item is { unit: RubyUnitView & { ruby: HTMLElement }, index: number } => item.unit.ruby != null && item.unit.parts.length > 0)
   if (romanItems.length === 0)
     return
-  const metrics: RubyMetrics[] = romanItems.map(({ unit }, k) => {
-    const firstWidth = textWidth(unit.parts[0].el, unit.parts[0].text) ?? 0
-    const prevUnit = k > 0 ? romanItems[k - 1].unit : null
-    const intraWord = prevUnit != null
-      && unit.wordIndex === prevUnit.wordIndex + 1
-      && isIntraWordJoin(prevUnit.wordText, unit.wordText)
-    return {
-      left: unit.el.offsetLeft,
-      top: unit.el.offsetTop,
-      charWidth: textWidth(unit.word, unit.wordText) ?? unit.word.offsetWidth,
-      firstWidth,
-      rubyWidth: unit.parts.reduce((sum, part, i) => sum + (i === 0 ? firstWidth : textWidth(part.el, part.text) ?? 0), 0),
-      intraWord,
-    }
-  })
+
   const gap = RUBY_GAP_EM * (Number.parseFloat(getComputedStyle(romanItems[0].unit.ruby).fontSize) || 10)
-  placeRuby(metrics, gap).forEach(({ shift, offset }, k) => {
-    const { unit, index } = romanItems[k]
-    const totalLeft = furiPads[index] + shift
-    if (totalLeft > 0)
-      unit.el.style.marginLeft = `${totalLeft.toFixed(1)}px`
-    unit.ruby.style.marginLeft = `${offset.toFixed(1)}px`
-  })
+  const contentLeft = mainEl ? mainEl.offsetLeft : undefined
+  // 多歌手行下 .lyric-vocal 为 width: fit-content，需按外层 .lyric-line 内容右边界换算到同一坐标系，避免短句末字被误判溢出左拉
+  let contentRight: number | undefined
+  if (mainEl && mainEl.clientWidth > 0) {
+    const offsetParent = mainEl.offsetParent as HTMLElement | null
+    const lineEl = offsetParent?.classList.contains('lyric-vocal')
+      ? offsetParent.parentElement
+      : null
+    if (offsetParent && lineEl && lineEl.clientWidth > 0) {
+      const padRight = Number.parseFloat(getComputedStyle(lineEl).paddingRight) || 0
+      contentRight = lineEl.clientWidth - padRight - offsetParent.offsetLeft
+    }
+    else {
+      contentRight = mainEl.offsetLeft + mainEl.clientWidth
+    }
+  }
+
+  const runPass = (fromIndex: number): RubyMetrics[] => {
+    const slice = romanItems.slice(fromIndex)
+    const metrics: RubyMetrics[] = slice.map(({ unit }, localIdx) => {
+      const k = fromIndex + localIdx
+      const firstWidth = textWidth(unit.parts[0].el, unit.parts[0].text, false) ?? 0
+      const prevUnit = k > 0 ? romanItems[k - 1].unit : null
+      const intraWord = prevUnit != null
+        && unit.wordIndex === prevUnit.wordIndex + 1
+        && isIntraWordJoin(prevUnit.wordText, unit.wordText)
+      return {
+        left: unit.el.offsetLeft,
+        top: unit.el.offsetTop,
+        charWidth: textWidth(unit.word, unit.wordText) ?? unit.word.offsetWidth,
+        firstWidth,
+        rubyWidth: unit.parts.reduce((sum, part, i) => sum + (i === 0 ? firstWidth : textWidth(part.el, part.text, false) ?? 0), 0),
+        intraWord,
+        rowLeft: contentLeft,
+        maxRight: contentRight,
+      }
+    })
+    placeRuby(metrics, gap).forEach(({ shift, offset }, localIdx) => {
+      const { unit, index } = slice[localIdx]
+      const totalLeft = furiPads[index] + shift
+      unit.el.style.marginLeft = totalLeft > 0 ? `${totalLeft.toFixed(1)}px` : ''
+      unit.ruby.style.marginLeft = `${offset.toFixed(1)}px`
+    })
+    return metrics
+  }
+
+  // L1 折行有界多轮校验：若某轮写入 marginLeft 后有单元被挤到新行，清除该单元及后续的额外 shift；
+  // 若清零后该单元因自身 shift 消失又弹回上一行，则通过给前邻单元补 marginRight 将其无缩进推至新行行首再重排
+  let startIndex = 0
+  let prevMetrics = runPass(0)
+  for (let round = 0; round < 4; round++) {
+    let firstWrapped = -1
+    for (let k = startIndex; k < romanItems.length; k++) {
+      if (romanItems[k].unit.el.offsetTop > prevMetrics[k - startIndex].top + 2) {
+        firstWrapped = k
+        break
+      }
+    }
+    if (firstWrapped < 0)
+      break
+    const prevTop = prevMetrics[firstWrapped - startIndex].top
+    for (let k = firstWrapped; k < romanItems.length; k++) {
+      const { unit, index } = romanItems[k]
+      unit.el.style.marginLeft = furiPads[index] > 0 ? `${furiPads[index].toFixed(1)}px` : ''
+    }
+    if (firstWrapped > 0 && romanItems[firstWrapped].unit.el.offsetTop <= prevTop + 2 && contentRight != null) {
+      const prevEl = romanItems[firstWrapped - 1].unit.el
+      const filler = Math.max(0, contentRight - (prevEl.offsetLeft + prevEl.offsetWidth) + 1)
+      const prevPad = furiPads[romanItems[firstWrapped - 1].index]
+      prevEl.style.marginRight = `${(prevPad + filler).toFixed(1)}px`
+    }
+    startIndex = firstWrapped
+    prevMetrics = runPass(startIndex)
+  }
 }
 
 function preserveEdgeSpaces(text: string) {
@@ -1463,8 +1517,14 @@ export class LyricPlayer {
       if (group) {
         ruby = doc.createElement('span')
         ruby.className = 'lyric-ruby'
-        for (const part of group) {
-          const text = rubyText(part.text)
+        // L5：仅对不含假名的多汉字词元（如中文「我爱你」按字拆出 3 段拼音）补空格防粘连；日文混合词元（豹変する）与单汉字多音拍保持无缝拼接
+        const hanChars = mainWord.word.text.trim().match(/\p{Script=Han}/gu)?.length ?? 0
+        const hasKana = /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(mainWord.word.text)
+        const joinWithSpace = group.length > 1 && hanChars >= 2 && group.length <= hanChars && !hasKana
+        for (let pIdx = 0; pIdx < group.length; pIdx++) {
+          const part = group[pIdx]
+          const baseText = rubyText(part.text)
+          const text = joinWithSpace && pIdx < group.length - 1 ? `${baseText} ` : baseText
           const el = doc.createElement('span')
           el.className = 'lyric-word'
           const emphasis = emphasisOf(part.word)
@@ -1514,7 +1574,7 @@ export class LyricPlayer {
       this.fontSize = Number.parseFloat(getComputedStyle(firstMain).fontSize) || 16
     // 注音单元的排版会改变行宽与换行，先于测量高度
     for (const view of this.views)
-      layoutRubyUnits(view.rubyUnits, this.display.showRomanization)
+      layoutRubyUnits(view.rubyUnits, this.display.showRomanization, view.main)
     for (const view of this.views) {
       // 缩放不影响 offsetHeight / offsetWidth
       view.height = view.item.kind === 'interlude' ? this.interludeHeight : view.el.offsetHeight

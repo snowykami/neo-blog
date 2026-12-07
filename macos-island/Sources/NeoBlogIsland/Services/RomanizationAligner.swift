@@ -29,7 +29,7 @@ enum RomanizationAligner {
     ]
 
     private static let vowels: Set<Character> = ["a", "i", "u", "e", "o"]
-    private static let vowelsOrN: Set<Character> = ["a", "i", "u", "e", "o", "n"]
+    private static let vowelsOrNM: Set<Character> = ["a", "i", "u", "e", "o", "n", "m"]
     private static let smallKanaSet: Set<Character> = [
         "ゃ", "ゅ", "ょ", "ぁ", "ぃ", "ぅ", "ぇ", "ぉ", "ゎ",
         "ャ", "ュ", "ョ", "ァ", "ィ", "ゥ", "ェ", "ォ", "ヮ"
@@ -39,6 +39,9 @@ enum RomanizationAligner {
 
     private static let maxStrayLetters = 2
     private static let maxLettersPerHan = 8
+    private static let maxDPStates = 80_000
+    private static let maxDPSteps = 512
+    private static let timedMatchWindowMs = 150.0
 
     // MARK: - 出口净化（对齐 ruby-layout.ts rubyText + desktop-island-bridge.tsx L209-216）
 
@@ -122,7 +125,7 @@ enum RomanizationAligner {
 
     // MARK: - 四条核心对齐管线
 
-    /// 1. 整行纯文本音译 -> 原文音节对齐（日文假名锚点+音拍均分 / 纯中文单字 1:1 配对；对不齐时宁缺勿错返回 nil）
+    /// 1. 整行纯文本音译 -> 原文音节对齐（DP 全局最优日文对齐 / 纯中文单字 1:1 配对；对不齐时宁缺勿错返回 nil）
     static func alignRomanization(_ romanization: String, words: [LyricWordPayload]) -> [LyricRomanWordPayload]? {
         let rawTokens = romanization
             .components(separatedBy: .whitespacesAndNewlines)
@@ -138,26 +141,90 @@ enum RomanizationAligner {
         guard joinedWords.contains(where: isKanaCharacter) else {
             return nil
         }
-        let letters = rawTokens.flatMap(\.letters)
-        guard let owners = assignLetters(letters: letters, words: words) else {
+        var letters: [Character] = []
+        var tokenEnds: Set<Int> = []
+        for token in rawTokens {
+            letters.append(contentsOf: token.letters)
+            if !token.letters.isEmpty {
+                tokenEnds.insert(letters.count)
+            }
+        }
+        let hasKatakana = words.contains { isKatakanaOnlyString(stripNonWordChars($0.text)) }
+        let owners = assignLettersDP(letters: letters, words: words, tokenEnds: tokenEnds, allowKatakanaWildcard: false)
+            ?? (hasKatakana ? assignLettersDP(letters: letters, words: words, tokenEnds: tokenEnds, allowKatakanaWildcard: true) : nil)
+        guard let owners else {
             return nil
         }
         return build(tokens: rawTokens, ownerOfLetter: owners, words: words)
     }
 
-    /// 2. 来源自带逐音节时间的音译（QQ 音乐 QRC / 酷狗 KRC）：按开始时间（+20ms 容差）归属到所在原文词元
+    /// 2. 来源自带逐音节时间的音译（QQ 音乐 QRC / 酷狗 KRC）：时间窗 + 假名读音校验归属，再合并孤立促音段
     static func romanWordsFromTimed(_ items: [TimedSpan], words: [LyricWordPayload]) -> [LyricRomanWordPayload]? {
         let timed = items.filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.end > $0.start }
         guard !timed.isEmpty, !words.isEmpty else { return nil }
-        return timed.map { item in
-            var wordIdx = 0
-            var i = 0
-            while i < words.count && words[i].start <= item.start + 20.0 {
-                wordIdx = i
-                i += 1
+
+        let specs = buildWordSpecs(words, allowKatakanaWildcard: false)
+        var matchedAnchorWords: Set<Int> = []
+        var lastMatchedWord = -1
+
+        let mapped: [LyricRomanWordPayload] = timed.enumerated().map { itemIdx, item in
+            var defaultWord = 0
+            var wi = 0
+            while wi < words.count && words[wi].start <= item.start + 20.0 {
+                defaultWord = wi
+                wi += 1
+            }
+
+            let itemFolded = fold(item.text)
+            if !itemFolded.isEmpty {
+                var bestIdx = -1
+                var bestDist = Double.infinity
+                let startI = max(0, lastMatchedWord)
+                for i in startI..<words.count {
+                    if matchedAnchorWords.contains(i) { continue }
+                    let dist = abs(words[i].start - item.start)
+                    if dist > timedMatchWindowMs { continue }
+                    let spec = specs[i]
+                    if spec.kind != .anchor || !spec.variants.contains(itemFolded) { continue }
+                    if i > defaultWord {
+                        let defWord = words[defaultWord]
+                        let insideDefault = item.start >= defWord.start - 20.0 && item.end <= min(defWord.end, words[i].start) + 20.0
+                        if insideDefault && !matchedAnchorWords.contains(defaultWord) {
+                            continue
+                        }
+                        if itemIdx + 1 < timed.count {
+                            let nextItem = timed[itemIdx + 1]
+                            let nextFolded = fold(nextItem.text)
+                            if !nextFolded.isEmpty && spec.variants.contains(nextFolded) && abs(words[i].start - nextItem.start) < dist {
+                                continue
+                            }
+                        }
+                    }
+                    if dist < bestDist {
+                        bestIdx = i
+                        bestDist = dist
+                    }
+                }
+                if bestIdx >= 0 {
+                    lastMatchedWord = bestIdx
+                    matchedAnchorWords.insert(bestIdx)
+                    return LyricRomanWordPayload(text: item.text, start: item.start, end: item.end, word: bestIdx)
+                }
+            }
+
+            var wordIdx = defaultWord
+            if matchedAnchorWords.contains(wordIdx),
+               wordIdx + 1 < words.count,
+               abs(words[wordIdx + 1].start - item.start) <= timedMatchWindowMs,
+               abs(words[wordIdx + 1].start - item.start) < abs(words[wordIdx].start - item.start) {
+                wordIdx += 1
+            }
+            if wordIdx > lastMatchedWord {
+                lastMatchedWord = wordIdx
             }
             return LyricRomanWordPayload(text: item.text, start: item.start, end: item.end, word: wordIdx)
         }
+        return normalizeSokuonParts(mapped, words: words)
     }
 
     /// 3. TTML 带时间的音译分段（`<transliteration>` / `<span ttm:role="x-roman">` 子 span）：多音拍按字母权重均分时长
@@ -178,7 +245,7 @@ enum RomanizationAligner {
             let pieces = splitTime(texts: morae, wordIndex: wordIdx, start: span.start, end: span.end)
             result.append(contentsOf: pieces)
         }
-        return result.isEmpty ? nil : result
+        return result.isEmpty ? nil : normalizeSokuonParts(result, words: words)
     }
 
     /// 4. 后端 AI 注音 `tokens` 数组及回退对齐（1:1 对齐 `lyric-pronunciation.ts` `buildRomanWordsFromAiTokens`）
@@ -786,11 +853,11 @@ enum RomanizationAligner {
             let next: Character? = (i + 1 < letters.count) ? letters[i + 1] : nil
             current.append(letter)
             let isVowel = vowels.contains(letter)
-            let isStandaloneN = letter == "n"
+            let isStandaloneNOrM = (letter == "n" || letter == "m")
                 && current.count == 1
                 && (next == nil || (!vowels.contains(next!) && next! != "y"))
             let isGeminateConsonant = (next == letter) && !vowels.contains(letter)
-            if isVowel || isStandaloneN || isGeminateConsonant {
+            if isVowel || isStandaloneNOrM || isGeminateConsonant {
                 result.append(current)
                 current.removeAll(keepingCapacity: true)
             }
@@ -801,82 +868,432 @@ enum RomanizationAligner {
         return result
     }
 
-    private static func shareMorae(_ letters: [Character], count: Int) -> [[Character]]? {
-        guard count > 0 else { return nil }
+    private static func compactMorae(_ letters: [Character]) -> [[Character]] {
         var morae: [[Character]] = []
         for mora in splitMorae(letters) {
-            if !morae.isEmpty && mora.count == 1 && !vowelsOrN.contains(mora[0]) {
+            if !morae.isEmpty && mora.count == 1 && !vowelsOrNM.contains(mora[0]) {
                 morae[morae.count - 1].append(contentsOf: mora)
             } else {
                 morae.append(mora)
             }
         }
-        guard morae.count >= count else { return nil }
+        return morae
+    }
+
+    private static func shareMorae(_ letters: [Character], count: Int, allowLetterSplit: Bool = false) -> [[Character]]? {
+        guard count > 0 else { return nil }
+        let morae = compactMorae(letters)
+        if morae.count >= count {
+            var result: [[Character]] = []
+            var index = 0
+            for k in 0..<count {
+                let remaining = morae.count - index
+                let slots = count - k
+                let take = (remaining + slots - 1) / slots
+                let flat = Array(morae[index..<(index + take)].joined())
+                result.append(flat)
+                index += take
+            }
+            return result
+        }
+        guard allowLetterSplit, letters.count >= count else { return nil }
         var result: [[Character]] = []
         var index = 0
         for k in 0..<count {
-            let remaining = morae.count - index
+            let remaining = letters.count - index
             let slots = count - k
             let take = (remaining + slots - 1) / slots
-            let flat = Array(morae[index..<(index + take)].joined())
-            result.append(flat)
+            result.append(Array(letters[index..<(index + take)]))
             index += take
         }
         return result
     }
 
-    private static func syllableReadings(_ words: [LyricWordPayload]) -> [String?] {
-        let texts = words.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }
-        var readings: [String?] = texts.map { text in
-            if text.isEmpty || (text.count == 1 && (sokuonSet.contains(text.first!) || longMarkSet.contains(text.first!))) {
-                return ""
+    private static func isKatakanaOnlyString(_ text: String) -> Bool {
+        guard !text.isEmpty else { return false }
+        return text.unicodeScalars.allSatisfy { u in
+            let v = u.value
+            return (0x30A1...0x30FA).contains(v) || (0x30FC...0x30FF).contains(v) || (0xFF66...0xFF9F).contains(v)
+        }
+    }
+
+    private static func isSokuonDoubleConsonant(_ prev: Character, _ next: Character) -> Bool {
+        guard !vowels.contains(prev) else { return false }
+        return prev == next || (prev == "t" && next == "c")
+    }
+
+    private static func isSingleAsciiConsonant(_ text: String) -> Bool {
+        guard text.count == 1, let ch = text.lowercased().first, let ascii = ch.asciiValue else { return false }
+        let isLetter = (0x61...0x7A).contains(ascii)
+        return isLetter && !vowels.contains(ch)
+    }
+
+    private static func normalizeSokuonParts(_ parts: [LyricRomanWordPayload], words: [LyricWordPayload]) -> [LyricRomanWordPayload] {
+        guard parts.count >= 2 else { return parts }
+        var out = parts
+        for i in 0..<(out.count - 1) {
+            let cur = out[i]
+            let next = out[i + 1]
+            guard cur.word >= 0 && cur.word < words.count else { continue }
+            let curWordText = words[cur.word].text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard isAllSokuon(curWordText) else { continue }
+            let curClean = fold(cur.text)
+            let nextClean = fold(next.text)
+            guard isSingleAsciiConsonant(curClean), let c0 = curClean.first, let n0 = nextClean.first else { continue }
+            if next.word == cur.word + 1 && isSokuonDoubleConsonant(c0, n0) {
+                out[i] = LyricRomanWordPayload(
+                    text: cur.text.trimmingCharacters(in: .whitespacesAndNewlines),
+                    start: cur.start,
+                    end: cur.end,
+                    word: next.word
+                )
+            }
+        }
+        return out
+    }
+
+    private static func isAllSokuon(_ text: String) -> Bool {
+        !text.isEmpty && text.allSatisfy(sokuonSet.contains)
+    }
+
+    private static func hasTrailingSokuon(_ text: String) -> Bool {
+        guard let last = text.last else { return false }
+        return sokuonSet.contains(last)
+    }
+
+    private static func isAllLongMark(_ text: String) -> Bool {
+        !text.isEmpty && text.allSatisfy(longMarkSet.contains)
+    }
+
+    /// 剥离词元中的空白与标点/符号，保留字母、汉字、假名、数字与日文长音符（ー/〜/~）
+    private static func stripNonWordChars(_ text: String) -> String {
+        var out = ""
+        out.unicodeScalars.reserveCapacity(text.unicodeScalars.count)
+        for u in text.unicodeScalars {
+            if u.value == 0x30FC || u.value == 0x301C || u.value == 0x007E {
+                out.unicodeScalars.append(u)
+                continue
+            }
+            if u.properties.isWhitespace { continue }
+            switch u.properties.generalCategory {
+            case .connectorPunctuation, .dashPunctuation, .openPunctuation, .closePunctuation,
+                 .initialPunctuation, .finalPunctuation, .otherPunctuation,
+                 .mathSymbol, .currencySymbol, .modifierSymbol, .otherSymbol:
+                continue
+            default:
+                out.unicodeScalars.append(u)
+            }
+        }
+        return out
+    }
+
+    private static func containsAsciiAlnum(_ text: String) -> Bool {
+        text.unicodeScalars.contains { u in
+            (0x61...0x7A).contains(u.value) || (0x30...0x39).contains(u.value)
+        }
+    }
+
+    static func containsKana(_ text: String) -> Bool {
+        text.unicodeScalars.contains(where: isKanaScalar)
+    }
+
+    private static func isKanaOrLongMarkString(_ text: String) -> Bool {
+        !text.isEmpty && text.allSatisfy { isKanaCharacter($0) || longMarkSet.contains($0) }
+    }
+
+    private static let loanwordDigraphReadings: [String: String] = [
+        "てぃ": "ti", "ティ": "ti", "てゅ": "tyu", "テュ": "tyu",
+        "でぃ": "di", "ディ": "di", "でゅ": "dyu", "デュ": "dyu",
+        "とぅ": "tu", "トゥ": "tu", "どぅ": "du", "ドゥ": "du",
+        "うぃ": "wi", "ウィ": "wi", "うぇ": "we", "ウェ": "we", "うぉ": "wo", "ウォ": "wo",
+        "ふぁ": "fa", "ファ": "fa", "ふぃ": "fi", "フィ": "fi", "ふぇ": "fe", "フェ": "fe", "ふぉ": "fo", "フォ": "fo",
+        "ゔぁ": "va", "ヴァ": "va", "ゔぃ": "vi", "ヴィ": "vi", "ゔぇ": "ve", "ヴェ": "ve", "ゔぉ": "vo", "ヴォ": "vo",
+        "つぁ": "tsa", "ツァ": "tsa", "つぃ": "tsi", "ツィ": "tsi", "つぇ": "tse", "ツェ": "tse", "つぉ": "tso", "ツォ": "tso"
+    ]
+
+    private static func isJapaneseMoraBareToken(_ raw: String) -> Bool {
+        let bare = rubyText(raw)
+        guard !bare.isEmpty else { return false }
+        let scalars = Array(bare.unicodeScalars)
+        guard scalars.allSatisfy({ (0x41...0x5A).contains($0.value) || (0x61...0x7A).contains($0.value) }) else {
+            return false
+        }
+        let lower = Array(bare.lowercased())
+        if lower.count == 1 {
+            return vowels.contains(lower[0]) || lower[0] == "n" || lower[0] == "m"
+        }
+        guard lower.count <= 3, let last = lower.last, vowels.contains(last) else { return false }
+        for ch in lower.dropLast() {
+            if vowels.contains(ch) { return false }
+        }
+        return true
+    }
+
+    private static func kanaUnitVariants(_ unit: String, isTrailingOrSingle: Bool) -> [String] {
+        let loanword = loanwordDigraphReadings[unit]
+        let base = loanword ?? fold(kanaToRomaji(unit))
+        guard !base.isEmpty else { return [] }
+        // 保序数组 + Set 去重，保证标准 Hepburn 始终位于首位，避免 24 上限截断非确定性
+        var ordered: [String] = []
+        var seen: Set<String> = []
+        func appendUnique(_ v: String) {
+            if !v.isEmpty && seen.insert(v).inserted {
+                ordered.append(v)
+            }
+        }
+        appendUnique(base)
+        // 小假名组合补充拆读形式（如 とぅ→tou、ウォ→uo、ぎゃ→giya）
+        let unitChars = Array(unit)
+        if unitChars.count == 2 && smallKanaSet.contains(unitChars[1]) {
+            let splitReading = fold(kanaToRomaji(String(unitChars[0]))) + fold(kanaToRomaji(String(unitChars[1])))
+            appendUnique(splitReading)
+            // 外来语二合假名（如 でぃ/ディ、とぅ/トゥ）仅保留自身合读与拆读，不经 extraMap["di"] 误派生 ji/zi
+            if let loanword {
+                if loanword == "wo" { appendUnique("o") }
+                return ordered
+            }
+        }
+        if isTrailingOrSingle {
+            if unit == "は" { appendUnique("wa") }
+            if unit == "へ" { appendUnique("e") }
+            if unit == "を" { appendUnique("o") }
+        }
+        if unit == "ん" || unit == "ン" {
+            appendUnique("n")
+            appendUnique("m")
+        }
+        let extraMap: [String: [String]] = [
+            "shi": ["si"],
+            "chi": ["ti"],
+            "tsu": ["tu"],
+            "fu": ["hu"],
+            "ji": ["zi", "di"],
+            "zu": ["du", "dzu"],
+            "di": ["ji", "zi"],
+            "du": ["zu", "dzu"],
+            "wo": ["o"],
+            "sha": ["sya"], "shu": ["syu"], "sho": ["syo"],
+            "cha": ["tya", "cya"], "chu": ["tyu", "cyu"], "cho": ["tyo", "cyo"],
+            "ja": ["jya", "zya"], "ju": ["jyu", "zyu"], "jo": ["jyo", "zyo"]
+        ]
+        for v in ordered {
+            if let extras = extraMap[v] {
+                for e in extras { appendUnique(e) }
+            }
+        }
+        return ordered
+    }
+
+    private static func buildKanaVariants(_ text: String) -> [String] {
+        let chars = Array(text)
+        var units: [(text: String, sokuonBefore: Bool)] = []
+        var pendingSokuon = false
+        var i = 0
+        while i < chars.count {
+            let ch = chars[i]
+            if sokuonSet.contains(ch) {
+                pendingSokuon = true
+                i += 1
+                continue
+            }
+            if longMarkSet.contains(ch) {
+                if !units.isEmpty { units.append((String(ch), false)) }
+                pendingSokuon = false
+                i += 1
+                continue
+            }
+            if i + 1 < chars.count && smallKanaSet.contains(chars[i + 1]) && isKanaCharacter(ch) {
+                units.append((String([ch, chars[i + 1]]), pendingSokuon))
+                pendingSokuon = false
+                i += 2
+                continue
+            }
+            units.append((String(ch), pendingSokuon))
+            pendingSokuon = false
+            i += 1
+        }
+        guard !units.isEmpty else { return [] }
+
+        var combos: [String] = [""]
+        for (uIdx, unitInfo) in units.enumerated() {
+            let unit = unitInfo.text
+            if isAllLongMark(unit) {
+                var nextCombos: [String] = []
+                var seen: Set<String> = []
+                for prefix in combos {
+                    if seen.insert(prefix).inserted { nextCombos.append(prefix) }
+                    if let lastCh = prefix.last, vowels.contains(lastCh) {
+                        let elongated = prefix + String(lastCh)
+                        if seen.insert(elongated).inserted { nextCombos.append(elongated) }
+                    }
+                    if nextCombos.count >= 24 { break }
+                }
+                combos = nextCombos
+                continue
+            }
+            let rawOptions = kanaUnitVariants(unit, isTrailingOrSingle: uIdx == units.count - 1)
+            if rawOptions.isEmpty { continue }
+            var options: [String] = []
+            var optSeen: Set<String> = []
+            for opt in rawOptions {
+                if unitInfo.sokuonBefore, let first = opt.first, !vowels.contains(first) {
+                    let doubled = String(first) + opt
+                    if optSeen.insert(doubled).inserted { options.append(doubled) }
+                    if first == "c" {
+                        let tch = "t" + opt
+                        if optSeen.insert(tch).inserted { options.append(tch) }
+                    }
+                } else if optSeen.insert(opt).inserted {
+                    options.append(opt)
+                }
+            }
+            var nextCombos: [String] = []
+            outer: for prefix in combos {
+                for opt in options {
+                    nextCombos.append(prefix + opt)
+                    if nextCombos.count >= 24 { break outer }
+                }
+            }
+            combos = nextCombos
+        }
+
+        var expanded: Set<String> = Set(combos)
+        for v in combos {
+            if v.contains("ou") {
+                expanded.insert(v.replacingOccurrences(of: "ou", with: "o"))
+                expanded.insert(v.replacingOccurrences(of: "ou", with: "oo"))
+            }
+            if v.contains("oo") {
+                expanded.insert(v.replacingOccurrences(of: "oo", with: "ou"))
+                expanded.insert(v.replacingOccurrences(of: "oo", with: "o"))
+            }
+            if v.contains("ei") {
+                expanded.insert(v.replacingOccurrences(of: "ei", with: "ee"))
+                expanded.insert(v.replacingOccurrences(of: "ei", with: "e"))
+            }
+            if v.contains("uu") {
+                expanded.insert(v.replacingOccurrences(of: "uu", with: "u"))
+            }
+        }
+        return expanded.filter { !$0.isEmpty }.sorted {
+            $0.count != $1.count ? $0.count > $1.count : $0 < $1
+        }
+    }
+
+    private enum WordSpecKind {
+        case skip
+        case wild
+        case anchor
+        case optionalLong
+        case optionalLatin
+    }
+
+    private struct RawSpec {
+        var kind: WordSpecKind
+        var variants: [String]
+        var precededBySokuon: Bool
+        var allowLetterSplit: Bool = false
+        var charWeight: Int = 1
+    }
+
+    private static func buildWordSpecs(_ words: [LyricWordPayload], allowKatakanaWildcard: Bool) -> [RawSpec] {
+        let texts = words.map { stripNonWordChars($0.text) }
+        var specs: [RawSpec] = texts.enumerated().map { i, text in
+            let prev = i > 0 ? texts[i - 1] : ""
+            let precededBySokuon = !prev.isEmpty && (isAllSokuon(prev) || hasTrailingSokuon(prev))
+            let weight = max(1, text.count)
+            if text.isEmpty || isAllSokuon(text) {
+                return RawSpec(kind: .skip, variants: [], precededBySokuon: precededBySokuon, charWeight: 1)
+            }
+            if isAllLongMark(text) {
+                return RawSpec(kind: .optionalLong, variants: [], precededBySokuon: precededBySokuon, charWeight: 1)
             }
             if hasHan(text) {
-                return nil
+                return RawSpec(kind: .wild, variants: [], precededBySokuon: precededBySokuon, charWeight: weight)
             }
-            if text.contains(where: isKanaCharacter) {
-                return fold(kanaToRomaji(text))
+            if isKanaOrLongMarkString(text) {
+                let variants = buildKanaVariants(text)
+                return !variants.isEmpty
+                    ? RawSpec(kind: .anchor, variants: variants, precededBySokuon: precededBySokuon, charWeight: weight)
+                    : RawSpec(kind: .skip, variants: [], precededBySokuon: precededBySokuon, charWeight: 1)
             }
-            return fold(text)
+            let folded = fold(text)
+            if containsAsciiAlnum(folded) {
+                return RawSpec(kind: .optionalLatin, variants: [folded], precededBySokuon: precededBySokuon, charWeight: weight)
+            }
+            return RawSpec(kind: .skip, variants: [], precededBySokuon: precededBySokuon, charWeight: 1)
         }
+
         for i in texts.indices where i > 0 {
             let text = texts[i]
             if text.count == 1, let ch = text.first, smallKanaSet.contains(ch), isKanaString(texts[i - 1]) {
-                readings[i - 1] = fold(kanaToRomaji(texts[i - 1] + text))
-                readings[i] = ""
+                specs[i - 1] = RawSpec(
+                    kind: .anchor,
+                    variants: buildKanaVariants(texts[i - 1] + text),
+                    precededBySokuon: specs[i - 1].precededBySokuon,
+                    charWeight: specs[i - 1].charWeight
+                )
+                specs[i] = RawSpec(kind: .skip, variants: [], precededBySokuon: false, charWeight: 1)
             }
         }
-        return readings
+
+        for i in specs.indices where specs[i].kind == .optionalLong {
+            var vowel = ""
+            var j = i - 1
+            while j >= 0 {
+                if specs[j].kind == .skip {
+                    j -= 1
+                    continue
+                }
+                if specs[j].kind == .anchor, let firstVar = specs[j].variants.first, let lastCh = firstVar.last, vowels.contains(lastCh) {
+                    vowel = String(lastCh)
+                }
+                break
+            }
+            if !vowel.isEmpty {
+                specs[i].variants = [vowel]
+            } else {
+                specs[i].kind = .skip
+            }
+        }
+
+        if allowKatakanaWildcard {
+            var i = 0
+            while i < texts.count {
+                if texts[i].isEmpty || !isKatakanaOnlyString(texts[i]) {
+                    i += 1
+                    continue
+                }
+                var j = i
+                var charLen = 0
+                while j < texts.count && !texts[j].isEmpty && isKatakanaOnlyString(texts[j]) {
+                    charLen += texts[j].count
+                    j += 1
+                }
+                if charLen >= 2 {
+                    for k in i..<j {
+                        if !isAllSokuon(texts[k]) {
+                            specs[k] = RawSpec(kind: .wild, variants: [], precededBySokuon: specs[k].precededBySokuon, allowLetterSplit: true, charWeight: specs[k].charWeight)
+                        }
+                    }
+                }
+                i = j
+            }
+        }
+
+        return specs
     }
 
-    private static func readingVariants(reading: String, text: String) -> [String] {
-        var variants: Set<String> = [reading]
-        if text == "は" { variants.insert("wa") }
-        if text == "へ" { variants.insert("e") }
-        if text == "を" { variants.insert("o") }
-        for v in Array(variants) {
-            if v.contains("cch") {
-                variants.insert(v.replacingOccurrences(of: "cch", with: "tch"))
-            }
-            if v.contains("oo") {
-                variants.insert(v.replacingOccurrences(of: "oo", with: "ou"))
-            }
-        }
-        for v in Array(variants) {
-            variants.insert(
-                v.replacingOccurrences(of: "du", with: "zu")
-                    .replacingOccurrences(of: "di", with: "ji")
-            )
-            variants.insert(
-                v.replacingOccurrences(of: "ou", with: "o")
-                    .replacingOccurrences(of: "uu", with: "u")
-                    .replacingOccurrences(of: "oo", with: "o")
-                    .replacingOccurrences(of: "ii", with: "i")
-                    .replacingOccurrences(of: "ee", with: "e")
-                    .replacingOccurrences(of: "aa", with: "a")
-            )
-        }
-        return variants.filter { !$0.isEmpty }.sorted { $0.count > $1.count }
+    private enum DPStep {
+        case wild(wordIndices: [Int], allowLetterSplit: Bool, charWeight: Int)
+        case anchor(wordIndex: Int, variants: [[Character]], precededBySokuon: Bool)
+        case optional(wordIndex: Int, variants: [[Character]], skipCost: Double)
+    }
+
+    private struct DPTransition {
+        let nextPos: Int
+        let matchStart: Int
+        let skipped: Bool
     }
 
     private static func matchesAt(_ letters: [Character], at: Int, candidate: [Character]) -> Bool {
@@ -889,78 +1306,202 @@ enum RomanizationAligner {
         return true
     }
 
-    private static func assignLetters(letters: [Character], words: [LyricWordPayload]) -> [Int]? {
-        let readings = syllableReadings(words)
-        var owner = Array(repeating: -1, count: letters.count)
-        var pointer = 0
-        var pending: [Int] = []
+    private static func assignLettersDP(
+        letters: [Character],
+        words: [LyricWordPayload],
+        tokenEnds: Set<Int>,
+        allowKatakanaWildcard: Bool
+    ) -> [Int]? {
+        let specs = buildWordSpecs(words, allowKatakanaWildcard: allowKatakanaWildcard)
+        var steps: [DPStep] = []
+        var pendingWild: [Int] = []
+        var pendingWildLetterSplit = false
+        var pendingWildCharWeight = 0
+
+        func flushWild() {
+            if !pendingWild.isEmpty {
+                steps.append(.wild(wordIndices: pendingWild, allowLetterSplit: pendingWildLetterSplit, charWeight: pendingWildCharWeight))
+                pendingWild.removeAll(keepingCapacity: true)
+                pendingWildLetterSplit = false
+                pendingWildCharWeight = 0
+            }
+        }
+
+        for (idx, spec) in specs.enumerated() {
+            switch spec.kind {
+            case .skip:
+                continue
+            case .wild:
+                if !pendingWild.isEmpty && pendingWildLetterSplit != spec.allowLetterSplit {
+                    flushWild()
+                }
+                pendingWildLetterSplit = spec.allowLetterSplit
+                pendingWildCharWeight += spec.charWeight
+                pendingWild.append(idx)
+            case .anchor:
+                flushWild()
+                steps.append(.anchor(wordIndex: idx, variants: spec.variants.map(Array.init), precededBySokuon: spec.precededBySokuon))
+            case .optionalLong:
+                flushWild()
+                steps.append(.optional(wordIndex: idx, variants: spec.variants.map(Array.init), skipCost: 1.2))
+            case .optionalLatin:
+                flushWild()
+                steps.append(.optional(wordIndex: idx, variants: spec.variants.map(Array.init), skipCost: 2.5))
+            }
+        }
+        flushWild()
+        guard !steps.isEmpty else { return nil }
+
+        let sCount = steps.count
+        let lCount = letters.count
+        let stride = lCount + 1
+        guard sCount <= maxDPSteps, (sCount + 1) * stride <= maxDPStates else { return nil }
+        let inf = 1e9
+        // 使用 NaN 作为未计算哨兵，避免合法负代价（boundaryBonus < 0）导致缓存未命中退化为指数搜索
+        var memo = Array(repeating: Double.nan, count: (sCount + 1) * stride)
+        var choice = Array<DPTransition?>(repeating: nil, count: (sCount + 1) * stride)
+
+        func solve(_ si: Int, _ pos: Int) -> Double {
+            let key = si * stride + pos
+            if !memo[key].isNaN { return memo[key] }
+
+            if si == sCount {
+                let remain = lCount - pos
+                let res = remain <= maxStrayLetters ? Double(remain) * 4.0 : inf
+                memo[key] = res
+                return res
+            }
+
+            var bestCost = inf
+            var bestTrans: DPTransition? = nil
+
+            switch steps[si] {
+            case .wild(let wordIndices, let allowLetterSplit, let charWeight):
+                let count = wordIndices.count
+                let maxLen = min(lCount - pos, max(count * maxLettersPerHan, charWeight * 5))
+                if count <= maxLen {
+                    for len in count...maxLen {
+                        let slice = Array(letters[pos..<(pos + len)])
+                        let morae = compactMorae(slice)
+                        if !allowLetterSplit && morae.count < count { continue }
+                        if allowLetterSplit && slice.count < count { continue }
+                        let tailCost = solve(si + 1, pos + len)
+                        if tailCost >= inf { continue }
+                        let idealMora = max(count * 2, Int((Double(charWeight) * 1.6).rounded()))
+                        let moraPenalty = Double(abs(morae.count - idealMora)) * 0.6
+                        let rawMorae = splitMorae(slice)
+                        let trailingGeminatePenalty: Double = (rawMorae.last?.count == 1 && !vowelsOrNM.contains(rawMorae.last![0])) ? 1.0 : 0.0
+                        let boundaryBonus = tokenEnds.contains(pos + len) ? -1.2 : 0.0
+                        let total = tailCost + moraPenalty + trailingGeminatePenalty + boundaryBonus
+                        if total < bestCost {
+                            bestCost = total
+                            bestTrans = DPTransition(nextPos: pos + len, matchStart: pos, skipped: false)
+                        }
+                    }
+                }
+
+            case .anchor(_, let variants, let precededBySokuon):
+                let maxStray = min(maxStrayLetters, max(0, lCount - 1 - pos))
+                if pos < lCount {
+                    for stray in 0...maxStray {
+                        for variant in variants {
+                            if !matchesAt(letters, at: pos + stray, candidate: variant) { continue }
+                            let nextPos = pos + stray + variant.count
+                            let tailCost = solve(si + 1, nextPos)
+                            if tailCost >= inf { continue }
+                            let isGeminate = stray == 1
+                                && precededBySokuon
+                                && isSokuonDoubleConsonant(letters[pos], variant[0])
+                            let strayCost = isGeminate ? 0.2 : Double(stray) * 3.5
+                            let boundaryBonus = tokenEnds.contains(nextPos) ? -0.2 : 0.0
+                            let total = tailCost + strayCost + boundaryBonus
+                            if total < bestCost {
+                                bestCost = total
+                                bestTrans = DPTransition(nextPos: nextPos, matchStart: pos + stray, skipped: false)
+                            }
+                        }
+                    }
+                }
+
+            case .optional(_, let variants, let skipCost):
+                for variant in variants {
+                    if !matchesAt(letters, at: pos, candidate: variant) { continue }
+                    let nextPos = pos + variant.count
+                    let tailCost = solve(si + 1, nextPos)
+                    if tailCost >= inf { continue }
+                    let boundaryBonus = tokenEnds.contains(nextPos) ? -0.2 : 0.0
+                    let total = tailCost + boundaryBonus
+                    if total < bestCost {
+                        bestCost = total
+                        bestTrans = DPTransition(nextPos: nextPos, matchStart: pos, skipped: false)
+                    }
+                }
+                let skipTail = solve(si + 1, pos)
+                if skipTail < inf {
+                    let total = skipTail + skipCost
+                    if total < bestCost {
+                        bestCost = total
+                        bestTrans = DPTransition(nextPos: pos, matchStart: pos, skipped: true)
+                    }
+                }
+            }
+
+            memo[key] = bestCost
+            choice[key] = bestTrans
+            return bestCost
+        }
+
+        guard solve(0, 0) < inf else { return nil }
+
+        var owner = Array(repeating: -1, count: lCount)
+        var pos = 0
         var lastOwner = -1
 
-        func distribute(from: Int, to: Int) -> Bool {
-            if from >= to {
-                return pending.isEmpty
-            }
-            if pending.isEmpty {
-                for i in from..<to {
-                    owner[i] = lastOwner
+        for si in 0..<sCount {
+            guard let trans = choice[si * stride + pos] else { return nil }
+            switch steps[si] {
+            case .wild(let wordIndices, let allowLetterSplit, _):
+                let slice = Array(letters[pos..<trans.nextPos])
+                guard let shares = shareMorae(slice, count: wordIndices.count, allowLetterSplit: allowLetterSplit) else {
+                    return nil
                 }
-                return true
-            }
-            let slice = Array(letters[from..<to])
-            guard let shares = shareMorae(slice, count: pending.count) else {
-                return false
-            }
-            var at = from
-            for (k, share) in shares.enumerated() {
-                for i in 0..<share.count {
-                    owner[at + i] = pending[k]
+                var at = pos
+                for (k, share) in shares.enumerated() {
+                    for i in 0..<share.count {
+                        owner[at + i] = wordIndices[k]
+                    }
+                    at += share.count
                 }
-                at += share.count
-            }
-            lastOwner = pending[pending.count - 1]
-            pending.removeAll(keepingCapacity: true)
-            return true
-        }
+                lastOwner = wordIndices[wordIndices.count - 1]
 
-        for s in words.indices {
-            guard let reading = readings[s] else {
-                pending.append(s)
-                continue
-            }
-            if reading.isEmpty {
-                continue
-            }
-            let maxGap = !pending.isEmpty ? pending.count * maxLettersPerHan : maxStrayLetters
-            guard pointer < letters.count else { return nil }
-            let upper = min(letters.count - 1, pointer + maxGap)
-            guard pointer <= upper else { return nil }
+            case .anchor(let wordIndex, _, let precededBySokuon):
+                for i in pos..<trans.matchStart {
+                    let isGeminate = i == trans.matchStart - 1
+                        && precededBySokuon
+                        && trans.matchStart < lCount
+                        && isSokuonDoubleConsonant(letters[i], letters[trans.matchStart])
+                    owner[i] = isGeminate ? wordIndex : lastOwner
+                }
+                for i in trans.matchStart..<trans.nextPos {
+                    owner[i] = wordIndex
+                }
+                lastOwner = wordIndex
 
-            let candidates = readingVariants(
-                reading: reading,
-                text: words[s].text.trimmingCharacters(in: .whitespacesAndNewlines)
-            ).map { Array($0) }
-
-            var found: (at: Int, length: Int)? = nil
-            for at in pointer...upper {
-                if let hit = candidates.first(where: { matchesAt(letters, at: at, candidate: $0) }) {
-                    found = (at, hit.count)
-                    break
+            case .optional(let wordIndex, _, _):
+                if !trans.skipped {
+                    for i in trans.matchStart..<trans.nextPos {
+                        owner[i] = wordIndex
+                    }
+                    lastOwner = wordIndex
                 }
             }
-            guard let found, distribute(from: pointer, to: found.at) else {
-                return nil
-            }
-            for i in found.at..<(found.at + found.length) {
-                owner[i] = s
-            }
-            lastOwner = s
-            pointer = found.at + found.length
+            pos = trans.nextPos
         }
 
-        guard distribute(from: pointer, to: letters.count),
-              let firstValid = owner.first(where: { $0 >= 0 }) else {
-            return nil
+        for i in pos..<lCount {
+            owner[i] = lastOwner
         }
+        guard let firstValid = owner.first(where: { $0 >= 0 }) else { return nil }
         return owner.map { $0 >= 0 ? $0 : firstValid }
     }
 
@@ -1076,22 +1617,47 @@ enum RomanizationAligner {
             (!fold(w.text).isEmpty || hasHan(w.text)) ? idx : nil
         }
         let lettered = tokens.filter { !$0.letters.isEmpty }
-        guard contentIndices.count == lettered.count else { return nil }
-        let validLengths = contentIndices.allSatisfy { idx in
-            let trimmed = words[idx].text.trimmingCharacters(in: .whitespacesAndNewlines)
-            return trimmed.count == 1 || !hasHan(words[idx].text)
+        if contentIndices.count == lettered.count {
+            let validLengths = contentIndices.allSatisfy { idx in
+                let cleaned = stripNonWordChars(words[idx].text)
+                return cleaned.count == 1 || !hasHan(words[idx].text)
+            }
+            if validLengths {
+                return contentIndices.enumerated().map { k, wIdx in
+                    let w = words[wIdx]
+                    let suffix = k < contentIndices.count - 1 ? " " : ""
+                    return LyricRomanWordPayload(
+                        text: lettered[k].text + suffix,
+                        start: w.start,
+                        end: w.end,
+                        word: wIdx
+                    )
+                }
+            }
         }
-        guard validLengths else { return nil }
-        return contentIndices.enumerated().map { k, wIdx in
-            let w = words[wIdx]
-            let suffix = k < contentIndices.count - 1 ? " " : ""
-            return LyricRomanWordPayload(
-                text: lettered[k].text + suffix,
-                start: w.start,
-                end: w.end,
-                word: wIdx
-            )
+        // 纯汉字日文短句（2~4 个单汉字词元）：兼容单块连写（永遠 → eien）与严格日文单音拍空格切分（人 生 → ji n se i），拒绝中文拼音/粤拼错配
+        let isAllSingleHan = contentIndices.count >= 2 && contentIndices.count <= 4
+            && contentIndices.allSatisfy { idx in
+                let cleaned = stripNonWordChars(words[idx].text)
+                return cleaned.count == 1 && hasHan(cleaned)
+            }
+        let allLetters = lettered.flatMap(\.letters)
+        let isJapaneseMoraTokens = lettered.count > contentIndices.count
+            && lettered.count <= contentIndices.count * 4
+            && allLetters.count <= contentIndices.count * maxLettersPerHan
+            && lettered.allSatisfy { isJapaneseMoraBareToken($0.text) }
+        let isSingleBlockOrMoraSplit = (lettered.count == 1 && allLetters.count <= contentIndices.count * maxLettersPerHan)
+            || isJapaneseMoraTokens
+        if isAllSingleHan && isSingleBlockOrMoraSplit {
+            if let shares = shareMorae(allLetters, count: contentIndices.count) {
+                var owners: [Int] = []
+                for (k, share) in shares.enumerated() {
+                    owners.append(contentsOf: Array(repeating: contentIndices[k], count: share.count))
+                }
+                return build(tokens: tokens, ownerOfLetter: owners, words: words)
+            }
         }
+        return nil
     }
 
     // MARK: - 确定性平/片假名 -> Wanakana 兼容罗马音表

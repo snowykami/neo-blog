@@ -681,7 +681,7 @@ extension View {
 struct WrappingWordFlowLayout: Layout {
     var alignment: HorizontalAlignment = .leading
     var lineSpacing: CGFloat = 2
-    var rubyGap: CGFloat = 2.5
+    var rubyGap: CGFloat = 2.0
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let maxW = proposal.width ?? .infinity
@@ -834,13 +834,28 @@ struct WrappingWordFlowLayout: Layout {
             var rubyRight: CGFloat = 0
 
             if let rSize = u.rubySize, rSize.width > 0 {
-                let firstW = rSize.width * u.firstPartRatio
-                let offset = (charW - firstW) * 0.5
-                let rawStart = curX + furiPad + offset
+                // 对齐 ruby-layout.ts placeRuby：整段居中于底字，行首左边界严格 >= 0（L6 防裁切），
+                // 发生碰撞时先由当前音译微向右偏吸收（≤ 0.45 * charW），仅极端超宽才施加最小正文推移 shift（L2）
+                var offset = (charW - rSize.width) * 0.5
+                var start = curX + furiPad + offset
+                if start < 0 {
+                    offset -= start
+                    start = 0
+                }
                 let effectiveGap = useIntraGap ? rubyGap * 0.15 : rubyGap
-                // 对齐 ruby-layout.ts placeRuby：首音拍居中于底字，词内子音节采用紧凑间距避免撑裂单词
-                shift = max(0, max(-rawStart, prevRubyEnd + effectiveGap - rawStart))
-                rubyX = curX + shift + furiPad + offset
+                let overlap = prevRubyEnd + effectiveGap - start
+                if overlap > 0 {
+                    let maxAbsorb = max(0, charW * 0.45)
+                    let absorb = min(overlap, maxAbsorb)
+                    offset += absorb
+                    start += absorb
+                    let remain = overlap - absorb
+                    if remain > 0 {
+                        shift = remain
+                        start += shift
+                    }
+                }
+                rubyX = start
                 rubyRight = rubyX + rSize.width
                 nextRuby = rubyRight
             }
@@ -949,6 +964,50 @@ struct WrappingWordFlowLayout: Layout {
             previousRubyEnd = runCandidate.nextRubyEnd
             rowMaxRight = max(rowMaxRight, runCandidate.maxExtent)
             rows[rIdx].width = rowMaxRight
+        }
+
+        // L3：行尾右边界钳制，在不撞前一段的前提下将溢出 maxWidth 的末段音译向左拉回防裁切
+        if maxWidth.isFinite {
+            for rIdx in rows.indices {
+                let rubyIndices = rows[rIdx].placements.indices.filter {
+                    rows[rIdx].placements[$0].rubySubIdx != nil && (rows[rIdx].placements[$0].rubySize?.width ?? 0) > 0
+                }
+                guard let lastIdx = rubyIndices.last,
+                      let lastSize = rows[rIdx].placements[lastIdx].rubySize else { continue }
+                let lastEnd = rows[rIdx].placements[lastIdx].rubyX + lastSize.width
+                let overflow = lastEnd - maxWidth
+                guard overflow > 0 else { continue }
+                let minStart: CGFloat
+                if rubyIndices.count >= 2 {
+                    let prevIdx = rubyIndices[rubyIndices.count - 2]
+                    let prev = rows[rIdx].placements[prevIdx]
+                    minStart = prev.rubyX + (prev.rubySize?.width ?? 0) + rubyGap
+                } else {
+                    minStart = 0
+                }
+                let pull = min(overflow, max(0, rows[rIdx].placements[lastIdx].rubyX - minStart))
+                if pull > 0 {
+                    let p = rows[rIdx].placements[lastIdx]
+                    rows[rIdx].placements[lastIdx] = PlacedUnit(
+                        mainSubIdx: p.mainSubIdx,
+                        mainSize: p.mainSize,
+                        mainX: p.mainX,
+                        furiSubIdx: p.furiSubIdx,
+                        furiSize: p.furiSize,
+                        furiX: p.furiX,
+                        rubySubIdx: p.rubySubIdx,
+                        rubySize: p.rubySize,
+                        rubyX: p.rubyX - pull
+                    )
+                    rows[rIdx].width = max(
+                        rows[rIdx].placements.map { $0.mainX + $0.mainSize.width }.max() ?? 0,
+                        max(
+                            rows[rIdx].placements.compactMap { pl in pl.rubySize.map { pl.rubyX + $0.width } }.max() ?? 0,
+                            rows[rIdx].placements.compactMap { pl in pl.furiSize.map { pl.furiX + $0.width } }.max() ?? 0
+                        )
+                    )
+                }
+            }
         }
 
         return rows
@@ -1087,8 +1146,11 @@ struct StaticStageLyricLineView: View {
                     }
 
                     if hasAlignedRomaji, let rParts = romanByWord[wIdx], !rParts.isEmpty {
-                        let joined = rParts.map(\.text).joined()
-                        let firstLen = max(1, rParts[0].text.count)
+                        // L5：仅对不含假名的多汉字词元（如中文「我爱你」按字拆出多段拼音）补空格防粘连，与激活态和 Web 保持 1:1 一致
+                        let hanCount = word.text.unicodeScalars.filter(RomanizationAligner.isHanScalar).count
+                        let sep = (rParts.count > 1 && hanCount >= 2 && rParts.count <= hanCount && !RomanizationAligner.containsKana(word.text)) ? " " : ""
+                        let joined = rParts.map(\.text).joined(separator: sep)
+                        let firstLen = max(1, rParts[0].text.count + (sep.isEmpty ? 0 : 1))
                         let totalLen = max(1, joined.count)
                         let ratio = CGFloat(firstLen) / CGFloat(totalLen)
 
@@ -1297,9 +1359,22 @@ struct LyricLineSweepView: View {
             return CGFloat(firstLen) / CGFloat(totalLen)
         }
 
+        // L5：与 Web lyric-player.ts 对齐，仅对不含假名的多汉字词元（≥2 汉字且段数 ≤ 汉字数）在非末段补尾随空格防粘连
+        func displayRomanList(for wordIdx: Int) -> [LyricRomanWordPayload] {
+            let raw = romanByWord[wordIdx] ?? []
+            guard raw.count > 1 else { return raw }
+            let wordText = line.words[wordIdx].text
+            let hanCount = wordText.unicodeScalars.filter(RomanizationAligner.isHanScalar).count
+            guard hanCount >= 2, raw.count <= hanCount, !RomanizationAligner.containsKana(wordText) else { return raw }
+            return raw.enumerated().map { ri, rw in
+                let text = ri < raw.count - 1 ? "\(rw.text) " : rw.text
+                return LyricRomanWordPayload(text: text, start: rw.start, end: rw.end, word: rw.word)
+            }
+        }
+
         guard showEffects, !line.emphasis.isEmpty else {
             return line.words.enumerated().map { idx, w in
-                let rList = romanByWord[idx] ?? []
+                let rList = displayRomanList(for: idx)
                 let romanUnits: [RomanPartUnit] = rList.enumerated().map { ri, rw in
                     RomanPartUnit(
                         id: "\(prefix)-rp-\(idx)-\(ri)",
@@ -1328,8 +1403,8 @@ struct LyricLineSweepView: View {
                 var totalRubyChars = 0
                 for wIdx in i..<endIdx {
                     totalChars += max(1, line.words[wIdx].text.count)
-                    if includeRomaji, let rList = romanByWord[wIdx] {
-                        for rw in rList {
+                    if includeRomaji {
+                        for rw in displayRomanList(for: wIdx) {
                             totalRubyChars += max(1, rw.text.count)
                         }
                     }
@@ -1358,7 +1433,7 @@ struct LyricLineSweepView: View {
                     }
 
                     // 对齐 lyric-player.ts rubyEmphasis：强调音节正下方的逐字音译拆成单字，继承该强调组的字体、颜色与逐字动效同步演出
-                    let rList = romanByWord[wIdx] ?? []
+                    let rList = displayRomanList(for: wIdx)
                     let romanUnits: [RomanPartUnit] = rList.enumerated().map { ri, rw in
                         let rChars = Array(rw.text)
                         let rcCount = max(1, rChars.count)
@@ -1400,7 +1475,7 @@ struct LyricLineSweepView: View {
                 i = endIdx
             } else {
                 let w = line.words[i]
-                let rList = romanByWord[i] ?? []
+                let rList = displayRomanList(for: i)
                 let romanUnits: [RomanPartUnit] = rList.enumerated().map { ri, rw in
                     RomanPartUnit(
                         id: "\(prefix)-rp-\(i)-\(ri)",

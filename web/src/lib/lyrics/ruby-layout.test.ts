@@ -22,33 +22,59 @@ describe('注音行', () => {
     expect(rubyGroups([part('、', 5)])).toEqual([])
   })
 
-  it('第一个音拍对准字的中心，音译可以伸到相邻的字下面', () => {
+  it('整段音译居中于底字，适度宽音译优先通过双向借位吸收重叠而不推裂正文', () => {
     // 两个 30px 宽的字，音译 10px 宽：各自居中，不推移
     const placed = placeRuby([
       { left: 0, top: 0, charWidth: 30, firstWidth: 10, rubyWidth: 10 },
       { left: 30, top: 0, charWidth: 30, firstWidth: 10, rubyWidth: 10 },
     ], 4)
     expect(placed).toEqual([{ shift: 0, offset: 10 }, { shift: 0, offset: 10 }])
-    // 音译从 12 到 32，伸出字的右边缘（30）到下一个字下面；下一段从 39 开始，间距够，不推
-    const overhang = placeRuby([
-      { left: 0, top: 0, charWidth: 30, firstWidth: 6, rubyWidth: 20 },
-      { left: 30, top: 0, charWidth: 30, firstWidth: 12, rubyWidth: 12 },
-    ], 4)
-    expect(overhang[1].shift).toBe(0)
+
+    // 类似「道(michi) し(shi)」：整段居中 + 双向借位吸收，不给「し」产生正文裂隙
+    const michi = placeRuby([
+      { left: 0, top: 0, charWidth: 26, firstWidth: 14, rubyWidth: 14 },
+      { left: 26, top: 0, charWidth: 26, firstWidth: 16, rubyWidth: 38 },
+      { left: 52, top: 0, charWidth: 26, firstWidth: 18, rubyWidth: 18 },
+    ], 3.5)
+    expect(michi.map(p => p.shift)).toEqual([0, 0, 0])
   })
 
-  it('与前一段音译重叠时推后，推移累加到同一排后面的字；换排后重新开始', () => {
+  it('l6：行首宽音译严格钳制在 rowLeft 内，即使 offsetParent 偏移非 0 也不向左越界裁切', () => {
+    // 模拟 offsetParent 带 16px 左 padding（rowLeft = 16），首字「命(inochi)」宽 44px > 字宽 26px
     const placed = placeRuby([
-      // 音译从 12 到 62
-      { left: 0, top: 0, charWidth: 30, firstWidth: 6, rubyWidth: 50 },
-      // 原本从 39 开始，需不早于 66：推后 27
-      { left: 30, top: 0, charWidth: 30, firstWidth: 12, rubyWidth: 12 },
-      // 原本从 69 开始，加上前面的 27 为 96，在 66 + 12 + 4 = 82 之后，不再推
-      { left: 60, top: 0, charWidth: 30, firstWidth: 12, rubyWidth: 12 },
+      { left: 16, top: 0, charWidth: 26, firstWidth: 6, rubyWidth: 44, rowLeft: 16 },
+      { left: 42, top: 0, charWidth: 26, firstWidth: 14, rubyWidth: 14, rowLeft: 16 },
+    ], 3.5)
+    // 首字左缘必须 >= rowLeft (16)，即 offset >= 0
+    expect(placed[0].offset).toBe(0)
+    expect(16 + placed[0].offset).toBeGreaterThanOrEqual(16)
+    // 第二段左缘必须在首段右缘 + gap (16 + 44 + 3.5 = 63.5) 之后
+    const secondStart = 42 + placed[1].shift + placed[1].offset
+    expect(secondStart).toBeGreaterThanOrEqual(16 + 44 + 3.5 - 0.01)
+  })
+
+  it('极端宽音译双向借位仍吸不完时施加最小推移，换排后重新开始', () => {
+    const placed = placeRuby([
+      { left: 0, top: 0, charWidth: 24, firstWidth: 6, rubyWidth: 60 },
+      { left: 24, top: 0, charWidth: 24, firstWidth: 12, rubyWidth: 12 },
+      { left: 48, top: 0, charWidth: 24, firstWidth: 12, rubyWidth: 12 },
       // 换排
-      { left: 0, top: 40, charWidth: 30, firstWidth: 12, rubyWidth: 12 },
+      { left: 0, top: 40, charWidth: 24, firstWidth: 12, rubyWidth: 12 },
     ], 4)
-    expect(placed.map(item => item.shift)).toEqual([0, 27, 0, 0])
+    expect(placed[0].shift).toBe(0)
+    expect(placed[1].shift).toBeGreaterThan(0)
+    // 推移量应显著小于旧版单向右推，因为当前段先吸收了一部分右偏
+    expect(placed[1].shift).toBeLessThan(36)
+    expect(placed[3].shift).toBe(0)
+  })
+
+  it('l3：提供 maxRight 时，行尾溢出的宽音译在不撞前段的前提下向左钳回防裁切', () => {
+    const placed = placeRuby([
+      { left: 0, top: 0, charWidth: 24, firstWidth: 8, rubyWidth: 8, rowLeft: 0, maxRight: 60 },
+      { left: 24, top: 0, charWidth: 24, firstWidth: 16, rubyWidth: 40, rowLeft: 0, maxRight: 60 },
+    ], 3)
+    const lastEnd = 24 + placed[1].shift + placed[1].offset + 40
+    expect(lastEnd).toBeLessThanOrEqual(60 + 0.01)
   })
 
   it('词内连续子音节使用紧凑防撞间距，避免将同一个外语多音节词撑裂', () => {
@@ -56,7 +82,6 @@ describe('注音行', () => {
       { left: 0, top: 0, charWidth: 16, firstWidth: 15, rubyWidth: 15 },
       { left: 16, top: 0, charWidth: 16, firstWidth: 12, rubyWidth: 12, intraWord: true },
     ], 6)
-    // 词内间距仅 6 * 0.15 = 0.9px，首段右缘 15.5 + 0.9 = 16.4 < 次段起始 18，无需额外推开词内字母
     expect(intra[1].shift).toBe(0)
   })
 })

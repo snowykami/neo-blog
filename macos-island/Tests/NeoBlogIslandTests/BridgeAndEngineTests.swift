@@ -2080,14 +2080,113 @@ struct BridgeAndEngineTests {
             return words.indices.map { i in aligned.filter { $0.word == i }.map(\.text).joined() }
         }
 
-        // 1) 启发式假名锚点 + 音拍均分（1:1 对齐 web/src/lib/lyrics/romanization.test.ts）
-        #expect(groupedRaw("初めてのルーブルは", "hajimete no ruuburu wa") == ["haji", "me", "te ", "no ", "ruu", "", "bu", "ru ", "wa"])
-        #expect(groupedRaw("きっと", "kitto") == ["kit", "", "to"])
+        // 1) 启发式假名锚点 + DP 全局最优对齐（1:1 对齐 web/src/lib/lyrics/romanization.test.ts）
+        #expect(groupedRaw("初めてのルーブルは", "hajimete no ruuburu wa") == ["haji", "me", "te ", "no ", "ru", "u", "bu", "ru ", "wa"])
+        #expect(groupedRaw("きっと", "kitto") == ["ki", "", "tto"])
         #expect(groupedRaw("きゃく", "kyaku") == ["kya", "", "ku"])
         #expect(groupedRaw("私だけ", "watashi dake") == ["watashi ", "da", "ke"])
-        #expect(groupedRaw("出会って", "deatte") == ["de", "at", "", "te"])
+        #expect(groupedRaw("出会って", "deatte") == ["de", "a", "", "tte"])
         #expect(RomanizationAligner.alignRomanization("a ke", words: makeSyllables("出会け")) == nil)
         #expect(RomanizationAligner.alignRomanization("sayonara", words: makeSyllables("初めての")) == nil)
+
+        // A1/A3/A6/A7/A8 回归：DP 防假阳性、唇音 m、片假名外来词还原英文、纯汉字连写、日英混排省略英文
+        #expect(groupedRaw("命の", "i no chi no") == ["i no chi ", "no"])
+        #expect(groupedRaw("笑顔が", "e ga o ga") == ["e ga ", "o ", "ga"])
+        #expect(groupedRaw("世界か", "se ka i ka") == ["se ka ", "i ", "ka"])
+        #expect(groupedRaw("がんばって", "gambatte") == ["ga", "m", "ba", "", "tte"])
+        #expect(groupedRaw("永遠", "eien") == ["ei", "en"])
+        let katakanaAligned = groupedRaw("ラブソングを", "love song o")
+        #expect(katakanaAligned != nil)
+        #expect(katakanaAligned?.last == "o")
+        let mixedWords = [
+            LyricWordPayload(text: "My ", start: 0, end: 300),
+            LyricWordPayload(text: "Love ", start: 300, end: 600),
+            LyricWordPayload(text: "君", start: 600, end: 1000),
+            LyricWordPayload(text: "だ", start: 1000, end: 1300),
+            LyricWordPayload(text: "け", start: 1300, end: 1600)
+        ]
+        let mixedAligned = try #require(RomanizationAligner.alignRomanization("kimi dake", words: mixedWords))
+        let mixedGrouped = mixedWords.indices.map { i in mixedAligned.filter { $0.word == i }.map(\.text).joined() }
+        #expect(mixedGrouped == ["", "", "kimi ", "da", "ke"])
+
+        // T1/T2 回归：定时音译读音窗纠偏与孤立促音段归并
+        let jitterWords = [
+            LyricWordPayload(text: "君", start: 1000, end: 1300),
+            LyricWordPayload(text: "の", start: 1300, end: 1500),
+            LyricWordPayload(text: "名", start: 1500, end: 1800)
+        ]
+        let jitterParts = try #require(RomanizationAligner.romanWordsFromTimed([
+            .init(text: "ki ", start: 1000, end: 1150),
+            .init(text: "mi ", start: 1150, end: 1240),
+            .init(text: "no ", start: 1240, end: 1460),
+            .init(text: "na ", start: 1460, end: 1780)
+        ], words: jitterWords))
+        #expect(jitterParts.map(\.word) == [0, 0, 1, 2])
+        let sokuonWords = [
+            LyricWordPayload(text: "だ", start: 1000, end: 1200),
+            LyricWordPayload(text: "っ", start: 1200, end: 1300),
+            LyricWordPayload(text: "て", start: 1300, end: 1600)
+        ]
+        let sokuonParts = try #require(RomanizationAligner.romanWordsFromTimed([
+            .init(text: "da ", start: 1000, end: 1200),
+            .init(text: "t ", start: 1200, end: 1300),
+            .init(text: "te ", start: 1300, end: 1600)
+        ], words: sokuonWords))
+        #expect(sokuonParts.map(\.word) == [0, 2, 2])
+
+        // CR R1 回归：0ms 完美时间戳不劫持、负代价大行记忆化、合词词内促音、多字符长音
+        let perfectWords = [
+            LyricWordPayload(text: "花", start: 1000, end: 1150),
+            LyricWordPayload(text: "は", start: 1150, end: 1300)
+        ]
+        let perfectParts = try #require(RomanizationAligner.romanWordsFromTimed([
+            .init(text: "ha", start: 1000, end: 1075),
+            .init(text: "na", start: 1075, end: 1150),
+            .init(text: "wa", start: 1150, end: 1300)
+        ], words: perfectWords))
+        #expect(perfectParts.map(\.word) == [0, 0, 1])
+
+        let longWords = makeSyllables(String(repeating: "愛と", count: 25))
+        let longRoma = Array(repeating: "ai to", count: 25).joined(separator: " ")
+        #expect(RomanizationAligner.alignRomanization(longRoma, words: longWords) != nil)
+        #expect(RomanizationAligner.alignRomanization("kitto", words: [LyricWordPayload(text: "きっと", start: 0, end: 500)])?.map(\.text) == ["kitto"])
+
+        // CR R2 回归：纯汉字音拍不足不走片假名拆字母，多音拍汉字靠后音拍 0ms 不被后续锚点劫持
+        #expect(RomanizationAligner.alignRomanization("ko no", words: makeSyllables("世界の")) == nil)
+        let inochiWords = [
+            LyricWordPayload(text: "命", start: 1000, end: 1240),
+            LyricWordPayload(text: "の", start: 1240, end: 1400)
+        ]
+        let inochiParts = try #require(RomanizationAligner.romanWordsFromTimed([
+            .init(text: "i", start: 1000, end: 1130),
+            .init(text: "no", start: 1130, end: 1185),
+            .init(text: "chi", start: 1185, end: 1240),
+            .init(text: "no", start: 1240, end: 1400)
+        ], words: inochiWords))
+        #expect(inochiParts.map(\.word) == [0, 0, 0, 1])
+
+        // AMLL 实曲回归（《神っぽいな》）：带标点/空格假名词元、小假名拆读、多字混合词元、ディ/ティ与纯汉字逐音拍
+        let touWords = [
+            LyricWordPayload(text: "とぅ とぅ とぅる", start: 0, end: 1000),
+            LyricWordPayload(text: "「風」", start: 1000, end: 1500)
+        ]
+        let touAligned = try #require(RomanizationAligner.alignRomanization("to u to u to u ru \"fuu\"", words: touWords))
+        #expect(touWords.indices.map { i in touAligned.filter { $0.word == i }.map(\.text).joined() } == ["to u to u to u ru ", "\"fuu\""])
+        #expect(RomanizationAligner.alignRomanization("so no u ta so no me ro di", words: [
+            LyricWordPayload(text: "その歌", start: 0, end: 500),
+            LyricWordPayload(text: "そのメロディ", start: 500, end: 1000)
+        ]) != nil)
+        #expect(groupedRaw("人生", "ji n se i") == ["ji n ", "se i"])
+
+        // AMLL CR 回归：词内波浪长音、带标点纯汉字 1:1、外来语二合假名不串扰、拒绝中文/粤拼错配
+        #expect(RomanizationAligner.alignRomanization("arigatou", words: [LyricWordPayload(text: "ありがとう〜", start: 0, end: 1000)])?.map(\.text) == ["arigatou"])
+        #expect(RomanizationAligner.alignRomanization("fuu", words: [LyricWordPayload(text: "「風」", start: 0, end: 500)])?.map(\.text) == ["fuu"])
+        #expect(RomanizationAligner.alignRomanization("ji su", words: [
+            LyricWordPayload(text: "でぃ", start: 0, end: 300),
+            LyricWordPayload(text: "す", start: 300, end: 600)
+        ]) == nil)
+        #expect(RomanizationAligner.alignRomanization("nǐ hǎo ma", words: makeSyllables("你好")) == nil)
+        #expect(RomanizationAligner.alignRomanization("m4 ho2 aa3", words: makeSyllables("唔好")) == nil)
 
         // 多音拍汉字等比拆分时长（光 -> hi [500,750), ka [750,1000)）
         let lightWords = makeSyllables("が光散ら")
@@ -2133,10 +2232,10 @@ struct BridgeAndEngineTests {
 
         // 网易云 YRC + `[start,dur]` 格式 yromalrc（含字面量圆括号不被截断）+ 日文叠字符 `々` / `っ+拗音` / 宏长音 `ō` 跨词切分
         #expect(groupedRaw("日々に", "hibi ni") == ["hi", "bi ", "ni"])
-        #expect(groupedRaw("めっちゃ", "metcha") == ["met", "", "cha", ""])
+        #expect(groupedRaw("めっちゃ", "metcha") == ["me", "", "tcha", ""])
         #expect(groupedRaw("思う", "omō") == ["omo", "u"])
         #expect(groupedRaw("追う", "ō") == ["o", "u"])
-        #expect(groupedRaw("ストーリー", "sutōrī") == ["su", "tō", "", "rī", ""])
+        #expect(groupedRaw("ストーリー", "sutōrī") == ["su", "tō", "", "ri", "i"])
 
         let ncmJSON = Data("""
         {
