@@ -76,7 +76,8 @@ export function ContentTranslationBar({
 
   const [activeMeta, setActiveMeta] = useState<InitialTranslationMeta | null>(initialTranslation)
   const [showingTranslated, setShowingTranslated] = useState<boolean>(Boolean(initialTranslation))
-  const [busy, setBusy] = useState(false)
+  const [busyAction, setBusyAction] = useState<'refresh' | 'original' | 'translate' | null>(null)
+  const busy = busyAction !== null
 
   const originalRef = useRef<TranslationDocSnapshot | null>(null)
   const translatedRef = useRef<TranslationDocSnapshot | null>(null)
@@ -99,7 +100,7 @@ export function ContentTranslationBar({
     setTrackedResetKey(resetKey)
     setActiveMeta(initialTranslation)
     setShowingTranslated(Boolean(initialTranslation))
-    setBusy(false)
+    setBusyAction(null)
   }
 
   const lastResetKeyRef = useRef(resetKey)
@@ -123,7 +124,7 @@ export function ContentTranslationBar({
     return () => {
       requestIdRef.current += 1
       inFlightRef.current = false
-      setBusy(false)
+      setBusyAction(null)
       lastTitleRef.current = initialTitle
     }
   }, [initialTitle])
@@ -181,7 +182,7 @@ export function ContentTranslationBar({
 
     inFlightRef.current = true
     const reqId = ++requestIdRef.current
-    setBusy(true)
+    setBusyAction('original')
     try {
       const doc = await getPublicOriginalContent(targetType, targetId)
       if (!doc || reqId !== requestIdRef.current)
@@ -210,7 +211,7 @@ export function ContentTranslationBar({
     finally {
       if (reqId === requestIdRef.current) {
         inFlightRef.current = false
-        setBusy(false)
+        setBusyAction(null)
       }
     }
   }, [applySnapshot, codeBlockT, getCurrentSnapshot, showingTranslated, t, targetId, targetType])
@@ -229,7 +230,7 @@ export function ContentTranslationBar({
 
     inFlightRef.current = true
     const reqId = ++requestIdRef.current
-    setBusy(true)
+    setBusyAction('translate')
     try {
       const res = await triggerPublicContentTranslation(targetType, targetId, targetLang)
       const data = res.data
@@ -272,7 +273,7 @@ export function ContentTranslationBar({
     finally {
       if (reqId === requestIdRef.current) {
         inFlightRef.current = false
-        setBusy(false)
+        setBusyAction(null)
       }
     }
   }, [activeMeta, applySnapshot, codeBlockT, getCurrentSnapshot, showingTranslated, t, targetId, targetLang, targetType])
@@ -283,31 +284,47 @@ export function ContentTranslationBar({
 
     inFlightRef.current = true
     const reqId = ++requestIdRef.current
-    setBusy(true)
+    setBusyAction('refresh')
     try {
       const res = await triggerPublicContentTranslation(targetType, targetId, targetLang)
       const data = res.data
       if (!data || reqId !== requestIdRef.current)
         return
-      if (data.sameLanguage) {
-        toast.info(t('same_language'))
-        return
-      }
-      const fallbackSnap = getCurrentSnapshot()
+      const fallbackSnap = originalRef.current ?? getCurrentSnapshot()
       const rendered = data.content
         ? await renderSafeContentAction(data.content, codeBlockT('copy'))
         : { html: fallbackSnap.html, headings: fallbackSnap.headings }
       if (reqId !== requestIdRef.current)
         return
+      // 原文已改写为与当前目标语言相同的语种时，直接切回最新原文并清除过期旧译文状态
+      if (data.sameLanguage) {
+        const origSnap: TranslationDocSnapshot = {
+          title: data.title || fallbackSnap.title,
+          description: data.description,
+          html: rendered.html,
+          headings: rendered.headings,
+          words: data.content ? countWords(data.content) : fallbackSnap.words,
+          minutes: data.content ? calculateReadingTime(data.content) : fallbackSnap.minutes,
+          labelNames: originalRef.current?.labelNames,
+          categoryName: originalRef.current?.categoryName,
+        }
+        originalRef.current = origSnap
+        translatedRef.current = null
+        applySnapshot(origSnap)
+        setActiveMeta(null)
+        setShowingTranslated(false)
+        toast.info(t('same_language'))
+        return
+      }
       const snap: TranslationDocSnapshot = {
         title: data.title || fallbackSnap.title,
-        description: data.description || fallbackSnap.description,
+        description: data.description,
         html: rendered.html,
         headings: rendered.headings,
         words: data.content ? countWords(data.content) : fallbackSnap.words,
         minutes: data.content ? calculateReadingTime(data.content) : fallbackSnap.minutes,
-        labelNames: data.labelNames ?? fallbackSnap.labelNames,
-        categoryName: data.categoryName || fallbackSnap.categoryName,
+        labelNames: data.labelNames ?? originalRef.current?.labelNames,
+        categoryName: data.categoryName || originalRef.current?.categoryName,
       }
       translatedRef.current = snap
       setActiveMeta({
@@ -327,7 +344,7 @@ export function ContentTranslationBar({
     finally {
       if (reqId === requestIdRef.current) {
         inFlightRef.current = false
-        setBusy(false)
+        setBusyAction(null)
       }
     }
   }, [applySnapshot, codeBlockT, getCurrentSnapshot, t, targetId, targetLang, targetType])
@@ -391,7 +408,7 @@ export function ContentTranslationBar({
                     disabled={busy}
                     onClick={handleRefreshTranslation}
                   >
-                    {busy ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : <RefreshCwIcon className="size-3.5" aria-hidden />}
+                    {busyAction === 'refresh' ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : <RefreshCwIcon className="size-3.5" aria-hidden />}
                     {t('update_translation')}
                   </Button>
                 )}
@@ -403,7 +420,7 @@ export function ContentTranslationBar({
                   disabled={busy}
                   onClick={handleShowOriginal}
                 >
-                  {busy ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : <RotateCcwIcon className="size-3.5" aria-hidden />}
+                  {busyAction === 'original' ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : <RotateCcwIcon className="size-3.5" aria-hidden />}
                   {t('show_original')}
                 </Button>
               </>
@@ -417,7 +434,7 @@ export function ContentTranslationBar({
                 disabled={busy}
                 onClick={handleShowTranslated}
               >
-                {busy ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : <LanguagesIcon className="size-3.5" aria-hidden />}
+                {busyAction === 'translate' ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : <LanguagesIcon className="size-3.5" aria-hidden />}
                 {activeMeta ? t('show_translation', { lang: langLabel }) : t('translate_now', { lang: langLabel })}
               </Button>
             )}

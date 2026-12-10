@@ -50,7 +50,7 @@ export function PageIconPicker({
       : t('icon_auto')
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={setOpen} modal>
       <PopoverTrigger asChild>
         <Button
           type="button"

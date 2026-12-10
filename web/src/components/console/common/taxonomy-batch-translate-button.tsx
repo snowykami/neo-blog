@@ -59,7 +59,15 @@ export function TaxonomyBatchTranslateButton() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="outline" size="default" disabled={busyLang !== null} className="shrink-0 gap-1.5">
+        <Button
+          type="button"
+          variant="outline"
+          size="default"
+          disabled={busyLang !== null}
+          aria-label={t('batch_translate_taxonomy')}
+          title={t('batch_translate_taxonomy')}
+          className="shrink-0 gap-1.5"
+        >
           {busyLang
             ? <Loader2Icon className="size-4 animate-spin" aria-hidden />
             : <LanguagesIcon className="size-4" aria-hidden />}
