@@ -5883,6 +5883,12 @@
     "translate_now": "翻譯為 {lang}",
     "same_language": "目前內容已是該語言，無需翻譯",
     "translate_failed": "翻譯失敗，請稍後重試",
-    "load_original_failed": "載入原文失敗，請稍後重試"
+    "load_original_failed": "載入原文失敗，請稍後重試",
+    "update_translation": "更新譯文",
+    "update_translation_success": "譯文已更新",
+    "batch_translate_taxonomy": "AI 批次翻譯",
+    "batch_translate_taxonomy_lang": "翻譯為 {lang}",
+    "batch_translate_taxonomy_done": "已翻譯 {labels} 個標籤、{categories} 個分類（略過 {skipped} 個）",
+    "batch_translate_taxonomy_noop": "目前語言的標籤與分類均已是最新譯文"
   }
 }

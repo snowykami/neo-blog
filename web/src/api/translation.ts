@@ -4,6 +4,7 @@ import type {
   ContentTranslationListResp,
   ContentTranslationTargetType,
   PublicContentTranslationResp,
+  TaxonomyTranslateBatchResp,
 } from '@/models/translation'
 import axiosClient from './client'
 
@@ -129,5 +130,18 @@ export async function updateContentSourceLanguage(
   language: string,
 ): Promise<BaseResponse<{ sourceLanguage: string, sourceLanguageManual: boolean }>> {
   const res = await axiosClient.put(`${basePath(targetType, id)}/source-language`, { language })
+  return res.data
+}
+
+/** 管理员：一键批量翻译全站标签与分类到指定目标语言 */
+export async function translateAllTaxonomyForAdmin(
+  lang: string,
+  force = false,
+): Promise<BaseResponse<TaxonomyTranslateBatchResp>> {
+  const res = await axiosClient.post(
+    `/label/translations/${encodeURIComponent(lang)}/ai`,
+    { force },
+    { timeout: 180_000 },
+  )
   return res.data
 }

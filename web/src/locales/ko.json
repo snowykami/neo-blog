@@ -5883,6 +5883,12 @@
     "translate_now": "{lang}(으)로 번역",
     "same_language": "이미 선택한 언어의 콘텐츠입니다",
     "translate_failed": "번역에 실패했습니다. 잠시 후 다시 시도해 주세요",
-    "load_original_failed": "원문을 불러오지 못했습니다"
+    "load_original_failed": "원문을 불러오지 못했습니다",
+    "update_translation": "번역 업데이트",
+    "update_translation_success": "번역이 업데이트되었습니다",
+    "batch_translate_taxonomy": "AI 일괄 번역",
+    "batch_translate_taxonomy_lang": "{lang}(으)로 번역",
+    "batch_translate_taxonomy_done": "태그 {labels}개, 카테고리 {categories}개를 번역했습니다 ({skipped}개 건너뜀)",
+    "batch_translate_taxonomy_noop": "이 언어의 태그와 카테고리는 모두 최신 상태입니다"
   }
 }

@@ -8,6 +8,7 @@ import { deleteCategory, getCategories } from '@/api/post'
 import { DeleteButtonWithPopconfirm } from '@/components/common/delete-button-with-popconfirm'
 
 import { CreateOrUpdateCategoryDialogWithButton } from '@/components/console/common/create-label-and-category'
+import { TaxonomyBatchTranslateButton } from '@/components/console/common/taxonomy-batch-translate-button'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -63,6 +64,7 @@ export function CategoryManage() {
           onChange={e => setQuery(e.target.value)}
           className="flex-1"
         />
+        <TaxonomyBatchTranslateButton />
         <CreateOrUpdateCategoryDialogWithButton
           category={null}
           onSaved={cat => onCategoryCreatedOrUpdated(cat)}

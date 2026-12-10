@@ -42,6 +42,13 @@ export interface PublicContentTranslationResp {
   canTrigger: boolean
 }
 
+export interface TaxonomyTranslateBatchResp {
+  targetLang: string
+  labelsTranslated: number
+  categoriesTranslated: number
+  skipped: number
+}
+
 /** 将前端路由 locale（如 zh-CN / zh-HK / en / ja / ko）映射为后端统一的译文语言代码 */
 export function localeToTranslationLang(locale: string): ContentTranslationLang {
   const lower = locale.trim().toLowerCase()

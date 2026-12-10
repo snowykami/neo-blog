@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { deleteLabel, getLabels } from '@/api/label'
 import { DeleteButtonWithPopconfirm } from '@/components/common/delete-button-with-popconfirm'
 import { CreateOrUpdateLabelDialogWithButton } from '@/components/console/common/create-label-and-category'
+import { TaxonomyBatchTranslateButton } from '@/components/console/common/taxonomy-batch-translate-button'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -52,6 +53,7 @@ export function LabelManage() {
           onChange={e => setQuery(e.target.value)}
           className="flex-1"
         />
+        <TaxonomyBatchTranslateButton />
         <CreateOrUpdateLabelDialogWithButton label={null} onLabelCreated={onChange} />
       </div>
       {!canManage && <p className="text-sm text-muted-foreground mb-4">{t('admin_only_hint')}</p>}

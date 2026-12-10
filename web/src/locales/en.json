@@ -5883,6 +5883,12 @@
     "translate_now": "Translate to {lang}",
     "same_language": "This content is already in the selected language",
     "translate_failed": "Translation failed, please try again later",
-    "load_original_failed": "Failed to load original content"
+    "load_original_failed": "Failed to load original content",
+    "update_translation": "Update translation",
+    "update_translation_success": "Translation updated",
+    "batch_translate_taxonomy": "AI Translate All",
+    "batch_translate_taxonomy_lang": "Translate to {lang}",
+    "batch_translate_taxonomy_done": "Translated {labels} labels and {categories} categories ({skipped} skipped)",
+    "batch_translate_taxonomy_noop": "All labels and categories are already up to date for this language"
   }
 }

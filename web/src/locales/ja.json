@@ -5883,6 +5883,12 @@
     "translate_now": "{lang} に翻訳",
     "same_language": "すでに同じ言語のため翻訳は不要です",
     "translate_failed": "翻訳に失敗しました。後ほど再試行してください",
-    "load_original_failed": "原文の読み込みに失敗しました"
+    "load_original_failed": "原文の読み込みに失敗しました",
+    "update_translation": "翻訳を更新",
+    "update_translation_success": "翻訳を更新しました",
+    "batch_translate_taxonomy": "AI 一括翻訳",
+    "batch_translate_taxonomy_lang": "{lang} に翻訳",
+    "batch_translate_taxonomy_done": "タグ {labels} 件・カテゴリ {categories} 件を翻訳しました（スキップ {skipped} 件）",
+    "batch_translate_taxonomy_noop": "この言語のタグとカテゴリはすべて最新です"
   }
 }

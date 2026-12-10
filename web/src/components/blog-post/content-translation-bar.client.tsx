@@ -2,7 +2,7 @@
 
 import type { TocHeading } from '@/models/toc'
 import type { ContentTranslationTargetType } from '@/models/translation'
-import { AlertTriangleIcon, LanguagesIcon, Loader2Icon, RotateCcwIcon } from 'lucide-react'
+import { AlertTriangleIcon, LanguagesIcon, Loader2Icon, RefreshCwIcon, RotateCcwIcon } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -277,6 +277,61 @@ export function ContentTranslationBar({
     }
   }, [activeMeta, applySnapshot, codeBlockT, getCurrentSnapshot, showingTranslated, t, targetId, targetLang, targetType])
 
+  const handleRefreshTranslation = useCallback(async () => {
+    if (inFlightRef.current)
+      return
+
+    inFlightRef.current = true
+    const reqId = ++requestIdRef.current
+    setBusy(true)
+    try {
+      const res = await triggerPublicContentTranslation(targetType, targetId, targetLang)
+      const data = res.data
+      if (!data || reqId !== requestIdRef.current)
+        return
+      if (data.sameLanguage) {
+        toast.info(t('same_language'))
+        return
+      }
+      const fallbackSnap = getCurrentSnapshot()
+      const rendered = data.content
+        ? await renderSafeContentAction(data.content, codeBlockT('copy'))
+        : { html: fallbackSnap.html, headings: fallbackSnap.headings }
+      if (reqId !== requestIdRef.current)
+        return
+      const snap: TranslationDocSnapshot = {
+        title: data.title || fallbackSnap.title,
+        description: data.description || fallbackSnap.description,
+        html: rendered.html,
+        headings: rendered.headings,
+        words: data.content ? countWords(data.content) : fallbackSnap.words,
+        minutes: data.content ? calculateReadingTime(data.content) : fallbackSnap.minutes,
+        labelNames: data.labelNames ?? fallbackSnap.labelNames,
+        categoryName: data.categoryName || fallbackSnap.categoryName,
+      }
+      translatedRef.current = snap
+      setActiveMeta({
+        targetLang: data.targetLang,
+        sourceLang: data.sourceLang,
+        isManual: data.isManual,
+        isStale: data.isStale,
+      })
+      applySnapshot(snap)
+      setShowingTranslated(true)
+      toast.success(t('update_translation_success'))
+    }
+    catch {
+      if (reqId === requestIdRef.current)
+        toast.error(t('translate_failed'))
+    }
+    finally {
+      if (reqId === requestIdRef.current) {
+        inFlightRef.current = false
+        setBusy(false)
+      }
+    }
+  }, [applySnapshot, codeBlockT, getCurrentSnapshot, t, targetId, targetLang, targetType])
+
   const isSameSourceLang = Boolean(sourceLanguage && sourceLanguage === targetLang)
   const canTrigger = Boolean(
     !isSameSourceLang
@@ -326,17 +381,32 @@ export function ContentTranslationBar({
       <div className="flex items-center gap-1.5">
         {showingTranslated
           ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-7 gap-1.5 px-2.5 text-xs"
-                disabled={busy}
-                onClick={handleShowOriginal}
-              >
-                {busy ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : <RotateCcwIcon className="size-3.5" aria-hidden />}
-                {t('show_original')}
-              </Button>
+              <>
+                {activeMeta?.isStale && !activeMeta.isManual && canTrigger && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="h-7 gap-1.5 px-2.5 text-xs"
+                    disabled={busy}
+                    onClick={handleRefreshTranslation}
+                  >
+                    {busy ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : <RefreshCwIcon className="size-3.5" aria-hidden />}
+                    {t('update_translation')}
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 gap-1.5 px-2.5 text-xs"
+                  disabled={busy}
+                  onClick={handleShowOriginal}
+                >
+                  {busy ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : <RotateCcwIcon className="size-3.5" aria-hidden />}
+                  {t('show_original')}
+                </Button>
+              </>
             )
           : (
               <Button
