@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useHorizontalWheel } from '@/hooks/use-horizontal-wheel'
 import { cn } from '@/lib/utils'
 import {
   applyEdgeResistance,
@@ -140,6 +141,7 @@ export function ImageViewer({
   const activeCarrierRef = useRef<HTMLDivElement>(null)
   const currentImageRef = useRef<HTMLImageElement>(null)
   const thumbsRef = useRef<HTMLDivElement>(null)
+  const thumbsWheelRef = useHorizontalWheel<HTMLDivElement>(true, thumbsRef)
 
   const transformRef = useRef(transform)
   transformRef.current = transform
@@ -1262,10 +1264,10 @@ export function ImageViewer({
 
                 {images.length > 1 && (
                   <div
-                    ref={thumbsRef}
+                    ref={thumbsWheelRef}
                     role="region"
                     aria-label={t('thumbnails')}
-                    className="content-image-viewer-thumbs pointer-events-auto flex max-w-[min(92vw,36rem)] items-center gap-1.5 overflow-x-auto rounded-2xl border border-white/10 bg-black/50 p-1.5 backdrop-blur-md"
+                    className="content-image-viewer-thumbs pointer-events-auto flex max-w-[min(92vw,36rem)] items-center gap-1.5 overflow-x-auto overscroll-contain rounded-2xl border border-white/10 bg-black/50 p-1.5 backdrop-blur-md"
                   >
                     {images.map((item, idx) => {
                       const active = idx === activeIndex

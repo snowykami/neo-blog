@@ -98,7 +98,7 @@ export function PageIconPicker({
             className="h-8 text-xs"
           />
 
-          <div className="grid max-h-52 grid-cols-6 gap-1 overflow-y-auto pr-0.5">
+          <div className="grid max-h-52 grid-cols-6 gap-1 overflow-y-auto overscroll-contain pr-0.5">
             {filtered.map((entry) => {
               const IconComp = entry.icon
               const active = normalized === entry.key

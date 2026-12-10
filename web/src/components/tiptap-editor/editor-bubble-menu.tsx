@@ -112,7 +112,7 @@ export function EditorBubbleMenu({ editor, actions }: { editor: Editor, actions:
       {...{ [EDITOR_FLOATING_ATTR]: '' }}
       role="toolbar"
       aria-label={t('bubble_aria')}
-      className="z-40 flex max-w-[calc(100vw-1rem)] items-center gap-0.5 overflow-x-auto rounded-xl border bg-popover p-1 text-popover-foreground shadow-lg hide-scrollbar"
+      className="z-40 flex max-w-[calc(100vw-1rem)] items-center gap-0.5 overflow-x-auto overscroll-contain rounded-xl border bg-popover p-1 text-popover-foreground shadow-lg hide-scrollbar"
     >
       {visible && <EditorBubbleMenuContent editor={editor} actions={actions} />}
     </BubbleMenu>

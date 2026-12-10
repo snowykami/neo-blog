@@ -13,6 +13,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/u
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Spinner } from '@/components/ui/spinner'
+import { useHorizontalWheel } from '@/hooks/use-horizontal-wheel'
 import { isComposingKey } from '@/lib/ime'
 import { loadIconCatalog, searchIcons } from '@/lib/inline-icon/catalog'
 import { OwnerLinkIcon } from '@/lib/social-icons/icon-spec-svg'
@@ -117,6 +118,7 @@ function IconPickerBody({
   const [active, setActive] = React.useState<string | null>(null)
   const gridRef = React.useRef<HTMLDivElement>(null)
   const sentinelRef = React.useRef<HTMLDivElement>(null)
+  const categoryWheelRef = useHorizontalWheel<HTMLDivElement>()
 
   const [openedFor, setOpenedFor] = React.useState<unknown>(null)
   if (open && openedFor !== sessionKey) {
@@ -298,14 +300,10 @@ function IconPickerBody({
 
       {catalog && (
         <div
-          className="hide-scrollbar -mx-2 flex gap-1 overflow-x-auto px-2"
+          ref={categoryWheelRef}
+          className="hide-scrollbar -mx-2 flex gap-1 overflow-x-auto overscroll-contain px-2"
           role="group"
           aria-label={t('category')}
-          // 鼠标滚轮纵向滚动时横向滚动分类
-          onWheel={(event) => {
-            if (Math.abs(event.deltaY) > Math.abs(event.deltaX))
-              event.currentTarget.scrollLeft += event.deltaY
-          }}
         >
           {categoryButton(ALL, t('all'))}
           {catalog.categories.map(key => categoryButton(key, getCategoryTitle(key)))}

@@ -18,6 +18,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { useHorizontalWheel } from '@/hooks/use-horizontal-wheel'
 import { LYRIC_COLOR_NAMES, LYRIC_EFFECT_CATEGORIES, LYRIC_FONTS, lyricEffectCategory } from '@/lib/lyrics/annotation-options'
 import { LYRIC_COLORS } from '@/lib/lyrics/colors'
 import { cn } from '@/lib/utils'
@@ -71,15 +72,16 @@ export function PhraseToolbar({
     styles: value.styles.includes(style) ? value.styles.filter(item => item !== style) : [...value.styles, style],
   })
   const category = lyricEffectCategory(value.effect)
+  const toolbarWheelRef = useHorizontalWheel<HTMLDivElement>(true, ref)
 
   return createPortal(
     <div
-      ref={ref}
+      ref={toolbarWheelRef}
       role="toolbar"
       aria-label={t('phrase_toolbar')}
       data-lyric-phrase-toolbar=""
       style={position}
-      className="fixed z-50 flex max-w-[calc(100vw-1.5rem)] items-center gap-0.5 overflow-x-auto rounded-xl border bg-popover p-1 text-popover-foreground shadow-lg hide-scrollbar"
+      className="fixed z-50 flex max-w-[calc(100vw-1.5rem)] items-center gap-0.5 overflow-x-auto overscroll-contain rounded-xl border bg-popover p-1 text-popover-foreground shadow-lg hide-scrollbar"
     >
       {/* 特效：按类别分组 */}
       <DropdownMenu modal={false}>

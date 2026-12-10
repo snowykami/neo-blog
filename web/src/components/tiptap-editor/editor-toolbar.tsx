@@ -12,6 +12,7 @@ import { ColorPopover } from '@/components/tiptap-custom/color-selector-popover'
 import { toggleMark } from '@/components/tiptap-ui/mark-button/use-mark'
 import { executeUndoRedoAction } from '@/components/tiptap-ui/undo-redo-button/use-undo-redo'
 import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { useHorizontalWheel } from '@/hooks/use-horizontal-wheel'
 import { cn } from '@/lib/utils'
 import { useAIPrompts } from './ai-prompts-context'
 import { INLINE_MARKS, PRIMARY_MARKS } from './editor-commands'
@@ -282,6 +283,8 @@ export function EditorToolbar({ editor, actions }: { editor: Editor, actions: Ed
     },
   )
 
+  const trackWheelRef = useHorizontalWheel<HTMLDivElement>(scrollMode, trackRef)
+
   return (
     <div
       ref={rootRef}
@@ -290,11 +293,11 @@ export function EditorToolbar({ editor, actions }: { editor: Editor, actions: Ed
       className="mx-auto flex h-11 w-full max-w-[54rem] items-center gap-0.5 rounded-xl border bg-card px-1.5 transition-colors"
     >
       <div
-        ref={trackRef}
+        ref={trackWheelRef}
         onScroll={updateFade}
         className={cn(
           'flex min-w-0 flex-1 items-center overflow-hidden whitespace-nowrap',
-          scrollMode && 'hide-scrollbar overflow-x-auto [-webkit-overflow-scrolling:touch]',
+          scrollMode && 'hide-scrollbar overflow-x-auto overscroll-contain [-webkit-overflow-scrolling:touch]',
         )}
         style={fadeMask(fade)}
       >
