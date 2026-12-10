@@ -138,3 +138,18 @@ func (ct *contentTranslationType) UpdateSourceLanguage(targetType string) app.Ha
 		})
 	}
 }
+
+// TranslateAllTaxonomyForAdmin 管理员一键批量翻译全站标签与分类到指定语言
+func (ct *contentTranslationType) TranslateAllTaxonomyForAdmin(ctx context.Context, c *app.RequestContext) {
+	var req dto.TaxonomyTranslateBatchReq
+	if err := c.BindAndValidate(&req); err != nil || req.TargetLang == "" {
+		resps.BadRequest(c, resps.ErrParamInvalid)
+		return
+	}
+	resp, svcerr := ct.service.TranslateAllTaxonomyForAdmin(ctx, req.TargetLang, req.Force)
+	if svcerr != nil {
+		resps.Error(c, svcerr)
+		return
+	}
+	resps.Ok(c, resps.Success, resp)
+}

@@ -12,10 +12,11 @@ import { ContentImageViewer } from '@/components/blog-post/content-image-viewer-
 import { ContentKatexStyles } from '@/components/blog-post/content-katex-styles'
 import { ContentThemeStyles } from '@/components/blog-post/content-theme-styles'
 import { ContentTranslationBar } from '@/components/blog-post/content-translation-bar.client'
+import { ContentTranslationStateProvider } from '@/components/blog-post/content-translation-context'
 import { PageInfoCard } from '@/components/blog-post/page-info-card'
 import { PostToc } from '@/components/blog-post/post-toc.client'
+import { TranslatedContentBody, TranslatedCoverImage, TranslatedDescription, TranslatedTitle } from '@/components/blog-post/translated-content-slots.client'
 import { LinkPreviewScopeProvider } from '@/components/common/link-preview-context'
-import { SafeImage } from '@/components/common/safe-image'
 import { VisitReporter } from '@/components/common/visit-reporter'
 import { ComponentIslands } from '@/components/content-components/component-islands'
 import { HtmlPageView } from '@/components/html-page/html-page-view'
@@ -23,7 +24,7 @@ import { FullscreenChrome } from '@/components/layout/fullscreen-chrome'
 import { SiteShell } from '@/components/layout/site-shell'
 import { localizePath } from '@/i18n/routing'
 import { contentWebFonts, resolveContentTheme } from '@/lib/content-theme'
-import { countWords } from '@/utils/common/post'
+import { calculateReadingTime, countWords } from '@/utils/common/post'
 import { renderContentHtml } from '@/utils/server/render-content'
 import '@/app/styles/prose.css'
 import '@/app/styles/content-themes/core.scss'
@@ -91,62 +92,69 @@ export async function PageView({ page, isDraft = false, locale, translation = nu
   }
 
   const wide = page.layout === 'wide'
+  const initialWords = countWords(content)
+  const initialMinutes = calculateReadingTime(content)
   // 外框与顶栏同宽：阅读版式为「正文 + 侧栏（页面信息与目录）」，与文章页的正文宽度一致；宽屏版式正文占满整行
   const sidebar = wide
     ? undefined
     : (
         // 侧栏与正文等高，只让目录吸顶
         <div className="flex h-full flex-col gap-4">
-          <PageInfoCard page={page} words={countWords(content)} />
+          <PageInfoCard page={page} words={initialWords} />
           <PostToc headings={headings} className="hidden lg:sticky lg:top-[calc(var(--nav-h)+1rem)] lg:block" />
         </div>
       )
 
   return (
-    <SiteShell sidebar={sidebar} stickySidebar={false}>
-      <div className="surface-card rounded-2xl bg-card p-5 sm:p-7 md:p-8">
-        {/* 封面 */}
-        {page.cover && (
-          <div className="relative mb-8 aspect-[2/1] w-full overflow-hidden rounded-xl bg-muted">
-            <SafeImage
-              src={page.cover}
-              alt={page.title}
-              fill
-              quality={60}
-              preload
-              loading="eager"
-              fetchPriority="high"
-              className="object-cover"
-              sizes={wide ? '(max-width: 640px) calc(100vw - 64px), (max-width: 1200px) calc(100vw - 96px), 1200px' : '(max-width: 640px) calc(100vw - 64px), (max-width: 1024px) calc(100vw - 96px), 860px'}
-            />
-          </div>
-        )}
-        <h1 id="page-title" className="pangu-autospace relative mb-3 pl-4 text-2xl font-bold text-foreground/90 [text-wrap:balance] before:absolute before:top-[0.4375rem] before:left-0 before:h-4.5 before:w-1 before:rounded-full before:bg-primary sm:text-3xl sm:before:top-2 sm:before:h-5 md:pl-5 md:text-[2.125rem] md:leading-[2.65rem] md:before:top-[0.6375rem] md:before:h-5.5">
-          {page.title}
-        </h1>
-        {page.description && <p id="page-description" className="pangu-autospace mb-5 text-foreground/75">{page.description}</p>}
-        <div className="mb-6 border-b border-dashed border-foreground/10" />
-        {!isDraft && (
-          <ContentTranslationBar
-            key={`page-${page.id}-${translation?.targetLang ?? 'orig'}`}
-            targetType="page"
-            targetId={page.id}
-            containerId="page-content"
-            titleId="page-title"
-            descriptionId="page-description"
-            sourceLanguage={page.language}
-            initialTranslation={translation}
+    <ContentTranslationStateProvider
+      initialTitle={page.title}
+      initialDescription={page.description ?? ''}
+      initialHtml={html}
+      initialHeadings={headings}
+      initialWords={initialWords}
+      initialMinutes={initialMinutes}
+    >
+      <SiteShell sidebar={sidebar} stickySidebar={false}>
+        <div className="surface-card rounded-2xl bg-card p-5 sm:p-7 md:p-8">
+          {/* 封面 */}
+          {page.cover && (
+            <div className="relative mb-8 aspect-[2/1] w-full overflow-hidden rounded-xl bg-muted">
+              <TranslatedCoverImage
+                src={page.cover}
+                initialAlt={page.title}
+                sizes={wide ? '(max-width: 640px) calc(100vw - 64px), (max-width: 1200px) calc(100vw - 96px), 1200px' : '(max-width: 640px) calc(100vw - 64px), (max-width: 1024px) calc(100vw - 96px), 860px'}
+              />
+            </div>
+          )}
+          <TranslatedTitle
+            id="page-title"
+            initialTitle={page.title}
+            className="pangu-autospace relative mb-3 pl-4 text-2xl font-bold text-foreground/90 [text-wrap:balance] before:absolute before:top-[0.4375rem] before:left-0 before:h-4.5 before:w-1 before:rounded-full before:bg-primary sm:text-3xl sm:before:top-2 sm:before:h-5 md:pl-5 md:text-[2.125rem] md:leading-[2.65rem] md:before:top-[0.6375rem] md:before:h-5.5"
           />
-        )}
-        {/* 先自动匹配再净化，与文章正文保持一致 */}
-        <article
-          id="page-content"
-          className="content-body prose max-w-none dark:prose-invert pangu-autospace"
-          data-content-theme={theme}
-          dangerouslySetInnerHTML={{ __html: html }}
-        />
-      </div>
-      {enhancers}
-    </SiteShell>
+          <TranslatedDescription
+            id="page-description"
+            initialDescription={page.description ?? ''}
+            className="pangu-autospace mb-5 text-foreground/75"
+          />
+          <div className="mb-6 border-b border-dashed border-foreground/10" />
+          {!isDraft && (
+            <ContentTranslationBar
+              key={`page-${page.id}-${translation?.targetLang ?? 'orig'}`}
+              targetType="page"
+              targetId={page.id}
+              sourceLanguage={page.language}
+              initialTranslation={translation}
+            />
+          )}
+          {/* 先自动匹配再净化，与文章正文保持一致 */}
+          <TranslatedContentBody
+            id="page-content"
+            theme={theme}
+            className="content-body prose max-w-none dark:prose-invert pangu-autospace"
+          />
+        </div>
+        {enhancers}
+      </SiteShell>
+    </ContentTranslationStateProvider>
   )
 }

@@ -12,6 +12,8 @@ export interface ContentTranslation {
   title: string
   description: string
   content: string
+  labelNames?: Record<string, string>
+  categoryName?: string
   isManual: boolean
   isStale: boolean
   sameLanguage?: boolean
@@ -34,6 +36,8 @@ export interface PublicContentTranslationResp {
   targetId: number
   targetLang: string
   translation: ContentTranslation | null
+  labelNames?: Record<string, string>
+  categoryName?: string
   availableLanguages: string[]
   canTrigger: boolean
 }

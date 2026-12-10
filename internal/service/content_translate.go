@@ -267,13 +267,20 @@ func (s *ContentTranslateService) GetPublic(ctx context.Context, targetType stri
 			CanTrigger:         false,
 		}, nil
 	}
-	// 目标语言与原文语言相同时直接忽略可能存在的历史残留译文，不在前台误展示
+	// 目标语言与原文语言相同时忽略正文历史残留译文，但仍返回该文章关联标签/分类的已缓存译名，与文章列表保持一致
 	if snap.Language != "" && snap.Language == targetLang {
+		var labelNames map[uint]string
+		var categoryName string
+		if targetType == constant.TargetTypePost {
+			labelNames, categoryName = loadPostTaxonomyTranslations(ctx, targetID, targetLang)
+		}
 		return &dto.PublicContentTranslationResp{
 			TargetType:         targetType,
 			TargetID:           targetID,
 			TargetLang:         targetLang,
 			Translation:        nil,
+			LabelNames:         labelNames,
+			CategoryName:       categoryName,
 			AvailableLanguages: []string{},
 			CanTrigger:         false,
 		}, nil
@@ -290,8 +297,15 @@ func (s *ContentTranslateService) GetPublic(ctx context.Context, targetType stri
 		langs = []string{}
 	}
 	var transDto *dto.ContentTranslationDto
+	var labelNames map[uint]string
+	var categoryName string
+	if targetType == constant.TargetTypePost {
+		labelNames, categoryName = loadPostTaxonomyTranslations(ctx, targetID, targetLang)
+	}
 	if row != nil {
 		d := s.toDto(row, snap.SourceHash)
+		d.LabelNames = labelNames
+		d.CategoryName = categoryName
 		transDto = &d
 	}
 	return &dto.PublicContentTranslationResp{
@@ -299,6 +313,8 @@ func (s *ContentTranslateService) GetPublic(ctx context.Context, targetType stri
 		TargetID:           targetID,
 		TargetLang:         targetLang,
 		Translation:        transDto,
+		LabelNames:         labelNames,
+		CategoryName:       categoryName,
 		AvailableLanguages: langs,
 		CanTrigger:         s.canUserTriggerPublic(ctx),
 	}, nil
@@ -342,6 +358,9 @@ func (s *ContentTranslateService) TriggerPublic(ctx context.Context, targetType 
 	}
 	if existing != nil && (existing.SourceHash == snap.SourceHash || existing.IsManual) {
 		d := s.toDto(existing, snap.SourceHash)
+		if targetType == constant.TargetTypePost {
+			d.LabelNames, d.CategoryName = loadPostTaxonomyTranslations(ctx, snap.TargetID, targetLang)
+		}
 		return &d, nil
 	}
 
@@ -380,7 +399,14 @@ func (s *ContentTranslateService) TriggerPublic(ctx context.Context, targetType 
 	if err != nil {
 		return nil, commentTranslateError(lockCtx, err)
 	}
-	defer release()
+	released := false
+	releaseOnce := func() {
+		if !released {
+			released = true
+			release()
+		}
+	}
+	defer releaseOnce()
 
 	// 持锁后再次查缓存，避免并发请求重复调用模型
 	existing, err = repo.ContentTranslation.Get(lockCtx, targetType, targetID, targetLang)
@@ -388,7 +414,11 @@ func (s *ContentTranslateService) TriggerPublic(ctx context.Context, targetType 
 		return nil, errs.Internal("failed_to_get_translation", err)
 	}
 	if existing != nil && (existing.SourceHash == snap.SourceHash || existing.IsManual) {
+		releaseOnce()
 		d := s.toDto(existing, snap.SourceHash)
+		if targetType == constant.TargetTypePost {
+			d.LabelNames, d.CategoryName = loadPostTaxonomyTranslations(lockCtx, snap.TargetID, targetLang)
+		}
 		return &d, nil
 	}
 
@@ -408,7 +438,16 @@ func (s *ContentTranslateService) TriggerPublic(ctx context.Context, targetType 
 		}
 	}
 
-	return s.translateAndSave(lockCtx, cfg, snap, targetLang, userID)
+	res, svcerr := s.translateAndSave(lockCtx, cfg, snap, targetLang, userID)
+	releaseOnce()
+	if svcerr != nil {
+		return nil, svcerr
+	}
+	if targetType == constant.TargetTypePost && !res.SameLanguage {
+		s.ensurePostTaxonomyTranslations(lockCtx, cfg, snap.TargetID, targetLang, userID)
+		res.LabelNames, res.CategoryName = loadPostTaxonomyTranslations(lockCtx, snap.TargetID, targetLang)
+	}
+	return res, nil
 }
 
 // ListForEdit 后台编辑器查看某文章 / 页面的全部语言译文与过期状态
@@ -517,21 +556,42 @@ func (s *ContentTranslateService) GenerateForEdit(ctx context.Context, targetTyp
 	if err != nil {
 		return nil, commentTranslateError(lockCtx, err)
 	}
-	defer release()
+	released := false
+	releaseOnce := func() {
+		if !released {
+			released = true
+			release()
+		}
+	}
+	defer releaseOnce()
 
+	userID, _ := ctxutils.GetCurrentUserID(ctx)
 	if !force {
 		existing, err := repo.ContentTranslation.Get(lockCtx, targetType, targetID, targetLang)
 		if err != nil {
 			return nil, errs.Internal("failed_to_get_translation", err)
 		}
 		if existing != nil && existing.SourceHash == snap.SourceHash {
+			releaseOnce()
 			d := s.toDto(existing, snap.SourceHash)
+			if targetType == constant.TargetTypePost {
+				s.ensurePostTaxonomyTranslations(lockCtx, cfg, snap.TargetID, targetLang, userID)
+				d.LabelNames, d.CategoryName = loadPostTaxonomyTranslations(lockCtx, snap.TargetID, targetLang)
+			}
 			return &d, nil
 		}
 	}
 
-	userID, _ := ctxutils.GetCurrentUserID(ctx)
-	return s.translateAndSave(lockCtx, cfg, snap, targetLang, userID)
+	res, svcerr := s.translateAndSave(lockCtx, cfg, snap, targetLang, userID)
+	releaseOnce()
+	if svcerr != nil {
+		return nil, svcerr
+	}
+	if targetType == constant.TargetTypePost && !res.SameLanguage {
+		s.ensurePostTaxonomyTranslations(lockCtx, cfg, snap.TargetID, targetLang, userID)
+		res.LabelNames, res.CategoryName = loadPostTaxonomyTranslations(lockCtx, snap.TargetID, targetLang)
+	}
+	return res, nil
 }
 
 // SaveManual 后台编辑器人工保存 / 精修某语言译文（标记 is_manual=true 并绑定当前原文哈希）
@@ -740,6 +800,17 @@ func (s *ContentTranslateService) translateSegments(
 	targetLang string,
 	userID uint,
 ) ([]string, string, bool, *errs.ServiceError) {
+	return s.translateSegmentsWithPrompt(ctx, cfg, contentTranslateSystemPrompt, segments, targetLang, userID)
+}
+
+func (s *ContentTranslateService) translateSegmentsWithPrompt(
+	ctx context.Context,
+	cfg tools.AIConfig,
+	systemPrompt string,
+	segments []string,
+	targetLang string,
+	userID uint,
+) ([]string, string, bool, *errs.ServiceError) {
 	if err := s.limiter.Acquire(ctx, s.concurrency, true, nil); err != nil {
 		return nil, "", false, commentTranslateError(ctx, err)
 	}
@@ -783,7 +854,7 @@ func (s *ContentTranslateService) translateSegments(
 
 		for attempt := 0; attempt <= contentTranslateBatchMaxRetries; attempt++ {
 			callCtx := withLLMPurpose(ctx, constant.LLMPurposeTranslation, userID)
-			raw, err := s.complete(callCtx, cfg, contentTranslateSystemPrompt, userPrompt)
+			raw, err := s.complete(callCtx, cfg, systemPrompt, userPrompt)
 			if err != nil {
 				logrus.Warnf("content translate llm error (batch=%d, attempt=%d, target=%s): %v", batchNo, attempt, targetLang, err)
 				lastErr = commentTranslateError(ctx, err)
@@ -1083,32 +1154,35 @@ func ApplyPostListTranslations(ctx context.Context, posts []*dto.PostDto, rawLan
 		}
 	}
 	transMap, err := repo.ContentTranslation.MapByTargets(ctx, constant.TargetTypePost, ids, targetLang)
-	if err != nil || len(transMap) == 0 {
-		return posts
+	if err != nil {
+		return ApplyPostTaxonomyTranslations(ctx, posts, targetLang)
 	}
-	out := make([]*dto.PostDto, len(posts))
-	for i, p := range posts {
-		if p == nil {
-			continue
+	out := posts
+	if len(transMap) > 0 {
+		out = make([]*dto.PostDto, len(posts))
+		for i, p := range posts {
+			if p == nil {
+				continue
+			}
+			tr, ok := transMap[p.ID]
+			if !ok || (p.Language != "" && p.Language == targetLang) {
+				out[i] = p
+				continue
+			}
+			cp := *p
+			if tr.Title != "" {
+				cp.Title = tr.Title
+			}
+			if tr.Description != "" {
+				cp.Description = tr.Description
+			}
+			if tr.Content != "" {
+				cp.Excerpt = model.PostExcerpt(tr.Content)
+			}
+			out[i] = &cp
 		}
-		tr, ok := transMap[p.ID]
-		if !ok || (p.Language != "" && p.Language == targetLang) {
-			out[i] = p
-			continue
-		}
-		cp := *p
-		if tr.Title != "" {
-			cp.Title = tr.Title
-		}
-		if tr.Description != "" {
-			cp.Description = tr.Description
-		}
-		if tr.Content != "" {
-			cp.Excerpt = model.PostExcerpt(tr.Content)
-		}
-		out[i] = &cp
 	}
-	return out
+	return ApplyPostTaxonomyTranslations(ctx, out, targetLang)
 }
 
 // ApplyPostNeighborsTranslations 按目标语言为上一篇、下一篇与相关推荐批量叠加译文（浅拷贝，不污染缓存）

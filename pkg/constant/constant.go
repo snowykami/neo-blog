@@ -30,6 +30,8 @@ const (
 	TargetTypePost             = "post"
 	TargetTypePage             = "page"
 	TargetTypeComment          = "comment"
+	TargetTypeLabel            = "label"
+	TargetTypeCategory         = "category"
 	OrderByCreatedAt           = "created_at"    // 按创建时间排序
 	OrderByUpdatedAt           = "updated_at"    // 按更新时间排序
 	OrderByLikeCount           = "like_count"    // 按点赞数排序

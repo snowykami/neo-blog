@@ -49,8 +49,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     getCachedSiteInfo(),
     getTranslations('Common'),
   ])
-  const translation = await getCachedPostTranslation(rawPost.id, locale)
-  const post = applyPostTranslation(rawPost, translation)
+  const translationPayload = await getCachedPostTranslation(rawPost.id, locale)
+  const post = applyPostTranslation(rawPost, translationPayload)
   // 分享图上的文字跟随页面语言
   const shareImage = localizePath(getPostShareImageUrl(post), locale)
   // 标题为空时用「无标题」；描述依次取作者描述、正文摘要、标题；站点名为空时不输出
@@ -112,8 +112,8 @@ export default async function PostPage({ params }: Props) {
   setRequestLocale(locale)
   // 不存在 → 404，用 id 访问有 slug 的文章 → 308（见 post-data.ts）；之后拿到的一定是规范地址上的公开文章
   const [rawPost, siteInfo] = await Promise.all([getCanonicalPost(id, locale), getCachedSiteInfo()])
-  const translation = await getCachedPostTranslation(rawPost.id, locale)
-  const post = applyPostTranslation(rawPost, translation)
+  const translationPayload = await getCachedPostTranslation(rawPost.id, locale)
+  const post = applyPostTranslation(rawPost, translationPayload)
   const localeMode = siteInfo?.seo?.localeIndexMode ?? 'canonical_default'
   const canonicalLocale = localeMode === 'independent' ? locale : routing.defaultLocale
   const articleImage = post.cover?.trim()
@@ -182,12 +182,12 @@ export default async function PostPage({ params }: Props) {
     <div className="flex flex-col">
       <BlogPost
         post={post}
-        translation={translation
+        translation={translationPayload.translation
           ? {
-              targetLang: translation.targetLang,
-              sourceLang: translation.sourceLang,
-              isManual: translation.isManual,
-              isStale: translation.isStale,
+              targetLang: translationPayload.translation.targetLang,
+              sourceLang: translationPayload.translation.sourceLang,
+              isManual: translationPayload.translation.isManual,
+              isStale: translationPayload.translation.isStale,
             }
           : null}
       />

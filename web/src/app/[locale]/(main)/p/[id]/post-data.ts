@@ -72,16 +72,31 @@ export const getCachedPostNeighbors = cache((postId: number, locale: string) => 
   return loadPostNeighbors(postId, localeToTranslationLang(locale))
 })
 
-async function loadPostTranslation(postId: number, lang: string): Promise<ContentTranslation | null> {
+export interface PostTranslationPayload {
+  translation: ContentTranslation | null
+  labelNames?: Record<string, string>
+  categoryName?: string
+}
+
+const EMPTY_TRANSLATION_PAYLOAD: PostTranslationPayload = { translation: null }
+
+async function loadPostTranslation(postId: number, lang: string): Promise<PostTranslationPayload> {
   'use cache'
   cacheLife('detail')
   cacheTag(CacheTag.Posts)
   try {
-    return (await getPublicContentTranslation('post', postId, lang)).data?.translation ?? null
+    const data = (await getPublicContentTranslation('post', postId, lang)).data
+    if (!data)
+      return EMPTY_TRANSLATION_PAYLOAD
+    return {
+      translation: data.translation ?? null,
+      labelNames: data.labelNames ?? data.translation?.labelNames,
+      categoryName: data.categoryName || data.translation?.categoryName || undefined,
+    }
   }
   catch {
     cacheTag(CacheTag.NoStore)
-    return null
+    return EMPTY_TRANSLATION_PAYLOAD
   }
 }
 
@@ -90,13 +105,27 @@ export const getCachedPostTranslation = cache((postId: number, locale: string) =
   return loadPostTranslation(postId, localeToTranslationLang(locale))
 })
 
-export function applyPostTranslation(post: Post, translation: ContentTranslation | null): Post {
-  if (!translation)
+export function applyPostTranslation(post: Post, payload: PostTranslationPayload | null): Post {
+  if (!payload)
     return post
+  const { translation, labelNames, categoryName } = payload
+  if (!translation && !labelNames && !categoryName)
+    return post
+  const translatedLabels = labelNames && post.labels?.length
+    ? post.labels.map(label => ({
+        ...label,
+        name: labelNames[String(label.id)] || label.name,
+      }))
+    : post.labels
+  const translatedCategory = categoryName && post.category
+    ? { ...post.category, name: categoryName }
+    : post.category
   return {
     ...post,
-    title: translation.title || post.title,
-    description: translation.description || post.description,
-    content: translation.content || post.content,
+    title: translation?.title || post.title,
+    description: translation?.description || post.description,
+    content: translation?.content || post.content,
+    labels: translatedLabels,
+    category: translatedCategory,
   }
 }

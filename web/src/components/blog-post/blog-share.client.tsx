@@ -6,6 +6,7 @@ import dynamic from 'next/dynamic'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ShareIcon } from '@/contexts/theme-context'
+import { useContentTranslationState } from './content-translation-context'
 
 /*
  * 文章分享：先给出服务端生成的分享图（与爬虫抓到的 og:image 是同一张），再给各平台的快捷分享入口
@@ -20,6 +21,14 @@ export function BlogShare({ post }: { post: Pick<Post, 'id' | 'slug' | 'title' |
   const t = useTranslations('Share')
   const [open, setOpen] = useState(false)
   const [everOpened, setEverOpened] = useState(false)
+  const translationState = useContentTranslationState()?.state
+  const effectivePost = translationState
+    ? {
+        ...post,
+        title: translationState.title || post.title,
+        description: translationState.description,
+      }
+    : post
   return (
     <>
       <Button
@@ -38,7 +47,7 @@ export function BlogShare({ post }: { post: Pick<Post, 'id' | 'slug' | 'title' |
         <ShareIcon />
         {t('share')}
       </Button>
-      {everOpened && <BlogShareDialog post={post} open={open} onOpenChange={setOpen} />}
+      {everOpened && <BlogShareDialog post={effectivePost} open={open} onOpenChange={setOpen} />}
     </>
   )
 }

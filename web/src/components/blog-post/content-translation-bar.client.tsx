@@ -1,11 +1,12 @@
 'use client'
 
+import type { TocHeading } from '@/models/toc'
 import type { ContentTranslationTargetType } from '@/models/translation'
 import { AlertTriangleIcon, LanguagesIcon, Loader2Icon, RotateCcwIcon } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { renderSafeContentHtmlAction } from '@/actions/render-content'
+import { renderSafeContentAction } from '@/actions/render-content'
 import { getPublicOriginalContent, triggerPublicContentTranslation } from '@/api/translation'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -13,7 +14,8 @@ import { useAuth } from '@/contexts/auth-context'
 import { useSiteInfo } from '@/contexts/site-info-context'
 import { cn } from '@/lib/utils'
 import { formatTranslationLangName, localeToTranslationLang } from '@/models/translation'
-import { getVisibleElementById } from '@/utils/client/dom'
+import { calculateReadingTime, countWords } from '@/utils/common/post'
+import { useContentTranslationState } from './content-translation-context'
 
 export interface InitialTranslationMeta {
   targetLang: string
@@ -25,31 +27,41 @@ export interface InitialTranslationMeta {
 interface ContentTranslationBarProps {
   targetType: ContentTranslationTargetType
   targetId: number
-  containerId: string
-  titleId: string
-  descriptionId?: string
   sourceLanguage?: string
   initialTranslation?: InitialTranslationMeta | null
   className?: string
 }
 
-interface DomSnapshot {
+interface TranslationDocSnapshot {
   title: string
   description: string
   html: string
+  headings: TocHeading[]
+  words: number
+  minutes: number
+  labelNames?: Record<string, string>
+  categoryName?: string
+}
+
+export function syncDocumentTitle(prevTitle: string, nextTitle: string, siteName?: string) {
+  if (typeof document === 'undefined' || !nextTitle)
+    return
+  if (prevTitle && document.title.startsWith(prevTitle)) {
+    document.title = nextTitle + document.title.slice(prevTitle.length)
+    return
+  }
+  document.title = siteName ? `${nextTitle} - ${siteName}` : nextTitle
 }
 
 /**
  * 文章 / 独立页面前台翻译状态栏与按需切换器：
- * - 全部 DOM 查找使用 getVisibleElementById，兼容 Next.js <Activity> 多隐藏文章实例；
- * - 切回原文或按需翻译拿到的 HTML 均通过服务端 Server Action（renderContentHtml）完成 XSS 净化与代码高亮/公式增强后再写入。
+ * - 切回原文或按需翻译拿到的 HTML 均通过服务端 Server Action（renderSafeContentAction）完成 XSS 净化、代码高亮与目录提取；
+ * - 全部状态通过 ContentTranslationStateProvider 声明式同步到标题、摘要、正文、目录、版权卡片、阅读灵动岛、分享弹窗、字数统计与组件岛；
+ * - 兼容 Next.js <Activity> 隐藏/恢复与 PostHeavySubtree LRU 重建：隐藏时取消在途请求提交并复位 busy，恢复时自动重新同步 document.title。
  */
 export function ContentTranslationBar({
   targetType,
   targetId,
-  containerId,
-  titleId,
-  descriptionId,
   sourceLanguage,
   initialTranslation = null,
   className,
@@ -59,45 +71,107 @@ export function ContentTranslationBar({
   const locale = useLocale()
   const { user } = useAuth()
   const { siteInfo } = useSiteInfo()
+  const translationCtx = useContentTranslationState()
   const targetLang = localeToTranslationLang(locale)
 
   const [activeMeta, setActiveMeta] = useState<InitialTranslationMeta | null>(initialTranslation)
   const [showingTranslated, setShowingTranslated] = useState<boolean>(Boolean(initialTranslation))
   const [busy, setBusy] = useState(false)
 
-  const originalRef = useRef<DomSnapshot | null>(null)
-  const translatedRef = useRef<DomSnapshot | null>(null)
+  const originalRef = useRef<TranslationDocSnapshot | null>(null)
+  const translatedRef = useRef<TranslationDocSnapshot | null>(null)
+  const inFlightRef = useRef(false)
+  const requestIdRef = useRef(0)
+  const lastTitleRef = useRef(translationCtx?.initial.title ?? '')
 
-  const applySnapshot = useCallback((snap: DomSnapshot) => {
-    const titleEl = getVisibleElementById(titleId)
-    if (titleEl && snap.title)
-      titleEl.textContent = snap.title
-    if (descriptionId) {
-      const descEl = getVisibleElementById(descriptionId)
-      if (descEl)
-        descEl.textContent = snap.description
+  // 服务端刷新（router.refresh）或路由参数/翻译元信息变化时，与 Provider 精确对齐复位本地状态与快照缓存
+  const resetKey = [
+    targetType,
+    targetId,
+    targetLang,
+    initialTranslation?.targetLang ?? '',
+    initialTranslation?.isManual ? '1' : '0',
+    initialTranslation?.isStale ? '1' : '0',
+    translationCtx?.initialVersion ?? 0,
+  ].join('|')
+  const [trackedResetKey, setTrackedResetKey] = useState(resetKey)
+  if (trackedResetKey !== resetKey) {
+    setTrackedResetKey(resetKey)
+    setActiveMeta(initialTranslation)
+    setShowingTranslated(Boolean(initialTranslation))
+    setBusy(false)
+  }
+
+  const lastResetKeyRef = useRef(resetKey)
+  const resetTranslationState = translationCtx?.resetTranslationState
+  useEffect(() => {
+    // 仅在 resetKey 真正变化时清理缓存快照并同步清空 Provider 覆盖态；
+    // React 19 <Activity> 恢复可见时会重跑 effect 但 resetKey 不变，严禁在此误清缓存快照
+    if (lastResetKeyRef.current === resetKey)
+      return
+    lastResetKeyRef.current = resetKey
+    originalRef.current = null
+    translatedRef.current = null
+    inFlightRef.current = false
+    requestIdRef.current += 1
+    resetTranslationState?.()
+  }, [resetKey, resetTranslationState])
+
+  // <Activity> 隐藏或组件卸载时失效所有在途请求、复位 busy，并将 lastTitleRef 归位为首屏标题（便于返回本页时重同步 document.title）
+  const initialTitle = translationCtx?.initial.title ?? ''
+  useEffect(() => {
+    return () => {
+      requestIdRef.current += 1
+      inFlightRef.current = false
+      setBusy(false)
+      lastTitleRef.current = initialTitle
     }
-    const contentEl = getVisibleElementById(containerId)
-    if (contentEl)
-      contentEl.innerHTML = snap.html
-  }, [containerId, descriptionId, titleId])
+  }, [initialTitle])
 
-  const captureCurrent = useCallback((): DomSnapshot => {
-    const titleEl = getVisibleElementById(titleId)
-    const descEl = descriptionId ? getVisibleElementById(descriptionId) : null
-    const contentEl = getVisibleElementById(containerId)
+  // 客户端切换译文/原文、router.refresh 回到首屏态，以及从 <Activity> 缓存返回本页时，自动同步浏览器标签页标题
+  const activeTitle = translationCtx?.state?.title
+  useEffect(() => {
+    const desiredTitle = activeTitle || initialTitle
+    if (!desiredTitle)
+      return
+    if (activeTitle || lastTitleRef.current !== desiredTitle) {
+      syncDocumentTitle(lastTitleRef.current || initialTitle, desiredTitle, siteInfo.metadata?.name)
+      lastTitleRef.current = desiredTitle
+    }
+  }, [activeTitle, initialTitle, siteInfo.metadata?.name])
+
+  const getCurrentSnapshot = useCallback((): TranslationDocSnapshot => {
+    const base = translationCtx?.state ?? translationCtx?.initial
     return {
-      title: titleEl?.textContent ?? '',
-      description: descEl?.textContent ?? '',
-      html: contentEl?.innerHTML ?? '',
+      title: base?.title ?? '',
+      description: base?.description ?? '',
+      html: base?.html ?? '',
+      headings: base?.headings ?? [],
+      words: base?.words ?? 0,
+      minutes: base?.minutes ?? 0,
+      labelNames: base?.labelNames,
+      categoryName: base?.categoryName,
     }
-  }, [containerId, descriptionId, titleId])
+  }, [translationCtx?.initial, translationCtx?.state])
+
+  const applySnapshot = useCallback((snap: TranslationDocSnapshot) => {
+    translationCtx?.applyTranslationState({
+      title: snap.title,
+      description: snap.description,
+      html: snap.html,
+      headings: snap.headings,
+      words: snap.words,
+      minutes: snap.minutes,
+      labelNames: snap.labelNames,
+      categoryName: snap.categoryName,
+    })
+  }, [translationCtx])
 
   const handleShowOriginal = useCallback(async () => {
-    if (!showingTranslated)
+    if (!showingTranslated || inFlightRef.current)
       return
     if (!translatedRef.current)
-      translatedRef.current = captureCurrent()
+      translatedRef.current = getCurrentSnapshot()
 
     if (originalRef.current) {
       applySnapshot(originalRef.current)
@@ -105,34 +179,47 @@ export function ContentTranslationBar({
       return
     }
 
+    inFlightRef.current = true
+    const reqId = ++requestIdRef.current
     setBusy(true)
     try {
       const doc = await getPublicOriginalContent(targetType, targetId)
-      if (!doc)
+      if (!doc || reqId !== requestIdRef.current)
         return
-      const safeHtml = await renderSafeContentHtmlAction(doc.content, codeBlockT('copy'))
-      const snap: DomSnapshot = {
+      const rendered = await renderSafeContentAction(doc.content, codeBlockT('copy'))
+      if (reqId !== requestIdRef.current)
+        return
+      const snap: TranslationDocSnapshot = {
         title: doc.title,
         description: doc.description,
-        html: safeHtml,
+        html: rendered.html,
+        headings: rendered.headings,
+        words: countWords(doc.content),
+        minutes: calculateReadingTime(doc.content),
+        labelNames: doc.labelNames,
+        categoryName: doc.categoryName,
       }
       originalRef.current = snap
       applySnapshot(snap)
       setShowingTranslated(false)
     }
     catch {
-      toast.error(t('load_original_failed'))
+      if (reqId === requestIdRef.current)
+        toast.error(t('load_original_failed'))
     }
     finally {
-      setBusy(false)
+      if (reqId === requestIdRef.current) {
+        inFlightRef.current = false
+        setBusy(false)
+      }
     }
-  }, [applySnapshot, captureCurrent, codeBlockT, showingTranslated, t, targetId, targetType])
+  }, [applySnapshot, codeBlockT, getCurrentSnapshot, showingTranslated, t, targetId, targetType])
 
   const handleShowTranslated = useCallback(async () => {
-    if (showingTranslated)
+    if (showingTranslated || inFlightRef.current)
       return
     if (!originalRef.current)
-      originalRef.current = captureCurrent()
+      originalRef.current = getCurrentSnapshot()
 
     if (translatedRef.current && activeMeta) {
       applySnapshot(translatedRef.current)
@@ -140,23 +227,33 @@ export function ContentTranslationBar({
       return
     }
 
+    inFlightRef.current = true
+    const reqId = ++requestIdRef.current
     setBusy(true)
     try {
       const res = await triggerPublicContentTranslation(targetType, targetId, targetLang)
       const data = res.data
-      if (!data)
+      if (!data || reqId !== requestIdRef.current)
         return
       if (data.sameLanguage) {
         toast.info(t('same_language'))
         return
       }
-      const safeHtml = data.content
-        ? await renderSafeContentHtmlAction(data.content, codeBlockT('copy'))
-        : originalRef.current.html
-      const snap: DomSnapshot = {
-        title: data.title || originalRef.current.title,
-        description: data.description || originalRef.current.description,
-        html: safeHtml,
+      const baseOriginal = originalRef.current ?? getCurrentSnapshot()
+      const rendered = data.content
+        ? await renderSafeContentAction(data.content, codeBlockT('copy'))
+        : { html: baseOriginal.html, headings: baseOriginal.headings }
+      if (reqId !== requestIdRef.current)
+        return
+      const snap: TranslationDocSnapshot = {
+        title: data.title || baseOriginal.title,
+        description: data.description || baseOriginal.description,
+        html: rendered.html,
+        headings: rendered.headings,
+        words: data.content ? countWords(data.content) : baseOriginal.words,
+        minutes: data.content ? calculateReadingTime(data.content) : baseOriginal.minutes,
+        labelNames: data.labelNames ?? baseOriginal.labelNames,
+        categoryName: data.categoryName || baseOriginal.categoryName,
       }
       translatedRef.current = snap
       setActiveMeta({
@@ -169,12 +266,16 @@ export function ContentTranslationBar({
       setShowingTranslated(true)
     }
     catch {
-      toast.error(t('translate_failed'))
+      if (reqId === requestIdRef.current)
+        toast.error(t('translate_failed'))
     }
     finally {
-      setBusy(false)
+      if (reqId === requestIdRef.current) {
+        inFlightRef.current = false
+        setBusy(false)
+      }
     }
-  }, [activeMeta, applySnapshot, captureCurrent, codeBlockT, showingTranslated, t, targetId, targetLang, targetType])
+  }, [activeMeta, applySnapshot, codeBlockT, getCurrentSnapshot, showingTranslated, t, targetId, targetLang, targetType])
 
   const isSameSourceLang = Boolean(sourceLanguage && sourceLanguage === targetLang)
   const canTrigger = Boolean(
@@ -195,7 +296,7 @@ export function ContentTranslationBar({
         className,
       )}
     >
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <div role="status" aria-live="polite" className="flex min-w-0 flex-wrap items-center gap-2">
         <LanguagesIcon className="size-3.5 shrink-0 text-primary" aria-hidden />
         {showingTranslated && activeMeta
           ? (
@@ -233,7 +334,7 @@ export function ContentTranslationBar({
                 disabled={busy}
                 onClick={handleShowOriginal}
               >
-                {busy ? <Loader2Icon className="size-3.5 animate-spin" /> : <RotateCcwIcon className="size-3.5" />}
+                {busy ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : <RotateCcwIcon className="size-3.5" aria-hidden />}
                 {t('show_original')}
               </Button>
             )
@@ -246,7 +347,7 @@ export function ContentTranslationBar({
                 disabled={busy}
                 onClick={handleShowTranslated}
               >
-                {busy ? <Loader2Icon className="size-3.5 animate-spin" /> : <LanguagesIcon className="size-3.5" />}
+                {busy ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : <LanguagesIcon className="size-3.5" aria-hidden />}
                 {activeMeta ? t('show_translation', { lang: langLabel }) : t('translate_now', { lang: langLabel })}
               </Button>
             )}

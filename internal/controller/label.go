@@ -2,6 +2,7 @@ package v1
 
 import (
 	"context"
+	"strings"
 
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/cloudwego/hertz/pkg/common/utils"
@@ -78,6 +79,9 @@ func (l *LabelController) List(ctx context.Context, c *app.RequestContext) {
 	if svcerr != nil {
 		resps.Error(c, svcerr)
 		return
+	}
+	if lang := strings.TrimSpace(c.Query("lang")); lang != "" {
+		labels = service.ApplyLabelListTranslations(ctx, labels, lang)
 	}
 	resps.Ok(c, resps.Success, utils.H{"labels": labels})
 }

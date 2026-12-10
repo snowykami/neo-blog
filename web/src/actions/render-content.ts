@@ -1,12 +1,26 @@
 'use server'
 
+import type { TocHeading } from '@/models/toc'
 import { renderContentHtml } from '@/utils/server/render-content'
 
+const MAX_ACTION_HTML_CHARS = 512_000
+const MAX_COPY_LABEL_CHARS = 64
+
+export interface RenderedSafeContent {
+  html: string
+  headings: TocHeading[]
+}
+
 /**
- * 服务端安全渲染文章/页面 HTML（复用首屏 SSR 的完整净化、代码高亮、KaTeX、行内图标与标题锚点管线），
- * 供客户端切换原文 / 按需译文时调用，避免直接写入未净化 HTML 造成 XSS 或丢失正文增强效果。
+ * 供客户端按需切换原文 / 译文时复用服务端完整的正文净化、代码高亮、公式与目录提取管线，
+ * 避免将 DOMPurify / cheerio 打包到浏览器端，同时与首屏 SSR 渲染结果与目录锚点保持一致。
+ * 对公开 Server Action 入参做运行时类型与长度校验，且禁用写入共享 SSR renderCache，防止驱逐/内存放大攻击。
  */
-export async function renderSafeContentHtmlAction(rawHtml: string, copyLabel: string): Promise<string> {
-  const { html } = await renderContentHtml(rawHtml || '', { copyLabel })
-  return html
+export async function renderSafeContentAction(rawHtml: string, copyLabel: string): Promise<RenderedSafeContent> {
+  if (typeof rawHtml !== 'string' || typeof copyLabel !== 'string')
+    return { html: '', headings: [] }
+  if (!rawHtml || rawHtml.length > MAX_ACTION_HTML_CHARS)
+    return { html: '', headings: [] }
+  const safeCopyLabel = copyLabel.slice(0, MAX_COPY_LABEL_CHARS)
+  return renderContentHtml(rawHtml, { copyLabel: safeCopyLabel, cache: false })
 }

@@ -20,5 +20,6 @@ func registerLabelRoutes(group *route.RouterGroup) {
 		labelGroup.POST("/l", labelController.Create)
 		labelGroupWithAdmin.DELETE("/l/:id", labelController.Delete)
 		labelGroupWithAdmin.PUT("/l/:id", labelController.Update)
+		labelGroupWithAdmin.POST("/translations/:lang/ai", controller.ContentTranslation.TranslateAllTaxonomyForAdmin)
 	}
 }

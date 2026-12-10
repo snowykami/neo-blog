@@ -5,6 +5,7 @@ import type { ContentViewProps } from './content-component-view'
 import type { ComponentHeight } from './layout'
 import { Suspense, useEffect, useLayoutEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useContentTranslationState } from '@/components/blog-post/content-translation-context'
 import { getVisibleElementById } from '@/utils/client/dom'
 import { COMPONENT_FALLBACK_ATTR, COMPONENT_ROOT_ATTR } from './constants'
 
@@ -41,8 +42,15 @@ const mounted = new WeakSet<Element>()
  */
 export function ComponentIslands({ containerId }: { containerId: string }) {
   const [islands, setIslands] = useState<Island[]>([])
+  const revision = useContentTranslationState()?.state?.revision ?? 0
 
   useEffect(() => {
+    // 正文被译文替换后，先回收已脱离文档的旧 portal，避免内存泄漏与幽灵节点
+    setIslands((prev) => {
+      const connected = prev.filter(item => item.root.isConnected)
+      return connected.length === prev.length ? prev : connected
+    })
+
     const container = getVisibleElementById(containerId)
     if (!container)
       return
@@ -87,7 +95,7 @@ export function ComponentIslands({ containerId }: { containerId: string }) {
         })
       }
       if (found.length)
-        setIslands(prev => [...prev, ...found])
+        setIslands(prev => [...prev.filter(item => item.root.isConnected), ...found])
     }).catch(() => {
       // 弱网或发版 chunk 404 时静默保留静态降级 HTML
     })
@@ -95,7 +103,7 @@ export function ComponentIslands({ containerId }: { containerId: string }) {
     return () => {
       cancelled = true
     }
-  }, [containerId])
+  }, [containerId, revision])
 
   // 组件本体是 React.lazy 按需加载的（默认不带 Suspense 边界）：这里不接住的话，加载中的挂起会穿过 portal 冒泡到路由的
   // loading 边界，整篇正文被隐藏（display:none）、换回 loading 骨架，等组件代码下载完才恢复（首屏水合后、客户端跳转后都会这样）。

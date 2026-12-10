@@ -5,6 +5,7 @@ import { useSiteInfo } from '@/contexts/site-info-context'
 import { usePostLike } from '@/hooks/use-post-like'
 import { usePostStats } from '@/hooks/use-post-stats'
 import { isCommentEnabled, isLikeEnabled } from '@/utils/common/siteinfo'
+import { useContentTranslationState } from './content-translation-context'
 import { PostStats } from './post-meta'
 
 /**
@@ -23,6 +24,7 @@ export function PostLiveStats({
   className?: string
 }) {
   const { siteInfo } = useSiteInfo()
+  const translationState = useContentTranslationState()?.state
   const likeEnabled = isLikeEnabled(siteInfo)
   const commentEnabled = isCommentEnabled(siteInfo)
   const live = usePostStats(post.id)
@@ -30,8 +32,8 @@ export function PostLiveStats({
   return (
     <PostStats
       withIcons
-      words={words}
-      minutes={minutes}
+      words={translationState?.words ?? words}
+      minutes={translationState?.minutes ?? minutes}
       views={live?.viewCount ?? post.viewCount ?? 0}
       likes={likeEnabled ? likes : undefined}
       comments={commentEnabled ? (live?.commentCount ?? post.commentCount ?? 0) : undefined}

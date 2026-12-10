@@ -13,6 +13,7 @@ import copyToClipboard from '@/lib/clipboard'
 import { cn } from '@/lib/utils'
 import { getPostUrl, getUserUrl } from '@/utils/common/route'
 import { formatDisplayName } from '@/utils/common/username'
+import { useContentTranslationState } from './content-translation-context'
 
 // 站点没配置许可协议时的兜底：名称与链接成对使用
 const DEFAULT_LICENSE = 'CC BY-NC-SA 4.0'
@@ -27,6 +28,8 @@ function CopyrightCard({ post, className }: { post: Pick<Post, 'id' | 'slug' | '
   const copyrightT = useTranslations('Copyright')
   const format = useFormatter()
   const operationT = useOperationT()
+  const translationState = useContentTranslationState()?.state
+  const displayTitle = translationState?.title || post.title
   const postUrl = siteInfo.baseUrl + getPostUrl({ post })
   const license = siteInfo.copyright || DEFAULT_LICENSE
   // 兜底链接只配兜底名称：只填了名称、没填链接时不显示链接，避免把自定义协议链到别的协议上
@@ -42,7 +45,7 @@ function CopyrightCard({ post, className }: { post: Pick<Post, 'id' | 'slug' | '
         className="pointer-events-none absolute top-1/2 right-6 size-60 -translate-y-1/2 text-foreground/5"
       />
       <div className="relative">
-        <div className="font-bold text-foreground/75">{post.title}</div>
+        <div className="font-bold text-foreground/75">{displayTitle}</div>
         <div className="flex items-center gap-1">
           <Link
             href={postUrl}

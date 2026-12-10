@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { COMPONENT_ROOT_SELECTOR } from '@/components/content-components/constants'
 import { getVisibleElementById } from '@/utils/client/dom'
+import { useContentTranslationState } from './content-translation-context'
 
 const LazyImageViewer = dynamic(() => import('./content-image-viewer').then(m => m.ImageViewer), {
   ssr: false,
@@ -21,19 +22,20 @@ function collectPreviewableImages(container: HTMLElement): HTMLImageElement[] {
  * 预览器（手势、缩放、过渡动画，约 60 KB 源码）不进首屏包：仅当正文内存在可预览图片时才在空闲时预加载或点击后挂载
  */
 export function ContentImageViewer({ containerId }: { containerId: string }) {
+  const revision = useContentTranslationState()?.state?.revision ?? 0
   const [images, setImages] = useState<ViewerImage[]>([])
   const [index, setIndex] = useState<number | null>(null)
   const [mounted, setMounted] = useState(false)
   const originElementsRef = useRef<HTMLImageElement[]>([])
 
-  // Activity 隐藏文章前同步关闭图片预览并清空对正文 <img> 元素的引用数组，避免驻留已解码大图 DOM 引用
+  // Activity 隐藏文章、路由离开或切换译文前同步关闭图片预览并清空对正文 <img> 元素的引用数组，避免驻留已脱离文档的大图 DOM 引用
   useLayoutEffect(() => {
     return () => {
       originElementsRef.current = []
       setIndex(null)
       setImages([])
     }
-  }, [])
+  }, [revision])
 
   // 仅当正文容器内确实存在可预览 <img> 时才启用预览与空闲预加载，纯文字文章不加载预览器分包
   useEffect(() => {
@@ -79,7 +81,7 @@ export function ContentImageViewer({ containerId }: { containerId: string }) {
       cancelIdle?.()
       container.removeEventListener('click', onClick)
     }
-  }, [containerId])
+  }, [containerId, revision])
 
   const getOriginElement = useCallback((i: number) => originElementsRef.current[i] ?? null, [])
 

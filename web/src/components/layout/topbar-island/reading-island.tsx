@@ -7,6 +7,7 @@ import * as PopoverPrimitive from '@radix-ui/react-popover'
 import { ArrowUpIcon, MessageCircleIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useContentTranslationState } from '@/components/blog-post/content-translation-context'
 import { useSiteInfo } from '@/contexts/site-info-context'
 import { LikeIcon } from '@/contexts/theme-context'
 import { pushIslandAlert, useIslandActivity } from '@/contexts/topbar-island'
@@ -73,6 +74,11 @@ function scrollToElement(id: string) {
 export function ReadingIsland({ title, headings, minutes, post }: { title: string, headings: TocHeading[], minutes: number, post: Pick<Post, 'id' | 'isLiked' | 'likeCount'> }) {
   const t = useTranslations('TopbarIsland')
   const { siteInfo } = useSiteInfo()
+  const translationState = useContentTranslationState()?.state
+  const effectiveTitle = translationState?.title || title
+  const effectiveHeadings = translationState?.headings ?? headings
+  const effectiveMinutes = translationState?.minutes ?? minutes
+  const revision = translationState?.revision ?? 0
   const likeEnabled = isLikeEnabled(siteInfo)
   const postLike = usePostLike(post)
   // 读完时按当时的点赞状态与互动开关决定提示（订阅回调里读最新值）
@@ -91,7 +97,7 @@ export function ReadingIsland({ title, headings, minutes, post }: { title: strin
     if (!article)
       return
     // 标题都在正文里：在这一篇的正文里找（之前看过的文章被隐藏保留在文档里，可能有同名的 id）
-    const headingEls = headings.map(heading => article.querySelector<HTMLElement>(`[id="${CSS.escape(heading.id)}"]`))
+    const headingEls = effectiveHeadings.map(heading => article.querySelector<HTMLElement>(`[id="${CSS.escape(heading.id)}"]`))
     let frame = 0
     const measure = () => {
       frame = 0
@@ -122,7 +128,7 @@ export function ReadingIsland({ title, headings, minutes, post }: { title: strin
       window.removeEventListener('resize', schedule)
       observer.disconnect()
     }
-  }, [headings, store])
+  }, [effectiveHeadings, revision, store])
 
   // 读到末尾提示一次
   const finishedRef = useRef(false)
@@ -157,7 +163,7 @@ export function ReadingIsland({ title, headings, minutes, post }: { title: strin
         })
   }), [store, t])
 
-  const chapter = activeIndex >= 0 ? headings[activeIndex].text : title
+  const chapter = activeIndex >= 0 && activeIndex < effectiveHeadings.length ? effectiveHeadings[activeIndex].text : effectiveTitle
   const activity = useMemo<IslandActivity | null>(() => phase !== 'reading'
     ? null
     : {
@@ -175,8 +181,8 @@ export function ReadingIsland({ title, headings, minutes, post }: { title: strin
           </>
         ),
         minimal: <ReadingRing store={store} />,
-        panel: <ReadingPanel store={store} headings={headings} minutes={minutes} />,
-      }, [chapter, headings, minutes, phase, store, t])
+        panel: <ReadingPanel store={store} headings={effectiveHeadings} minutes={effectiveMinutes} />,
+      }, [chapter, effectiveHeadings, effectiveMinutes, phase, store, t])
   useIslandActivity(activity)
 
   return null

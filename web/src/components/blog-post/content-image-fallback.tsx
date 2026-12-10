@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom'
 import { ImagePlaceholder } from '@/components/common/safe-image'
 import { COMPONENT_ROOT_SELECTOR } from '@/components/content-components/constants'
 import { getVisibleElementById } from '@/utils/client/dom'
+import { useContentTranslationState } from './content-translation-context'
 
 interface FailedImage {
   id: number
@@ -22,9 +23,15 @@ let nextFailedImageId = 0
 export function ContentImageFallback({ containerId }: { containerId: string }) {
   const t = useTranslations('Common')
   const [failed, setFailed] = useState<FailedImage[]>([])
+  const revision = useContentTranslationState()?.state?.revision ?? 0
   const defaultLabel = t('image_load_failed')
 
   useEffect(() => {
+    setFailed((prev) => {
+      const connected = prev.filter(item => item.holder.isConnected)
+      return connected.length === prev.length ? prev : connected
+    })
+
     const container = getVisibleElementById(containerId)
     if (!container)
       return
@@ -51,7 +58,7 @@ export function ContentImageFallback({ containerId }: { containerId: string }) {
         holder.style.aspectRatio = `${width} / ${height}`
       img.replaceWith(holder)
       const failedImage = { id: nextFailedImageId++, holder, label: img.getAttribute('alt')?.trim() || defaultLabel }
-      setFailed(prev => [...prev, failedImage])
+      setFailed(prev => [...prev.filter(item => item.holder.isConnected), failedImage])
     }
 
     // error 事件不冒泡，需在捕获阶段监听
@@ -66,7 +73,7 @@ export function ContentImageFallback({ containerId }: { containerId: string }) {
         replace(img)
     })
     return () => container.removeEventListener('error', onError, true)
-  }, [containerId, defaultLabel])
+  }, [containerId, defaultLabel, revision])
 
   return failed.map(({ id, holder, label }) => createPortal(
     <ImagePlaceholder label={label} className="size-full rounded-[inherit]">

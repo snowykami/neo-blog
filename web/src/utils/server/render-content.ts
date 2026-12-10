@@ -93,10 +93,13 @@ function applyCopyLabel(entry: CachedRenderResult, copyLabel: string): { html: s
   }
 }
 
-/** copyLabel：代码块复制按钮的文字（CodeBlock.copy，随页面语言） */
-export async function renderContentHtml(raw: string, { copyLabel = '' }: { copyLabel?: string } = {}): Promise<{ html: string, headings: TocHeading[] }> {
-  const key = createHash('sha1').update(raw).digest('hex')
-  const cached = renderCache.get(key)
+/** copyLabel：代码块复制按钮的文字（CodeBlock.copy，随页面语言）；cache=false 用于客户端按需渲染，避免污染/驱逐 SSR 缓存 */
+export async function renderContentHtml(
+  raw: string,
+  { copyLabel = '', cache = true }: { copyLabel?: string, cache?: boolean } = {},
+): Promise<{ html: string, headings: TocHeading[] }> {
+  const key = cache ? createHash('sha1').update(raw).digest('hex') : ''
+  const cached = cache ? renderCache.get(key) : undefined
   if (cached) {
     // 重新插入以维持最近使用顺序
     renderCache.delete(key)
@@ -117,11 +120,13 @@ export async function renderContentHtml(raw: string, { copyLabel = '' }: { copyL
     copyToken: html.includes(copyToken) ? copyToken : '',
     headings,
   }
-  renderCache.set(key, entry)
-  if (renderCache.size > MAX_ENTRIES) {
-    const oldest = renderCache.keys().next().value
-    if (oldest !== undefined)
-      renderCache.delete(oldest)
+  if (cache) {
+    renderCache.set(key, entry)
+    if (renderCache.size > MAX_ENTRIES) {
+      const oldest = renderCache.keys().next().value
+      if (oldest !== undefined)
+        renderCache.delete(oldest)
+    }
   }
   return applyCopyLabel(entry, copyLabel)
 }

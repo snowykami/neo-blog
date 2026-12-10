@@ -263,6 +263,7 @@ export function BlogSidebarLabels({
   initialLabels?: Label[]
 }) {
   const t = useTranslations('Common')
+  const locale = useLocale()
   const [labels, setLabels] = useState<Label[]>(initialLabels ?? [])
   const [expanded, setExpanded] = useState(false)
   const router = useRouter()
@@ -272,7 +273,7 @@ export function BlogSidebarLabels({
       return
     }
     let cancelled = false
-    getLabels()
+    getLabels({ lang: localeToTranslationLang(locale) })
       .then((res) => {
         if (!cancelled)
           setLabels((res.data.labels || []).filter(l => (l.postCount ?? 0) > 0))
@@ -281,7 +282,7 @@ export function BlogSidebarLabels({
     return () => {
       cancelled = true
     }
-  }, [initialLabels])
+  }, [initialLabels, locale])
 
   if (labels.length === 0)
     return null

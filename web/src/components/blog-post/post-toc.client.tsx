@@ -4,6 +4,7 @@ import type { TocHeading } from '@/models/toc'
 import { useTranslations } from 'next-intl'
 import { useEffect, useRef, useState } from 'react'
 import { getScrollOffset, getVisibleElementById, isElementRendered } from '@/utils/client/dom'
+import { useContentTranslationState } from './content-translation-context'
 import { TocCard } from './toc-card'
 
 export { getScrollOffset }
@@ -18,14 +19,17 @@ function prefersReducedMotion(): boolean {
  */
 export function PostToc({ headings, className }: { headings: TocHeading[], className?: string }) {
   const t = useTranslations('Common')
-  const [activeId, setActiveId] = useState<string | null>(headings[0]?.id ?? null)
+  const translationState = useContentTranslationState()?.state
+  const effectiveHeadings = translationState?.headings ?? headings
+  const revision = translationState?.revision ?? 0
+  const [activeId, setActiveId] = useState<string | null>(effectiveHeadings[0]?.id ?? null)
   const cardRef = useRef<HTMLElement>(null)
   // 点击目录后锁定高亮，直到平滑滚动停止，避免途经的标题依次闪烁
   const lockedRef = useRef(false)
   const unlockTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   useEffect(() => {
-    if (headings.length < 2)
+    if (effectiveHeadings.length < 2)
       return
 
     const mql = window.matchMedia('(min-width: 1024px)')
@@ -94,7 +98,7 @@ export function PostToc({ headings, className }: { headings: TocHeading[], class
       }
       if (attached)
         return
-      elements = headings
+      elements = effectiveHeadings
         .map(heading => getVisibleElementById(heading.id))
         .filter((el): el is HTMLElement => !!el)
       if (elements.length === 0)
@@ -115,9 +119,9 @@ export function PostToc({ headings, className }: { headings: TocHeading[], class
       clearTimeout(unlockTimerRef.current)
       lockedRef.current = false
     }
-  }, [headings])
+  }, [effectiveHeadings, revision])
 
-  if (headings.length < 2)
+  if (effectiveHeadings.length < 2)
     return null
 
   const scrollTo = (event: React.MouseEvent<HTMLElement>, id: string) => {
@@ -142,14 +146,17 @@ export function PostToc({ headings, className }: { headings: TocHeading[], class
   }
 
   const label = t('table_of_contents')
+  const resolvedActiveId = activeId && effectiveHeadings.some(heading => heading.id === activeId)
+    ? activeId
+    : (effectiveHeadings[0]?.id ?? null)
 
   return (
     <TocCard
       ref={cardRef}
       title={label}
       ariaLabel={label}
-      headings={headings}
-      activeId={activeId}
+      headings={effectiveHeadings}
+      activeId={resolvedActiveId}
       getItemHref={heading => `#${heading.id}`}
       onSelect={(heading, _index, event) => scrollTo(event, heading.id)}
       className={className}

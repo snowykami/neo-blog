@@ -98,6 +98,9 @@ func (p *PostController) Get(ctx context.Context, c *app.RequestContext) {
 		resps.Error(c, svcerr)
 		return
 	}
+	if lang := strings.TrimSpace(c.Query("lang")); lang != "" && post != nil {
+		post = service.ApplyPostTaxonomyTranslations(ctx, []*dto.PostDto{post}, lang)[0]
+	}
 	resps.Ok(c, resps.Success, post)
 }
 
@@ -289,6 +292,9 @@ func (p *PostController) GetCategories(ctx context.Context, c *app.RequestContex
 	if svcerr != nil {
 		resps.Error(c, svcerr)
 		return
+	}
+	if lang := strings.TrimSpace(c.Query("lang")); lang != "" {
+		categories = service.ApplyCategoryListTranslations(ctx, categories, lang)
 	}
 	resps.Ok(c, resps.Success, utils.H{"categories": categories})
 }

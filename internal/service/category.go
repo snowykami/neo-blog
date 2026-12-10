@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 
+	"github.com/sirupsen/logrus"
 	"github.com/snowykami/neo-blog/internal/ctxutils"
 	"github.com/snowykami/neo-blog/internal/dto"
 	"github.com/snowykami/neo-blog/internal/model"
 	"github.com/snowykami/neo-blog/internal/repo"
+	"github.com/snowykami/neo-blog/pkg/constant"
 	"github.com/snowykami/neo-blog/pkg/errs"
 	"gorm.io/gorm"
 )
@@ -75,6 +77,9 @@ func (s *CategoryService) DeleteCategory(ctx context.Context, id uint) *errs.Ser
 	affectedPostIDs, _ := repo.ListPublicPostIDsByCategory(id)
 	if err := repo.Category.Delete(id); err != nil {
 		return errs.Internal("failed_to_delete_target", err).WithResource("category")
+	}
+	if err := repo.ContentTranslation.DeleteByTarget(ctx, constant.TargetTypeCategory, id); err != nil {
+		logrus.WithError(err).Warnf("failed to delete translations for category %d", id)
 	}
 	repo.InvalidatePostCache()
 	SyncSearchPostsByIDs(affectedPostIDs)

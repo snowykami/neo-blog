@@ -4,7 +4,6 @@ import { LockIcon } from 'lucide-react'
 import { getLocale, getTranslations } from 'next-intl/server'
 import { Suspense } from 'react'
 import { getCachedSiteInfo } from '@/api/misc.server'
-import { AISummary } from '@/components/blog-post/ai-summary'
 import HtmlEnhancer from '@/components/blog-post/blog-content-enhanced'
 import CopyrightCard from '@/components/blog-post/blog-copyright.client'
 import { BlogLikeButton } from '@/components/blog-post/blog-like-button.client'
@@ -17,17 +16,17 @@ import { ContentImageViewer } from '@/components/blog-post/content-image-viewer-
 import { ContentKatexStyles } from '@/components/blog-post/content-katex-styles'
 import { ContentThemeStyles } from '@/components/blog-post/content-theme-styles'
 import { ContentTranslationBar } from '@/components/blog-post/content-translation-bar.client'
+import { ContentTranslationStateProvider } from '@/components/blog-post/content-translation-context'
 import { PostActivityTracker, PostHeavySubtree } from '@/components/blog-post/post-activity-guard'
 import { PostBackground } from '@/components/blog-post/post-background.client'
 import { PostContinuation } from '@/components/blog-post/post-continuation'
 import { PostEditButton } from '@/components/blog-post/post-edit-button.client'
 import { PostLiveStats } from '@/components/blog-post/post-live-stats.client'
-import { PostMeta } from '@/components/blog-post/post-meta'
 import { PostToc } from '@/components/blog-post/post-toc.client'
+import { TranslatedContentBody, TranslatedCoverImage, TranslatedDescription, TranslatedPostMeta, TranslatedTitle } from '@/components/blog-post/translated-content-slots.client'
 import { BlogSidebarAbout } from '@/components/blog-sidebar/blog-sidebar-card'
 import { DeferredCommentSection } from '@/components/comment/deferred-comment-section'
 import { LinkPreviewScopeProvider } from '@/components/common/link-preview-context'
-import { SafeImage } from '@/components/common/safe-image'
 import { VisitReporter } from '@/components/common/visit-reporter'
 import { ComponentIslands } from '@/components/content-components/component-islands'
 import { SiteShell } from '@/components/layout/site-shell'
@@ -113,12 +112,14 @@ function PostArticle({
       )}
 
       {/* 标题：左侧主色竖条与内容左边界、正文引用块竖条严格同轴对齐 */}
-      <h1 id="post-title" className="pangu-autospace relative mb-3 pl-4 text-2xl font-bold text-foreground/90 [text-wrap:balance] before:absolute before:top-[0.4375rem] before:left-0 before:h-4.5 before:w-1 before:rounded-full before:bg-primary sm:text-3xl sm:before:top-2 sm:before:h-5 md:pl-5 md:text-[2.125rem] md:leading-[2.65rem] md:before:top-[0.6375rem] md:before:h-5.5">
-        {post.title}
-      </h1>
+      <TranslatedTitle
+        id="post-title"
+        initialTitle={post.title}
+        className="pangu-autospace relative mb-3 pl-4 text-2xl font-bold text-foreground/90 [text-wrap:balance] before:absolute before:top-[0.4375rem] before:left-0 before:h-4.5 before:w-1 before:rounded-full before:bg-primary sm:text-3xl sm:before:top-2 sm:before:h-5 md:pl-5 md:text-[2.125rem] md:leading-[2.65rem] md:before:top-[0.6375rem] md:before:h-5.5"
+      />
 
       <div className="mb-5 flex items-start justify-between gap-3 border-b border-dashed border-foreground/10 pb-5">
-        <PostMeta post={post} showAuthor showUpdated />
+        <TranslatedPostMeta post={post} showAuthor showUpdated />
         <PostEditButton post={postInfo} />
       </div>
 
@@ -127,9 +128,6 @@ function PostArticle({
           key={`post-${post.id}-${translation?.targetLang ?? 'orig'}`}
           targetType="post"
           targetId={post.id}
-          containerId="blog-content"
-          titleId="post-title"
-          descriptionId="post-description"
           sourceLanguage={post.language}
           initialTranslation={translation}
         />
@@ -138,25 +136,24 @@ function PostArticle({
       {/* 封面：仅在设置了封面时显示，不使用随机默认封面占位 */}
       {post.cover && (
         <div className="relative mb-8 aspect-[2/1] w-full overflow-hidden rounded-xl bg-muted">
-          <SafeImage
+          <TranslatedCoverImage
             src={post.cover}
-            alt={post.title || labels.untitled}
-            fill
-            quality={60}
-            preload
-            loading="eager"
+            initialAlt={post.title}
+            fallbackAlt={labels.untitled}
             decoding="sync"
-            fetchPriority="high"
             sizes="(max-width: 640px) calc(100vw - 64px), (max-width: 1024px) calc(100vw - 96px), 840px"
-            className="object-cover"
           />
         </div>
       )}
 
-      {/* 摘要：AI 生成的摘要采用纯服务端直出卡片 + 轻流光点缀，手写描述保持原样式 */}
-      {post.description && (post.descriptionByAi
-        ? <AISummary text={post.description} label={labels.aiSummary} textId="post-description" className="mb-6" />
-        : <p id="post-description" className="pangu-autospace mb-6 text-foreground/75">{post.description}</p>)}
+      {/* 摘要：AI 生成的摘要沿用 AISummary 行内 Markdown 渲染，译文切换时自动显隐与同步 */}
+      <TranslatedDescription
+        id="post-description"
+        initialDescription={post.description ?? ''}
+        byAi={Boolean(post.descriptionByAi)}
+        aiLabel={labels.aiSummary}
+        className={post.descriptionByAi ? 'mb-6' : 'pangu-autospace mb-6 text-foreground/75'}
+      />
 
       {/* 文章内容 - 网页字体、当前正文主题与 KaTeX 公式样式按需提升至 head；正文多媒体、代码高亮与组件岛受客户端文章 LRU 托管，滑出最近窗口且隐藏时主动卸载释放内存 */}
       <ContentFontLinks fonts={contentWebFonts(theme, html)} />
@@ -165,11 +162,10 @@ function PostArticle({
       {/* 草稿预览不计入访客记录 */}
       {!isDraft && <VisitReporter key={post.id} targetType="post" targetId={post.id} />}
       <PostHeavySubtree postId={post.id} bypass={isDraft} preserveHeight>
-        <article
+        <TranslatedContentBody
           id="blog-content"
+          theme={theme}
           className="content-body prose max-w-none dark:prose-invert pangu-autospace"
-          data-content-theme={theme}
-          dangerouslySetInnerHTML={{ __html: html }}
         />
         <HtmlEnhancer containerId="blog-content" observe />
         <LinkPreviewScopeProvider targetType="post" targetId={post.id}>
@@ -238,13 +234,27 @@ export async function BlogPost({ post, isDraft = false, translation = null }: { 
     private: commonT('private'),
     aiSummary: commonT('ai_summary'),
   }
+  const initialWords = countWords(content)
+  const initialMinutes = calculateReadingTime(content)
+  const initialLabelNames = post.labels?.length
+    ? Object.fromEntries(post.labels.map(label => [String(label.id), label.name]))
+    : undefined
   return (
-    <>
+    <ContentTranslationStateProvider
+      initialTitle={post.title}
+      initialDescription={post.description ?? ''}
+      initialHtml={html}
+      initialHeadings={headings}
+      initialWords={initialWords}
+      initialMinutes={initialMinutes}
+      initialLabelNames={initialLabelNames}
+      initialCategoryName={post.category?.name}
+    >
       <PostActivityTracker postId={post.id} bypass={isDraft} />
       {/* 顶栏灵动岛的阅读进度与迷你目录（随重子树同生命周期挂载，确保再激活时总在 #blog-content 提交后测量） */}
       {/* 只传点赞需要的字段，不把整篇文章再序列化一遍给客户端 */}
       <PostHeavySubtree postId={post.id} bypass={isDraft}>
-        <ReadingIsland title={post.title} headings={headings} minutes={calculateReadingTime(content)} post={{ id: post.id, isLiked: post.isLiked, likeCount: post.likeCount }} />
+        <ReadingIsland title={post.title} headings={headings} minutes={initialMinutes} post={{ id: post.id, isLiked: post.isLiked, likeCount: post.likeCount }} />
       </PostHeavySubtree>
       {/* 文章配了背景就铺满非内容区，没配则沿用全站背景 */}
       <PostBackground background={post.background} />
@@ -286,6 +296,6 @@ export async function BlogPost({ post, isDraft = false, translation = null }: { 
           </div>
         )}
       </SiteShell>
-    </>
+    </ContentTranslationStateProvider>
   )
 }

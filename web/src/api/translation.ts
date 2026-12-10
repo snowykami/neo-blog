@@ -11,20 +11,42 @@ function basePath(targetType: ContentTranslationTargetType, id: number): string 
   return targetType === 'post' ? `/post/p/${id}/translations` : `/page/p/${id}/translations`
 }
 
-/** 前台查看原文：从公开详情接口拉取原文标题、简介与正文 */
+/** 前台查看原文：从公开详情接口拉取原文标题、简介、正文及文章标签/分类原名 */
 export async function getPublicOriginalContent(
   targetType: ContentTranslationTargetType,
   id: number,
-): Promise<{ title: string, description: string, content: string } | null> {
+): Promise<{
+  title: string
+  description: string
+  content: string
+  labelNames?: Record<string, string>
+  categoryName?: string
+} | null> {
   const path = targetType === 'post' ? `/post/p/${id}` : `/page/p/${id}`
-  const res = await axiosClient.get<BaseResponse<{ title?: string, description?: string, content?: string } | null>>(path)
+  const res = await axiosClient.get<BaseResponse<{
+    title?: string
+    description?: string
+    content?: string
+    labels?: Array<{ id: number, name: string }>
+    category?: { name?: string } | null
+  } | null>>(path)
   const doc = res.data?.data
   if (!doc)
     return null
+  let labelNames: Record<string, string> | undefined
+  if (Array.isArray(doc.labels) && doc.labels.length > 0) {
+    labelNames = {}
+    for (const label of doc.labels) {
+      if (label?.id && label.name)
+        labelNames[String(label.id)] = label.name
+    }
+  }
   return {
     title: doc.title ?? '',
     description: doc.description ?? '',
     content: doc.content ?? '',
+    labelNames,
+    categoryName: doc.category?.name ?? undefined,
   }
 }
 

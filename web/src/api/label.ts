@@ -2,8 +2,10 @@ import type { Label } from '@/models/label'
 import type { BaseResponse } from '@/models/resp'
 import axiosClient from './client'
 
-export async function getLabels(): Promise<BaseResponse<{ labels: Label[] }>> {
-  const res = await axiosClient.get<BaseResponse<{ labels: Label[] }>>('/label/list', {})
+export async function getLabels(params?: { lang?: string }): Promise<BaseResponse<{ labels: Label[] }>> {
+  const res = await axiosClient.get<BaseResponse<{ labels: Label[] }>>('/label/list', {
+    params: params?.lang ? { lang: params.lang } : undefined,
+  })
   return res.data
 }
 

@@ -28,11 +28,11 @@ async function loadSidebarPosts(orderBy: OrderBy.Heat | OrderBy.CreatedAt, lang:
   return res.data.posts ?? []
 }
 
-async function loadSidebarLabels(): Promise<Label[]> {
+async function loadSidebarLabels(lang: string): Promise<Label[]> {
   'use cache'
   cacheLife('site')
   cacheTag(CacheTag.Posts)
-  const res = await getLabels()
+  const res = await getLabels({ lang })
   return (res.data.labels ?? []).filter(l => (l.postCount ?? 0) > 0)
 }
 
@@ -68,7 +68,7 @@ export async function getCachedSidebarData(exclude?: SidebarCard['type'][]): Pro
   const [hotPosts, latestPosts, labels, misskeyFeed] = await Promise.all([
     types.has('hot_posts') ? loadSidebarPosts(OrderBy.Heat, lang).catch(() => undefined) : Promise.resolve(undefined),
     types.has('latest_posts') ? loadSidebarPosts(OrderBy.CreatedAt, lang).catch(() => undefined) : Promise.resolve(undefined),
-    types.has('labels') ? loadSidebarLabels().catch(() => undefined) : Promise.resolve(undefined),
+    types.has('labels') ? loadSidebarLabels(lang).catch(() => undefined) : Promise.resolve(undefined),
     types.has('misskey') ? loadSidebarMisskey().catch(() => undefined) : Promise.resolve(undefined),
   ])
 

@@ -165,8 +165,10 @@ export async function batchUpdatePostVisibility({
   return res.data
 }
 
-export async function getCategories(): Promise<BaseResponse<{ categories: Category[] }>> {
-  const res = await axiosClient.get('/post/categories')
+export async function getCategories(params?: { lang?: string }): Promise<BaseResponse<{ categories: Category[] }>> {
+  const res = await axiosClient.get('/post/categories', {
+    params: params?.lang ? { lang: params.lang } : undefined,
+  })
   return res.data
 }
 

@@ -7,6 +7,7 @@ import { COMPONENT_ROOT_SELECTOR, RICH_TEXT_CONTENT_SELECTOR } from '@/component
 import { ANNOTATION_ATTR } from '@/components/tiptap-extension/annotation-constants'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { getVisibleElementById } from '@/utils/client/dom'
+import { useContentTranslationState } from './content-translation-context'
 import './content-hover-card.scss'
 
 type HoverTarget
@@ -26,6 +27,7 @@ const CLOSE_DELAY = HOVER_CLOSE_DELAY
  * 键盘：Tab 聚焦外链或注释时显示卡片（与悬停相同的延迟），注释可按 Enter / 空格切换，Esc 或移走焦点关闭
  */
 export function ContentHoverCard({ containerId }: { containerId: string }) {
+  const revision = useContentTranslationState()?.state?.revision ?? 0
   const [target, setTarget] = useState<HoverTarget | null>(null)
   const targetRef = useRef<HoverTarget | null>(null)
   const openTimer = useRef<number | undefined>(undefined)
@@ -190,7 +192,7 @@ export function ContentHoverCard({ containerId }: { containerId: string }) {
       targetRef.current = null
       setTarget(null)
     }
-  }, [containerId])
+  }, [containerId, revision])
 
   // 卡片关闭后不再需要自动关闭计时
   useEffect(() => {

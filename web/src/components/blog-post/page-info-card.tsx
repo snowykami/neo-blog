@@ -5,7 +5,7 @@ import { SidebarCard } from '@/components/blog-sidebar/sidebar-card'
 import { LocalTime } from '@/components/common/local-time'
 import { readingTimeFromWords } from '@/utils/common/post'
 import { formatDisplayName } from '@/utils/common/username'
-import { PostStats } from './post-meta'
+import { PageLiveStats } from './page-live-stats.client'
 
 /** 独立页面阅读版式的侧栏信息：作者、更新时间、字数与阅读时长 */
 export function PageInfoCard({ page, words }: { page: PageModel, words: number }) {
@@ -26,7 +26,7 @@ export function PageInfoCard({ page, words }: { page: PageModel, words: number }
           </div>
         ))}
       </dl>
-      <PostStats words={words} minutes={readingTimeFromWords(words)} />
+      <PageLiveStats words={words} minutes={readingTimeFromWords(words)} />
     </SidebarCard>
   )
 }

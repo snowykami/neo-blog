@@ -12,6 +12,7 @@ import { Link } from '@/i18n/navigation'
 import { resolveRouteLocale } from '@/i18n/routing'
 import { CacheTag, skipBackendAtBuild } from '@/lib/cache-tags'
 import { buildPublicPageMetadata } from '@/lib/seo'
+import { localeToTranslationLang } from '@/models/translation'
 import { getLabelUrl, mainPath } from '@/utils/common/route'
 
 export const ensureStatic = 'navigation'
@@ -33,11 +34,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 // 标签列表跨请求缓存，文章、标签变化时 posts 标签失效；取不到时抛错（不缓存）
-async function loadLabels(): Promise<Label[]> {
+async function loadLabels(lang: string): Promise<Label[]> {
   'use cache'
   cacheLife('site')
   cacheTag(CacheTag.Posts)
-  return getLabels().then(res => res.data.labels ?? [])
+  return getLabels({ lang }).then(res => res.data.labels ?? [])
 }
 
 export default async function LabelPage() {
@@ -46,7 +47,7 @@ export default async function LabelPage() {
   // 取不到时抛错，不把空列表缓存成页面：错误时 Next 继续提供上一份成功生成的页面（见 api/misc.server.ts）
   skipBackendAtBuild()
   const [rawLabels, sidebarData] = await Promise.all([
-    loadLabels(),
+    loadLabels(localeToTranslationLang(locale)),
     getCachedSidebarData(['labels']),
   ])
   const t = await getTranslations()

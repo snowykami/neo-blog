@@ -10,6 +10,7 @@ import copyToClipboard from '@/lib/clipboard'
 import { getVisibleElementById } from '@/utils/client/dom'
 import { CODE_BLOCK_ATTR, CODE_COPY_ATTR } from '@/utils/common/code-block'
 import { languageMap } from '@/utils/common/post-render'
+import { useContentTranslationState } from './content-translation-context'
 import 'highlight.js/styles/github-dark.css'
 
 /**
@@ -35,6 +36,7 @@ declare global {
 
 export default function HtmlEnhancer({ containerId, observe = false }: { containerId: string, observe?: boolean }) {
   const t = useTranslations('CodeBlock')
+  const revision = useContentTranslationState()?.state?.revision ?? 0
 
   useEffect(() => {
     const container = getVisibleElementById(containerId)
@@ -209,7 +211,7 @@ export default function HtmlEnhancer({ containerId, observe = false }: { contain
       timers.clear()
       cleanups.forEach(fn => fn())
     }
-  }, [containerId, observe, t])
+  }, [containerId, observe, revision, t])
 
   return null
 }

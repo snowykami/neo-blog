@@ -11,17 +11,18 @@ import { localeToTranslationLang } from '@/models/translation'
 
 // 没有按 slug 查询分类的接口，从分类列表中查找。分类列表跨请求缓存（分类页、分类列表页、侧栏共用）；分类增删改时 posts 标签失效。
 // 取不到时抛错（不缓存）
-async function loadCategories(): Promise<Category[]> {
+async function loadCategories(lang: string): Promise<Category[]> {
   'use cache'
   cacheLife('site')
   cacheTag(CacheTag.Posts)
-  return getCategories().then(res => res.data.categories ?? [])
+  return getCategories({ lang }).then(res => res.data.categories ?? [])
 }
 
 /** 分类列表（跨请求缓存）；同一次渲染里多处调用只读一次。取不到时抛错 */
 export const getCachedCategories = cache(async (): Promise<Category[]> => {
   skipBackendAtBuild()
-  return loadCategories()
+  const lang = localeToTranslationLang(await getLocale())
+  return loadCategories(lang)
 })
 
 /**
