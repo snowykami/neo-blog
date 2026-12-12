@@ -32,6 +32,7 @@ import {
 } from '@/components/ui/navigation-menu'
 import { useNav } from '@/contexts/nav-context'
 import { Link, usePathname } from '@/i18n/navigation'
+import { resolveBuiltinPageLabel } from '@/lib/builtin-pages'
 import { resolvePageNavIcon } from '@/lib/page-icons'
 import { cn } from '@/lib/utils'
 import { localeToTranslationLang } from '@/models/translation'
@@ -129,13 +130,16 @@ function useNavPages() {
   return pages
 }
 
-function toPageNavLink(page: PageModel): NavLinkItem {
+function toPageNavLink(
+  page: PageModel,
+  routeT: ReturnType<typeof useTranslations<'Route'>>,
+): NavLinkItem {
   const isLink = page.kind === 'link' && !!page.linkUrl
   const external = isLink && isExternalHref(page.linkUrl)
   const resolvedHref = isLink ? page.linkUrl : getPageUrl(page)
   return {
     title: `page-${page.id}`,
-    label: page.title,
+    label: resolveBuiltinPageLabel(page, routeT),
     href: resolvedHref,
     icon: resolvePageNavIcon(page),
     external,
@@ -147,6 +151,7 @@ function toPageNavLink(page: PageModel): NavLinkItem {
 // 合并静态菜单与自定义页面菜单；没有可见页面时不显示「页面」菜单
 function useNavMenuItems(): NavMenuItem[] {
   const pages = useNavPages()
+  const routeT = useTranslations('Route')
   return useMemo(() => {
     const tree = buildNavPageTree(pages)
     if (tree.length === 0)
@@ -157,10 +162,10 @@ function useNavMenuItems(): NavMenuItem[] {
           title: `folder-${node.page.id}`,
           label: node.page.title,
           icon: resolvePageNavIcon(node.page),
-          children: node.children.map(toPageNavLink),
+          children: node.children.map(child => toPageNavLink(child, routeT)),
         }
       }
-      return toPageNavLink(node.page)
+      return toPageNavLink(node.page, routeT)
     })
     return [
       ...staticMenuItems,
@@ -170,7 +175,7 @@ function useNavMenuItems(): NavMenuItem[] {
         children,
       },
     ]
-  }, [pages])
+  }, [pages, routeT])
 }
 
 // 一级菜单项：当前路由高亮

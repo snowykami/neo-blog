@@ -1,5 +1,6 @@
 'use client'
 
+import type { BuiltinPagePreset } from '@/lib/builtin-pages'
 import type { PageModel } from '@/models/page'
 import type { BaseResponseError } from '@/models/resp'
 import {
@@ -16,6 +17,7 @@ import {
   LinkIcon,
   PanelsTopLeftIcon,
   PencilIcon,
+  SparklesIcon,
 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { parseAsBoolean, parseAsInteger, useQueryState } from 'nuqs'
@@ -47,6 +49,7 @@ import { useConsoleQuery } from '@/hooks/use-console-query'
 import { useDebouncedState } from '@/hooks/use-debounce'
 import { useErrorMessageT, useOperationT } from '@/hooks/use-translations'
 import { Link } from '@/i18n/navigation'
+import { BUILTIN_PAGES, matchBuiltinPage, resolveBuiltinPageLabel } from '@/lib/builtin-pages'
 import { cn } from '@/lib/utils'
 import { OrderBy } from '@/models/common'
 import { isAdmin } from '@/utils/common/permission'
@@ -98,11 +101,14 @@ const PageItem = memo(({
 }) => {
   const t = useTranslations('Console.pages')
   const metaT = useTranslations('Console.pages.meta')
+  const routeT = useTranslations('Route')
   const editorT = useTranslations('Console.editor')
   const stateT = useTranslations('State')
   const operationT = useOperationT()
   const ResolvedIcon = resolvePageNavIcon(page)
   const isFolder = page.kind === 'folder'
+  const isBuiltin = Boolean(matchBuiltinPage(page))
+  const displayTitle = resolveBuiltinPageLabel(page, routeT) || editorT('untitled_page')
 
   return (
     <div className="flex w-full flex-wrap items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40">
@@ -120,15 +126,15 @@ const PageItem = memo(({
                   onClick={() => onRequestEditMeta(page)}
                   className="block w-fit max-w-full cursor-pointer truncate text-left text-sm font-medium transition-colors hover:text-primary"
                 >
-                  {page.title || editorT('untitled_page')}
+                  {displayTitle}
                 </button>
               )
             : (
                 <Link
                   href={getPageEditUrl(page)}
-                  className="block w-fit max-w-full truncate text-sm font-medium transition-colors hover:text-primary"
+                  className="block w-fit max-w-full truncate text-left text-sm font-medium transition-colors hover:text-primary"
                 >
-                  {page.title || editorT('untitled_page')}
+                  {displayTitle}
                 </Link>
               )}
         </div>
@@ -137,6 +143,11 @@ const PageItem = memo(({
             ID:
             {page.id}
           </Badge>
+          {isBuiltin && (
+            <Badge variant="secondary" className="bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300">
+              {t('builtin_badge')}
+            </Badge>
+          )}
           {/* 链接页面与文件夹的 slug 只是内部标识，不展示 */}
           {page.kind !== 'link' && !isFolder && <Badge variant="secondary">{page.slug}</Badge>}
           {isFolder && (
@@ -260,9 +271,10 @@ export function PageManage() {
   // 导航菜单排序区（展示全部启用了「导航展示」的页面，支持拖拽排序与一键开关）
   const [navItems, setNavItems] = useState<PageModel[]>([])
   const [folders, setFolders] = useState<PageModel[] | undefined>(undefined)
+  const [linkPages, setLinkPages] = useState<PageModel[]>([])
   const [navLoading, setNavLoading] = useState(false)
   const [savingNavOrder, setSavingNavOrder] = useState(false)
-  const [creatingFriendsEntry, setCreatingFriendsEntry] = useState(false)
+  const [togglingBuiltinKey, setTogglingBuiltinKey] = useState<string | null>(null)
 
   const loadFolders = useCallback(() => {
     if (!user)
@@ -274,6 +286,14 @@ export function PageManage() {
         const list = [...(res.data.pages || [])].sort((a, b) => a.navOrder - b.navOrder || a.id - b.id)
         setFolders(list)
       })
+      .catch(() => {})
+  }, [isAdminUser, user])
+
+  const loadLinkPages = useCallback(() => {
+    if (!user || !isAdminUser)
+      return
+    listPagesAdmin({ page: 1, size: 100, kind: 'link', noContent: true, orderBy: OrderBy.CreatedAt, desc: false, userId: 0 })
+      .then(res => setLinkPages(res.data.pages || []))
       .catch(() => {})
   }, [isAdminUser, user])
 
@@ -295,7 +315,8 @@ export function PageManage() {
   useEffect(() => {
     loadNavPages()
     loadFolders()
-  }, [loadFolders, loadNavPages])
+    loadLinkPages()
+  }, [loadFolders, loadLinkPages, loadNavPages])
 
   const folderNameById = useMemo(
     () => new Map((folders ?? []).map(item => [item.id, item.title])),
@@ -335,6 +356,7 @@ export function PageManage() {
       loadPages()
       loadNavPages()
       loadFolders()
+      loadLinkPages()
       return
     }
     const convertedFromFolder = existing.kind === 'folder' && page.kind !== undefined && page.kind !== 'folder'
@@ -354,7 +376,8 @@ export function PageManage() {
     }
     loadNavPages()
     loadFolders()
-  }, [loadFolders, loadNavPages, loadPages, setPageList])
+    loadLinkPages()
+  }, [loadFolders, loadLinkPages, loadNavPages, loadPages, setPageList])
 
   const onPageDelete = useCallback(({ pageId }: { pageId: number }) => {
     setPageList(prev => prev && {
@@ -367,6 +390,7 @@ export function PageManage() {
       .filter(item => item.id !== pageId)
       .map(item => (item.parentId === pageId ? { ...item, parentId: null } : item)))
     setFolders(prev => prev?.filter(item => item.id !== pageId))
+    setLinkPages(prev => prev.filter(item => item.id !== pageId))
   }, [setPageList])
 
   const handleToggleNav = useCallback((target: PageModel, nextShowInNav: boolean) => {
@@ -406,39 +430,71 @@ export function PageManage() {
     void persistNavOrder(next)
   }, [navItems, persistNavOrder, savingNavOrder])
 
-  const hasFriendsEntry = useMemo(
-    () => pages.some(isFriendsLinkPage) || navItems.some(isFriendsLinkPage),
-    [navItems, pages],
+  // 将数据库中已有的内置链接页按预设 key 归类（若存在多条同路径记录，优先关联公开且已开启导航的那条）
+  const builtinPageByKey = useMemo(() => {
+    const map = new Map<BuiltinPagePreset['key'], PageModel>()
+    const candidates = [...navItems, ...linkPages]
+    for (const item of candidates) {
+      const preset = matchBuiltinPage(item)
+      if (!preset)
+        continue
+      const prev = map.get(preset.key)
+      if (!prev || ((!prev.showInNav || prev.isPrivate) && item.showInNav && !item.isPrivate))
+        map.set(preset.key, item)
+    }
+    return map
+  }, [linkPages, navItems])
+
+  const enabledBuiltinCount = useMemo(
+    () => BUILTIN_PAGES.filter((preset) => {
+      const existing = builtinPageByKey.get(preset.key)
+      return Boolean(existing && existing.showInNav && !existing.isPrivate)
+    }).length,
+    [builtinPageByKey],
   )
 
-  const handleQuickAddFriends = async () => {
-    setCreatingFriendsEntry(true)
+  const handleToggleBuiltin = useCallback(async (preset: BuiltinPagePreset, nextEnabled: boolean) => {
+    if (togglingBuiltinKey)
+      return
+    setTogglingBuiltinKey(preset.key)
     try {
-      await createPage({
-        page: {
-          title: routeT('friends'),
-          slug: '',
-          kind: 'link',
-          linkUrl: mainPath.friends,
-          icon: 'handshake',
-          showInNav: true,
-          openInNewTab: false,
-          isPrivate: false,
-          content: '',
-          type: 'html',
-        },
-      })
-      toast.success(t('friends_entry_added'))
-      loadPages()
-      loadNavPages()
+      const existing = builtinPageByKey.get(preset.key)
+      if (existing) {
+        const patch = nextEnabled
+          ? { id: existing.id, showInNav: true, isPrivate: false }
+          : { id: existing.id, showInNav: false }
+        await updatePage({ page: patch })
+        toast.success(operationT('update_success'))
+        onPageChange({ page: patch })
+      }
+      else if (nextEnabled) {
+        await createPage({
+          page: {
+            title: routeT(preset.routeTitleKey),
+            slug: '',
+            kind: 'link',
+            linkUrl: preset.linkUrl,
+            icon: preset.icon,
+            showInNav: true,
+            openInNewTab: false,
+            isPrivate: false,
+            content: '',
+            type: 'html',
+          },
+        })
+        toast.success(t('builtin_enabled_toast', { name: routeT(preset.routeTitleKey) }))
+        loadPages()
+        loadNavPages()
+        loadLinkPages()
+      }
     }
     catch (error) {
-      toast.error(`${operationT('create_failed')}: ${errorMessageT(error)}`)
+      toast.error(`${operationT('update_failed')}: ${errorMessageT(error as BaseResponseError)}`)
     }
     finally {
-      setCreatingFriendsEntry(false)
+      setTogglingBuiltinKey(null)
     }
-  }
+  }, [builtinPageByKey, errorMessageT, loadLinkPages, loadNavPages, loadPages, onPageChange, operationT, routeT, t, togglingBuiltinKey])
 
   const openCreateDialog = useCallback(() => {
     setEditingPage(null)
@@ -471,18 +527,6 @@ export function PageManage() {
             </div>
             <p className="text-xs text-muted-foreground">{t('nav_section_desc')}</p>
           </div>
-          {isAdminUser && !hasFriendsEntry && !loading && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={creatingFriendsEntry}
-              onClick={handleQuickAddFriends}
-            >
-              <HandshakeIcon className="size-4" />
-              {t('quick_add_friends')}
-            </Button>
-          )}
         </div>
 
         {navLoading && navItems.length === 0
@@ -525,7 +569,7 @@ export function PageManage() {
                         {NavIcon
                           ? <NavIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                           : <CircleOffIcon className="size-3.5 shrink-0 text-muted-foreground/50" aria-hidden />}
-                        <span className="min-w-0 truncate text-sm font-medium">{navItem.title}</span>
+                        <span className="min-w-0 truncate text-sm font-medium">{resolveBuiltinPageLabel(navItem, routeT)}</span>
                         {navIsFolder
                           ? (
                               <Badge variant="outline" className="shrink-0 gap-1">
@@ -611,6 +655,98 @@ export function PageManage() {
                 />
               )}
       </div>
+
+      {/* 内置页面预设区：一键开关即可加入/移出顶栏导航，并自动随界面语言切换多语言标题 */}
+      {isAdminUser && (
+        <div className="grid gap-3 rounded-xl border bg-card p-4 shadow-[0_1px_1px_-0.5px_rgba(0,0,0,0.035),0_3px_8px_-2px_rgba(0,0,0,0.035)] dark:shadow-none">
+          <div className="grid gap-0.5">
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              <SparklesIcon className="size-4 text-primary" />
+              <span>{t('builtin_section_title')}</span>
+              <Badge variant="secondary" className="tabular-nums">
+                {enabledBuiltinCount}
+                /
+                {BUILTIN_PAGES.length}
+              </Badge>
+            </div>
+            <p className="text-xs text-muted-foreground">{t('builtin_section_desc')}</p>
+          </div>
+
+          <div className="grid gap-2 sm:grid-cols-2">
+            {BUILTIN_PAGES.map((preset) => {
+              const existing = builtinPageByKey.get(preset.key)
+              const enabled = Boolean(existing && existing.showInNav && !existing.isPrivate)
+              const BuiltinIcon = resolvePageNavIcon(existing ?? { kind: 'link', linkUrl: preset.linkUrl, icon: preset.icon })
+              const label = existing ? resolveBuiltinPageLabel(existing, routeT) : routeT(preset.routeTitleKey)
+              const isBusy = togglingBuiltinKey === preset.key
+              return (
+                <div
+                  key={preset.key}
+                  className={cn(
+                    'flex items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors',
+                    enabled ? 'border-primary/25 bg-primary/[0.03]' : 'bg-background/50',
+                  )}
+                >
+                  <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                    {BuiltinIcon && (
+                      <BuiltinIcon
+                        className={cn('mt-0.5 size-4 shrink-0', enabled ? 'text-primary' : 'text-muted-foreground')}
+                        aria-hidden
+                      />
+                    )}
+                    <div className="grid min-w-0 gap-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="truncate text-sm font-medium">{label}</span>
+                        <span className="font-mono text-xs text-muted-foreground">{preset.linkUrl}</span>
+                      </div>
+                      <p className="line-clamp-1 text-xs text-muted-foreground">{t(preset.descKey)}</p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    {preset.manageHref && preset.manageLabelKey && (
+                      <Button variant="outline" size="sm" asChild className="hidden h-7 px-2 text-xs sm:inline-flex">
+                        <Link href={preset.manageHref}>
+                          {t(preset.manageLabelKey)}
+                        </Link>
+                      </Button>
+                    )}
+                    {existing && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={operationT('edit')}
+                        title={operationT('edit')}
+                        onClick={() => openEditDialog(existing)}
+                      >
+                        <PencilIcon />
+                      </Button>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={operationT('view')}
+                      title={operationT('view')}
+                      asChild
+                    >
+                      <a href={existing?.linkUrl || preset.linkUrl} target="_blank" rel="noreferrer">
+                        <Eye />
+                      </a>
+                    </Button>
+                    <Switch
+                      checked={enabled}
+                      disabled={isBusy}
+                      onCheckedChange={checked => void handleToggleBuiltin(preset, checked)}
+                      aria-label={`${label} - ${t('nav_badge')}`}
+                      className="ml-1"
+                    />
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
 
       {/* 全部页面列表 */}
       <div>

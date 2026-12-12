@@ -116,8 +116,12 @@ export function resolvePageNavIcon(page: {
     const cleanLink = (page.linkUrl || '').trim()
     if (cleanLink === '/links' || cleanLink.startsWith('/links?') || cleanLink === '/friends' || cleanLink.startsWith('/friends?'))
       return HandshakeIcon
+    if (cleanLink === '/moments' || cleanLink.startsWith('/moments?'))
+      return RssIcon
     if (cleanLink === '/music' || cleanLink.startsWith('/music?'))
       return MusicIcon
+    if (cleanLink === '/privacy' || cleanLink.startsWith('/privacy?'))
+      return ShieldIcon
     if (/^https?:\/\//i.test(cleanLink))
       return ExternalLinkIcon
     return LinkIcon
