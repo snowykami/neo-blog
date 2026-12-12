@@ -32,6 +32,7 @@ import {
 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import {
@@ -167,8 +168,15 @@ export function FriendsDirectory({ initialData, referenceUtcYear }: { initialDat
   const [immediateAvatar, setImmediateAvatar] = useState('')
 
   const suppressSpyUntilRef = useRef<number>(0)
+  const headerCardRef = useRef<HTMLDivElement | null>(null)
   const stickyNavRef = useRef<HTMLDivElement | null>(null)
   const groupTabListRef = useRef<HTMLDivElement | null>(null)
+  const [showFloatingNav, setShowFloatingNav] = useState(false)
+  const [portalReady, setPortalReady] = useState(false)
+
+  useEffect(() => {
+    setPortalReady(true)
+  }, [])
   const myLinksReqSeqRef = useRef<number>(0)
   const lastAutoMetaRef = useRef<FriendAutoMetaSnapshot>(EMPTY_FRIEND_AUTO_META)
   const [probeSyncTrigger, setProbeSyncTrigger] = useState(0)
@@ -238,20 +246,39 @@ export function FriendsDirectory({ initialData, referenceUtcYear }: { initialDat
     }
   }, [form, groups])
 
-  // 滚动监听（ScrollSpy）：按首个分组与吸顶导航真实相对位置判定，兼容窄屏长距离平滑滚动、大字号缩放与页底短分组
+  // 仅在吸顶分组胶囊中展示含友链的非空分组，避免 0 条友链的空分组占坑
+  const navGroups = useMemo(
+    () => groups.filter(g => g.links.length > 0),
+    [groups],
+  )
+
+  // 滚动监听（ScrollSpy）：按首个非空分组与吸顶导航真实相对位置判定，兼容窄屏长距离平滑滚动、大字号缩放与页底短分组
   useEffect(() => {
-    if (groups.length === 0)
+    if (navGroups.length === 0)
       return
 
-    let ticking = false
+    let rafId = 0
     const updateActiveFromScroll = () => {
-      ticking = false
+      rafId = 0
+      const headerCardRect = headerCardRef.current?.getBoundingClientRect()
+      // 页面被 React <Activity mode="hidden"> 隐藏时几何尺寸为 0，直接跳过避免误把浮动胶囊置为显示
+      if (!headerCardRect || headerCardRect.height === 0)
+        return
+
+      const headerEl = document.querySelector<HTMLElement>('[data-site-header="sticky"]')
+      const headerBottom = headerEl ? headerEl.getBoundingClientRect().bottom : 72
+      const shouldFloat = headerCardRect.bottom <= headerBottom - 4
+      setShowFloatingNav(shouldFloat)
+
       if (Date.now() < suppressSpyUntilRef.current)
         return
 
-      const navBottom = stickyNavRef.current?.getBoundingClientRect().bottom ?? 136
+      // 无论浮动胶囊是否已展开，都以统一的导航下沿基线计算阈值，避免点击第 1 个分组落地在 scroll-mt 时瞬间弹回「全部」
+      const navBottom = shouldFloat
+        ? (stickyNavRef.current?.getBoundingClientRect().bottom ?? headerBottom + 56)
+        : headerBottom + 56
       const threshold = navBottom + 36
-      const firstEl = document.getElementById(`group-${groups[0].slug}`)
+      const firstEl = document.getElementById(`group-${navGroups[0].slug}`)
       if (window.scrollY <= 8 || (firstEl && firstEl.getBoundingClientRect().top > threshold)) {
         setActiveGroupTab('all')
         return
@@ -259,12 +286,12 @@ export function FriendsDirectory({ initialData, referenceUtcYear }: { initialDat
 
       const atPageBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 8
       if (atPageBottom) {
-        setActiveGroupTab(groups[groups.length - 1].slug)
+        setActiveGroupTab(navGroups[navGroups.length - 1].slug)
         return
       }
 
-      let currentSlug = groups[0].slug
-      for (const group of groups) {
+      let currentSlug = navGroups[0].slug
+      for (const group of navGroups) {
         const el = document.getElementById(`group-${group.slug}`)
         if (!el)
           continue
@@ -275,10 +302,8 @@ export function FriendsDirectory({ initialData, referenceUtcYear }: { initialDat
     }
 
     const onScroll = () => {
-      if (!ticking) {
-        ticking = true
-        window.requestAnimationFrame(updateActiveFromScroll)
-      }
+      if (rafId === 0)
+        rafId = window.requestAnimationFrame(updateActiveFromScroll)
     }
 
     const onScrollEnd = () => {
@@ -286,13 +311,19 @@ export function FriendsDirectory({ initialData, referenceUtcYear }: { initialDat
         suppressSpyUntilRef.current = 0
     }
 
+    updateActiveFromScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll, { passive: true })
     window.addEventListener('scrollend', onScrollEnd, { passive: true })
     return () => {
+      if (rafId !== 0)
+        window.cancelAnimationFrame(rafId)
       window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
       window.removeEventListener('scrollend', onScrollEnd)
+      setShowFloatingNav(false)
     }
-  }, [groups])
+  }, [navGroups])
 
   // 窄屏横向滚动分组栏时，基于 getBoundingClientRect 差值让激活标签保持在水平可视区中央，免疫内边距与 RTL 偏移
   useEffect(() => {
@@ -669,99 +700,151 @@ export function FriendsDirectory({ initialData, referenceUtcYear }: { initialDat
   const myLinks = myData?.links ?? []
   const quotaReached = !userIsAdmin && !editingLink && myData !== null && myLinks.length >= myData.quotaLimit
 
+  const renderGroupPills = (hidden?: boolean) => (
+    <>
+      <button
+        type="button"
+        tabIndex={hidden ? -1 : undefined}
+        data-state={activeGroupTab === 'all' ? 'active' : 'inactive'}
+        aria-current={activeGroupTab === 'all' ? 'true' : undefined}
+        onClick={() => handleGroupTabClick('all')}
+        className={cn(
+          'inline-flex h-8 flex-none cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px] font-medium whitespace-nowrap transition-[color,background-color,transform] duration-150 active:scale-[.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          activeGroupTab === 'all'
+            ? 'bg-(--primary-soft) font-semibold text-secondary-foreground'
+            : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
+        )}
+      >
+        <LayoutGridIcon className="size-4" aria-hidden />
+        <span>{t('group_all')}</span>
+        <span className={cn('text-[11px] tabular-nums', activeGroupTab === 'all' ? 'text-secondary-foreground/75' : 'text-muted-foreground/75')}>
+          {allLinks.length}
+        </span>
+      </button>
+      {navGroups.map((group) => {
+        const active = activeGroupTab === group.slug
+        return (
+          <button
+            key={group.id}
+            type="button"
+            tabIndex={hidden ? -1 : undefined}
+            data-state={active ? 'active' : 'inactive'}
+            aria-current={active ? 'true' : undefined}
+            onClick={() => handleGroupTabClick(group.slug)}
+            className={cn(
+              'inline-flex h-8 flex-none cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px] font-medium whitespace-nowrap transition-[color,background-color,transform] duration-150 active:scale-[.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              active
+                ? 'bg-(--primary-soft) font-semibold text-secondary-foreground'
+                : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
+            )}
+          >
+            <GroupPresetIcon presetKey={group.presetKey} />
+            <span>{presetT.groupName(group.presetKey, group.name)}</span>
+            <span className={cn('text-[11px] tabular-nums', active ? 'text-secondary-foreground/75' : 'text-muted-foreground/75')}>
+              {group.links.length}
+            </span>
+          </button>
+        )
+      })}
+    </>
+  )
+
   return (
     <div id="friends-top" className="grid min-w-0 grid-cols-[minmax(0,1fr)] scroll-mt-24 gap-4">
-      {/* 顶部标题与快捷操作 */}
-      <div className="surface-card flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4 sm:gap-4 sm:p-5 md:p-6">
-        <h1 className="min-w-0 text-xl font-bold tracking-tight wrap-anywhere md:text-2xl">{t('title')}</h1>
-        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-          {groups.some(g => g.links.length > 1) && (
-            <div
-              role="radiogroup"
-              aria-label={t('sort_aria')}
-              className={cn(tabsListVariants({ variant: 'default' }), 'h-8 p-0.5')}
-            >
-              <button
-                type="button"
-                role="radio"
-                data-state={sortMode === 'manual' ? 'active' : 'inactive'}
-                aria-checked={sortMode === 'manual'}
-                onClick={() => setSortMode('manual')}
-                className={cn(tabsTriggerVariants({ variant: 'default' }), 'h-7 gap-1 px-2.5 text-xs')}
+      {/* 顶部一体化头卡片：上行标题与操作，下行融合分组锚点导航 */}
+      <div
+        ref={headerCardRef}
+        className="surface-card grid min-w-0 gap-3.5 rounded-2xl bg-card p-4 sm:gap-4 sm:p-5 md:p-6"
+      >
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 sm:gap-4">
+          <h1 className="min-w-0 text-xl font-bold tracking-tight wrap-anywhere md:text-2xl">{t('title')}</h1>
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+            {groups.some(g => g.links.length > 1) && (
+              <div
+                role="radiogroup"
+                aria-label={t('sort_aria')}
+                className={cn(tabsListVariants({ variant: 'default' }), 'h-8 p-0.5')}
               >
-                <ListOrderedIcon className="size-3.5" aria-hidden />
-                <span>{t('sort_manual')}</span>
-              </button>
-              <button
-                type="button"
-                role="radio"
-                data-state={sortMode === 'activity' ? 'active' : 'inactive'}
-                aria-checked={sortMode === 'activity'}
-                onClick={() => setSortMode('activity')}
-                className={cn(tabsTriggerVariants({ variant: 'default' }), 'h-7 gap-1 px-2.5 text-xs')}
-              >
-                <RssIcon className="size-3.5" aria-hidden />
-                <span>{t('sort_activity')}</span>
-              </button>
-            </div>
-          )}
-          <Button variant="outline" size="sm" asChild>
-            <Link href={mainPath.moments}>
-              <RssIcon className="size-4" />
-              {t('to_moments')}
-            </Link>
-          </Button>
-          {allLinks.length > 0 && (
-            <Button type="button" variant="outline" size="sm" onClick={handleRandomVisit}>
-              <ShuffleIcon className="size-4" />
-              {t('random_visit')}
+                <button
+                  type="button"
+                  role="radio"
+                  data-state={sortMode === 'manual' ? 'active' : 'inactive'}
+                  aria-checked={sortMode === 'manual'}
+                  onClick={() => setSortMode('manual')}
+                  className={cn(tabsTriggerVariants({ variant: 'default' }), 'h-7 gap-1 px-2.5 text-xs')}
+                >
+                  <ListOrderedIcon className="size-3.5" aria-hidden />
+                  <span>{t('sort_manual')}</span>
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  data-state={sortMode === 'activity' ? 'active' : 'inactive'}
+                  aria-checked={sortMode === 'activity'}
+                  onClick={() => setSortMode('activity')}
+                  className={cn(tabsTriggerVariants({ variant: 'default' }), 'h-7 gap-1 px-2.5 text-xs')}
+                >
+                  <RssIcon className="size-3.5" aria-hidden />
+                  <span>{t('sort_activity')}</span>
+                </button>
+              </div>
+            )}
+            <Button variant="outline" size="sm" asChild>
+              <Link href={mainPath.moments}>
+                <RssIcon className="size-4" />
+                {t('to_moments')}
+              </Link>
             </Button>
-          )}
-          <Button type="button" size="sm" onClick={scrollToApply}>
-            <PlusIcon className="size-4" />
-            {t('apply_or_manage')}
-          </Button>
+            {allLinks.length > 0 && (
+              <Button type="button" variant="outline" size="sm" onClick={handleRandomVisit}>
+                <ShuffleIcon className="size-4" />
+                {t('random_visit')}
+              </Button>
+            )}
+            <Button type="button" size="sm" onClick={scrollToApply}>
+              <PlusIcon className="size-4" />
+              {t('apply_or_manage')}
+            </Button>
+          </div>
         </div>
+
+        {/* 静止态分组导航：直接融在顶部头卡片内部第二行，左对齐更稳重 */}
+        {navGroups.length > 0 && (
+          <nav
+            aria-label={t('title')}
+            className="hide-scrollbar flex max-w-full min-w-0 items-center gap-1 overflow-x-auto border-t border-border/60 pt-3"
+          >
+            {renderGroupPills()}
+          </nav>
+        )}
       </div>
 
-      {/* 吸顶分组锚点导航：使用语义化 nav + 按钮（复用 Tabs underline 视觉变体，无悬空 aria-controls 且方向键不误滚屏） */}
-      {groups.length > 0 && (
-        <nav
-          ref={stickyNavRef}
-          aria-label={t('title')}
-          className="surface-card sticky top-[calc(var(--nav-h)+0.75rem)] z-20 min-w-0 overflow-hidden rounded-2xl bg-card/95 px-2.5 pt-1 backdrop-blur-md md:top-[calc(var(--nav-h)+1rem)] md:px-4"
+      {/* 滚出顶部头卡片后才轻盈浮现的居中毛玻璃胶囊：通过 Portal 挂到 document.body，避开 SiteShell 的 enter-fade-up transform 包含块导致 fixed 失效 */}
+      {portalReady && navGroups.length > 0 && createPortal(
+        <div
+          aria-hidden={!showFloatingNav}
+          className={cn(
+            'pointer-events-none fixed inset-x-0 top-[calc(var(--nav-h)+0.625rem)] z-30 flex justify-center px-3 transition-[opacity,transform] duration-200 ease-out md:top-[calc(var(--nav-h)+0.75rem)] md:px-4',
+            showFloatingNav ? 'translate-y-0 opacity-100' : '-translate-y-2 opacity-0',
+          )}
         >
-          <div
-            ref={groupTabListRef}
-            className={cn(tabsListVariants({ variant: 'underline' }), 'relative w-full max-w-full min-w-0 justify-start border-b-0')}
+          <nav
+            ref={stickyNavRef}
+            aria-label={t('title')}
+            className={cn(
+              'max-w-full rounded-full border border-border/60 bg-card/82 p-1 shadow-[0_6px_24px_-10px_rgb(0_0_0/0.16)] backdrop-blur-md backdrop-saturate-150 dark:border-white/10 dark:bg-card/78 dark:shadow-[0_8px_28px_-10px_rgb(0_0_0/0.45)]',
+              showFloatingNav ? 'pointer-events-auto' : 'pointer-events-none',
+            )}
           >
-            <button
-              type="button"
-              data-state={activeGroupTab === 'all' ? 'active' : 'inactive'}
-              aria-current={activeGroupTab === 'all' ? 'true' : undefined}
-              onClick={() => handleGroupTabClick('all')}
-              className={cn(tabsTriggerVariants({ variant: 'underline' }), 'flex-none px-3')}
+            <div
+              ref={groupTabListRef}
+              className="hide-scrollbar flex max-w-full items-center gap-0.5 overflow-x-auto"
             >
-              <LayoutGridIcon className="size-4" />
-              <span>{t('group_all')}</span>
-              <span className="text-xs text-muted-foreground tabular-nums">{allLinks.length}</span>
-            </button>
-            {groups.map(group => (
-              <button
-                key={group.id}
-                type="button"
-                data-state={activeGroupTab === group.slug ? 'active' : 'inactive'}
-                aria-current={activeGroupTab === group.slug ? 'true' : undefined}
-                onClick={() => handleGroupTabClick(group.slug)}
-                className={cn(tabsTriggerVariants({ variant: 'underline' }), 'flex-none px-3')}
-              >
-                <GroupPresetIcon presetKey={group.presetKey} />
-                <span>{presetT.groupName(group.presetKey, group.name)}</span>
-                <span className="text-xs text-muted-foreground tabular-nums">{group.links.length}</span>
-              </button>
-            ))}
-          </div>
-        </nav>
+              {renderGroupPills(!showFloatingNav)}
+            </div>
+          </nav>
+        </div>,
+        document.body,
       )}
 
       {/* 全部分组按顶栏左右顺序在单页内依次纵向展开 */}
