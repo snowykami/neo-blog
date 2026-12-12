@@ -673,10 +673,7 @@ export function FriendsDirectory({ initialData, referenceUtcYear }: { initialDat
     <div id="friends-top" className="grid min-w-0 grid-cols-[minmax(0,1fr)] scroll-mt-24 gap-4">
       {/* 顶部标题与快捷操作 */}
       <div className="surface-card flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4 sm:gap-4 sm:p-5 md:p-6">
-        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
-          <h1 className="text-xl font-bold tracking-tight wrap-anywhere md:text-2xl">{t('title')}</h1>
-          <p className="text-sm wrap-anywhere text-muted-foreground">{t('subtitle')}</p>
-        </div>
+        <h1 className="min-w-0 text-xl font-bold tracking-tight wrap-anywhere md:text-2xl">{t('title')}</h1>
         <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
           {groups.some(g => g.links.length > 1) && (
             <div
