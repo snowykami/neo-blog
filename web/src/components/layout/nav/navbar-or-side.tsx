@@ -30,6 +30,7 @@ import {
   NavigationMenuList,
   NavigationMenuTrigger,
 } from '@/components/ui/navigation-menu'
+import { useNav } from '@/contexts/nav-context'
 import { Link, usePathname } from '@/i18n/navigation'
 import { resolvePageNavIcon } from '@/lib/page-icons'
 import { cn } from '@/lib/utils'
@@ -191,11 +192,15 @@ function useScrolled(threshold = 8) {
 export default function Navbar() {
   const menuItems = useNavMenuItems()
   const scrolled = useScrolled()
+  const { heroGlass } = useNav()
   return (
     <nav
+      data-hero-glass={heroGlass ? 'true' : undefined}
       className={cn(
-        'flex h-[var(--nav-h)] w-full items-center gap-2 rounded-b-2xl bg-card px-2.5 md:px-4 transition-shadow duration-200',
-        scrolled ? 'surface-card-scrolled' : 'surface-card',
+        'flex h-[var(--nav-h)] w-full items-center gap-2 rounded-b-2xl px-2.5 md:px-4 transition-[background-color,box-shadow,border-color] duration-250',
+        heroGlass
+          ? 'border-x border-b border-white/30 bg-card/72 shadow-[0_8px_28px_-14px_rgb(0_0_0/0.22)] backdrop-blur-md backdrop-saturate-150 dark:border-white/10 dark:bg-card/65'
+          : cn('bg-card', scrolled ? 'surface-card-scrolled' : 'surface-card'),
       )}
     >
       {/* 左侧：站名与灵动岛（按情境显示音乐、阅读进度、提示等），min-w-0 保证在 flex 收缩时文本能 truncate */}

@@ -9,16 +9,20 @@ interface NavContextValue {
   // 全屏页面：顶栏收起为手势条、隐藏页脚（由页面中的 FullscreenChrome 设置）
   fullscreen: boolean
   setFullscreen: (fullscreen: boolean) => void
+  // 首页头图毛玻璃态：当首页有头图且视口尚未滑入下方内容区时，顶栏切为半透明毛玻璃，滑入内容区后恢复实底卡片
+  heroGlass: boolean
+  setHeroGlass: (heroGlass: boolean) => void
 }
 
 const NavContext = createContext<NavContextValue | undefined>(undefined)
 
 export function NavProvider({ children }: { children: React.ReactNode }) {
   const [fullscreen, setFullscreen] = useState(false)
+  const [heroGlass, setHeroGlass] = useState(false)
 
   const value = useMemo(
-    () => ({ fullscreen, setFullscreen }),
-    [fullscreen],
+    () => ({ fullscreen, setFullscreen, heroGlass, setHeroGlass }),
+    [fullscreen, heroGlass],
   )
 
   return <NavContext.Provider value={value}>{children}</NavContext.Provider>

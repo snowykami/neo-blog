@@ -15,6 +15,24 @@ export interface OwnerLink {
 }
 
 /**
+ * 首页头图配置（后台「全局配置 → 外观 → 首页头图」）。
+ * 留空 image 与 darkImage 时前台完全不渲染头图。
+ */
+export type HomeHeroHeight = 'compact' | 'standard' | 'immersive'
+export type HomeHeroPosition = 'center' | 'top' | 'bottom'
+
+export interface HomeHeroSettings {
+  /** 主头图地址；留空时不展示首页头图 */
+  image?: string
+  /** 暗色模式专用头图（可选）；留空时深色模式复用主图并轻微压暗 */
+  darkImage?: string
+  /** 头图高度档位：紧凑 / 标准 / 沉浸 */
+  height?: HomeHeroHeight
+  /** 图片裁切焦点位置 */
+  position?: HomeHeroPosition
+}
+
+/**
  * 全站背景（前台）。值都存在站点信息 KV 里，因此后端无需改动。
  * 具体渲染见 contexts/page-background-context.tsx 与 components/layout/page-background.tsx。
  */
@@ -163,6 +181,7 @@ export interface SiteInfo {
   contentTranslationEnabled?: boolean // 是否启用文章 / 页面级 AI 多语言翻译
   contentTranslationAllowAnonymous?: boolean // 是否允许未登录访客在前台按需触发文章 / 页面 AI 翻译
   enableThirdPartyScript?: boolean // 是否在前台加载全局第三方脚本
+  homeHero?: HomeHeroSettings // 首页顶部头图配置
   pageBackground?: PageBackground // 前台全站背景（底色 / 背景图 / 模糊 / 节日装饰）
   sceneParticles?: SceneParticlesSettings // 前台场景粒子（跟随实时天气或常驻环境粒子 + 卡片堆叠）
   island?: IslandSettings // 顶栏灵动岛（实验性）的开关
@@ -222,6 +241,12 @@ export const fallbackSiteInfo: SiteInfo = {
   contentTranslationEnabled: false,
   contentTranslationAllowAnonymous: false,
   enableThirdPartyScript: true,
+  homeHero: {
+    image: '',
+    darkImage: '',
+    height: 'compact',
+    position: 'center',
+  },
   pageBackground: {
     // 有背景图（或自定义底色）即生效；没有图时这一层不会渲染
     enabled: true,

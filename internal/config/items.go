@@ -45,6 +45,12 @@ var colorSchemes = []string{"blue", "green", "orange", "red", "pink", "rose", "v
 // 场景粒子模式：关闭、跟随访客实时天气，或常驻指定环境粒子
 var sceneParticleModes = []string{"off", "weather", "snow", "rain", "sleet", "leaves"}
 
+// 首页头图高度预设与裁切焦点
+var (
+	homeHeroHeights   = []string{"compact", "standard", "immersive"}
+	homeHeroPositions = []string{"center", "top", "bottom"}
+)
+
 // 各 AI 任务可选的思考强度；空值表示继承模型默认行为
 var aiThinkingModes = []Option{
 	{Value: "", Label: "ai_thinking_mode_default"},
@@ -136,6 +142,12 @@ var sections = []*Section{
 		{Key: "content_theme", Type: TypeEnum, Label: "content_theme", Description: "content_theme_desc", Options: options(ContentThemes, "content_theme_"), Default: ContentThemes[0], siteInfoPath: path("content_theme")},
 		{Key: "animation_duration_second", Type: TypeFloat, Label: "animation_duration", Description: "animation_duration_desc", Min: num(0), Max: num(3), Default: 0.618, siteInfoPath: path("animation_duration_second")},
 		{Key: "enable_third_party_script", Type: TypeBool, Label: "enable_third_party_script", Description: "enable_third_party_script_desc", Default: true, siteInfoPath: path("enable_third_party_script")},
+	}},
+	{Tab: "appearance", Key: "home_hero", Title: "section_home_hero", Description: "section_home_hero_desc", Items: []*Item{
+		{Key: "home_hero_image", Type: TypeImage, Label: "home_hero_image", Description: "home_hero_image_desc", Default: "", siteInfoPath: path("home_hero.image")},
+		{Key: "home_hero_dark_image", Type: TypeImage, Label: "home_hero_dark_image", Description: "home_hero_dark_image_desc", Default: "", siteInfoPath: path("home_hero.dark_image")},
+		{Key: "home_hero_height", Type: TypeEnum, Label: "home_hero_height", Description: "home_hero_height_desc", Options: options(homeHeroHeights, "home_hero_height_"), Default: "compact", siteInfoPath: path("home_hero.height")},
+		{Key: "home_hero_position", Type: TypeEnum, Label: "home_hero_position", Description: "home_hero_position_desc", Options: options(homeHeroPositions, "home_hero_position_"), Default: "center", siteInfoPath: path("home_hero.position")},
 	}},
 	{Tab: "appearance", Key: "page_background", Title: "page_background", Items: []*Item{
 		{Key: "page_background_image", Type: TypeImage, Label: "page_background_image", Description: "page_background_image_desc", Default: "", siteInfoPath: path("page_background.image")},

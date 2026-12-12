@@ -6,6 +6,7 @@ import { cacheLife, cacheTag } from 'next/cache'
 import { locale as rootLocale } from 'next/root-params'
 import { getCachedSiteInfo } from '@/api/misc.server'
 import { listPosts } from '@/api/post'
+import { HomeHeroLayout } from '@/components/blog-home/home-hero'
 import BlogSidebar from '@/components/blog-sidebar'
 import { getCachedSidebarData } from '@/components/blog-sidebar/sidebar-data'
 import { SiteShell } from '@/components/layout/site-shell'
@@ -83,13 +84,15 @@ export default async function Page() {
   const jsonLd = buildHomeJsonLd(siteInfo, { description, locale })
   return (
     <>
-      <SiteShell
-        sidebar={<BlogSidebar labelFromQuery initialData={sidebarData} />}
-      >
-        {/* 首页唯一 H1 锚定站点品牌名（与 WebSite.name / og:site_name 一致，服务端直出零客户端开销），下方列表标题降级为 H2 */}
-        <h1 className="sr-only">{siteHeading}</h1>
-        <BlogHome initialData={initialData} />
-      </SiteShell>
+      <HomeHeroLayout initialHero={siteInfo.homeHero}>
+        <SiteShell
+          sidebar={<BlogSidebar labelFromQuery initialData={sidebarData} />}
+        >
+          {/* 首页唯一 H1 锚定站点品牌名（与 WebSite.name / og:site_name 一致，服务端直出零客户端开销），下方列表标题降级为 H2 */}
+          <h1 className="sr-only">{siteHeading}</h1>
+          <BlogHome initialData={initialData} />
+        </SiteShell>
+      </HomeHeroLayout>
       {/* 结构化数据直接输出在 SSR 的 HTML 里，不依赖 JS 注入 */}
       <script
         id="json-ld"

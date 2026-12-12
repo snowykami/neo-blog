@@ -380,6 +380,29 @@ html[data-theme] .bg-primary {
   box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
 }
 
+/* 首页头图底部透明渐变羽化：采用非线性多段缓动曲线避免人眼敏感的线性硬折痕，
+ * 同时直接羽化到透明以无缝兼容 8 套配色、明暗模式、全站背景图与节日主题氛围渐变 */
+.home-hero-mask {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    rgb(0 0 0 / 1) 0%,
+    rgb(0 0 0 / 1) 52%,
+    rgb(0 0 0 / 0.88) 66%,
+    rgb(0 0 0 / 0.52) 80%,
+    rgb(0 0 0 / 0.16) 92%,
+    rgb(0 0 0 / 0) 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    rgb(0 0 0 / 1) 0%,
+    rgb(0 0 0 / 1) 52%,
+    rgb(0 0 0 / 0.88) 66%,
+    rgb(0 0 0 / 0.52) 80%,
+    rgb(0 0 0 / 0.16) 92%,
+    rgb(0 0 0 / 0) 100%
+  );
+}
+
 /* 文章列表右侧封面遮罩与进入色块：用精确类名兄弟选择器替代 Tailwind peer-[&>...] 展开出的 ~ * 通配符，
  * 让 Blink SiblingInvalidationSet 直接过滤跳过同级的元信息、摘要与指标行，且遮罩全程只做合成层友好的 opacity 过渡 */
 .post-cover-overlay {
