@@ -1,8 +1,8 @@
 'use client'
 
 import type { SubmitHandler } from 'react-hook-form'
+import type { BuiltinPagePreset } from '@/lib/builtin-pages'
 import type { PageHtmlSizeMode, PageKind, PageLayout, PageModel } from '@/models/page'
-import { HandshakeIcon, MusicIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useMemo, useRef } from 'react'
 import { useForm } from 'react-hook-form'
@@ -34,9 +34,11 @@ import { Textarea } from '@/components/ui/textarea'
 import { useAuth } from '@/contexts/auth-context'
 import { useErrorMessageT, useOperationT, useResponseErrorDetailsT } from '@/hooks/use-translations'
 import { useRouter } from '@/i18n/navigation'
+import { BUILTIN_PAGES } from '@/lib/builtin-pages'
+import { resolvePageNavIcon } from '@/lib/page-icons'
 import { PAGE_HTML_SIZE_MODES, PAGE_KINDS, PAGE_LAYOUTS } from '@/models/page'
 import { isAdmin } from '@/utils/common/permission'
-import { getPageEditUrl, mainPath } from '@/utils/common/route'
+import { getPageEditUrl } from '@/utils/common/route'
 
 interface PageMetaForm {
   title: string
@@ -139,23 +141,13 @@ export function PageMetaDialog({
     }
   }, [availableFolders, form, isFolder, open, supportsParentFolder, watchedParentId])
 
-  const applyBuiltInPreset = (preset: 'friends' | 'music') => {
-    if (preset === 'friends') {
-      form.setValue('kind', 'link')
-      if (!form.getValues('title').trim())
-        form.setValue('title', routeT('friends'), { shouldValidate: true })
-      form.setValue('linkUrl', mainPath.friends, { shouldValidate: true })
-      form.setValue('icon', 'handshake')
-      form.setValue('showInNav', true)
-    }
-    else {
-      form.setValue('kind', 'link')
-      if (!form.getValues('title').trim())
-        form.setValue('title', routeT('music'), { shouldValidate: true })
-      form.setValue('linkUrl', '/music', { shouldValidate: true })
-      form.setValue('icon', 'music')
-      form.setValue('showInNav', true)
-    }
+  const applyBuiltInPreset = (preset: BuiltinPagePreset) => {
+    form.setValue('kind', 'link')
+    if (!form.getValues('title').trim())
+      form.setValue('title', routeT(preset.routeTitleKey), { shouldValidate: true })
+    form.setValue('linkUrl', preset.linkUrl, { shouldValidate: true })
+    form.setValue('icon', preset.icon)
+    form.setValue('showInNav', true)
   }
 
   const onSubmit: SubmitHandler<PageMetaForm> = async (formData) => {
@@ -335,27 +327,23 @@ export function PageMetaDialog({
                   <FormItem className="grid gap-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <LabelWithInfo info={t('link_hint')}><FormLabel>{t('link_url')}</FormLabel></LabelWithInfo>
-                      <div className="flex items-center gap-1.5">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-6 px-2 text-xs"
-                          onClick={() => applyBuiltInPreset('friends')}
-                        >
-                          <HandshakeIcon className="size-3" />
-                          {routeT('friends')}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-6 px-2 text-xs"
-                          onClick={() => applyBuiltInPreset('music')}
-                        >
-                          <MusicIcon className="size-3" />
-                          {routeT('music')}
-                        </Button>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {BUILTIN_PAGES.map((preset) => {
+                          const PresetIcon = resolvePageNavIcon({ kind: 'link', linkUrl: preset.linkUrl, icon: preset.icon })
+                          return (
+                            <Button
+                              key={preset.key}
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-6 px-2 text-xs"
+                              onClick={() => applyBuiltInPreset(preset)}
+                            >
+                              {PresetIcon && <PresetIcon className="size-3" />}
+                              {routeT(preset.routeTitleKey)}
+                            </Button>
+                          )
+                        })}
                       </div>
                     </div>
                     <FormControl><Input {...field} placeholder="/links" autoComplete="off" spellCheck={false} className="font-mono text-[13.5px]" /></FormControl>

@@ -37,7 +37,7 @@ export const BUILTIN_PAGES: readonly BuiltinPagePreset[] = [
     descKey: 'builtin_friends_desc',
     manageHref: consolePath.friend,
     manageLabelKey: 'manage_friends_data',
-    defaultTitles: ['友链', '友鏈', '友情链接', '友情連結', 'friends', 'links', 'リンク', '친구', '친구 링크'],
+    defaultTitles: ['友链', '友鏈', '友連', '友情链接', '友情連結', 'friends', 'links', 'リンク', 'リンク集', '친구', '친구 링크', '링크'],
   },
   {
     key: 'moments',
@@ -61,7 +61,7 @@ export const BUILTIN_PAGES: readonly BuiltinPagePreset[] = [
     icon: 'shield',
     routeTitleKey: 'privacy_policy',
     descKey: 'builtin_privacy_desc',
-    defaultTitles: ['隐私政策', '隱私政策', 'privacy', 'privacy policy', 'プライバシーポリシー', '개인정보 처리방침'],
+    defaultTitles: ['隐私政策', '隱私政策', '私隱政策', 'privacy', 'privacy policy', 'プライバシーポリシー', '개인정보 처리방침', '개인정보 보호정책'],
   },
 ] as const
 

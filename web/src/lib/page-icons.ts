@@ -41,6 +41,7 @@ import {
   UserRoundIcon,
   WrenchIcon,
 } from 'lucide-react'
+import { matchBuiltinPage } from '@/lib/builtin-pages'
 
 export const PAGE_ICON_NONE = 'none'
 
@@ -114,14 +115,12 @@ export function resolvePageNavIcon(page: {
   const isLink = page.kind === 'link' && !!page.linkUrl
   if (isLink) {
     const cleanLink = (page.linkUrl || '').trim()
-    if (cleanLink === '/links' || cleanLink.startsWith('/links?') || cleanLink === '/friends' || cleanLink.startsWith('/friends?'))
-      return HandshakeIcon
-    if (cleanLink === '/moments' || cleanLink.startsWith('/moments?'))
-      return RssIcon
-    if (cleanLink === '/music' || cleanLink.startsWith('/music?'))
-      return MusicIcon
-    if (cleanLink === '/privacy' || cleanLink.startsWith('/privacy?'))
-      return ShieldIcon
+    const builtin = matchBuiltinPage({ kind: 'link', linkUrl: cleanLink })
+    if (builtin) {
+      const presetIcon = PAGE_ICON_MAP.get(builtin.icon)
+      if (presetIcon)
+        return presetIcon
+    }
     if (/^https?:\/\//i.test(cleanLink))
       return ExternalLinkIcon
     return LinkIcon

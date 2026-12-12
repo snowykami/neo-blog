@@ -53,7 +53,7 @@ import { BUILTIN_PAGES, matchBuiltinPage, resolveBuiltinPageLabel } from '@/lib/
 import { cn } from '@/lib/utils'
 import { OrderBy } from '@/models/common'
 import { isAdmin } from '@/utils/common/permission'
-import { consolePath, getPageEditUrl, getPageUrl, getPageViewUrl, mainPath } from '@/utils/common/route'
+import { consolePath, getPageEditUrl, getPageUrl, getPageViewUrl } from '@/utils/common/route'
 import { PageMetaDialog } from './page-meta-dialog'
 
 const PAGE_SIZE = 15
@@ -69,12 +69,7 @@ function isPreview(page: PageModel) {
 }
 
 function isFriendsLinkPage(page: PageModel) {
-  return page.kind === 'link' && (
-    page.linkUrl === mainPath.friends
-    || page.linkUrl.startsWith(`${mainPath.friends}?`)
-    || page.linkUrl === '/friends'
-    || page.linkUrl.startsWith('/friends?')
-  )
+  return matchBuiltinPage(page)?.key === 'friends'
 }
 
 // 列表为空时的固定引用：onPageChange 的 useCallback 依赖 pages
@@ -272,16 +267,17 @@ export function PageManage() {
   const [navItems, setNavItems] = useState<PageModel[]>([])
   const [folders, setFolders] = useState<PageModel[] | undefined>(undefined)
   const [linkPages, setLinkPages] = useState<PageModel[]>([])
+  const [linkPagesLoaded, setLinkPagesLoaded] = useState(false)
   const [navLoading, setNavLoading] = useState(false)
   const [savingNavOrder, setSavingNavOrder] = useState(false)
   const [togglingBuiltinKey, setTogglingBuiltinKey] = useState<string | null>(null)
 
   const loadFolders = useCallback(() => {
     if (!user)
-      return
+      return Promise.resolve()
     const params = { page: 1, size: 100, kind: 'folder' as const, noContent: true, orderBy: OrderBy.CreatedAt, desc: false }
     const req = isAdminUser ? listPagesAdmin({ ...params, userId: 0 }) : listMyPages(params)
-    req
+    return req
       .then((res) => {
         const list = [...(res.data.pages || [])].sort((a, b) => a.navOrder - b.navOrder || a.id - b.id)
         setFolders(list)
@@ -291,19 +287,20 @@ export function PageManage() {
 
   const loadLinkPages = useCallback(() => {
     if (!user || !isAdminUser)
-      return
-    listPagesAdmin({ page: 1, size: 100, kind: 'link', noContent: true, orderBy: OrderBy.CreatedAt, desc: false, userId: 0 })
+      return Promise.resolve()
+    return listPagesAdmin({ page: 1, size: 100, kind: 'link', noContent: true, orderBy: OrderBy.CreatedAt, desc: false, userId: 0 })
       .then(res => setLinkPages(res.data.pages || []))
       .catch(() => {})
+      .finally(() => setLinkPagesLoaded(true))
   }, [isAdminUser, user])
 
   const loadNavPages = useCallback(() => {
     if (!user)
-      return
+      return Promise.resolve()
     setNavLoading(true)
     const params = { page: 1, size: 100, onlyNav: true, noContent: true, orderBy: OrderBy.CreatedAt, desc: false }
     const req = isAdminUser ? listPagesAdmin({ ...params, userId: 0 }) : listMyPages(params)
-    req
+    return req
       .then((res) => {
         const sorted = [...(res.data.pages || [])].sort((a, b) => a.navOrder - b.navOrder || a.id - b.id)
         setNavItems(sorted)
@@ -454,7 +451,7 @@ export function PageManage() {
   )
 
   const handleToggleBuiltin = useCallback(async (preset: BuiltinPagePreset, nextEnabled: boolean) => {
-    if (togglingBuiltinKey)
+    if (togglingBuiltinKey || !linkPagesLoaded)
       return
     setTogglingBuiltinKey(preset.key)
     try {
@@ -465,7 +462,9 @@ export function PageManage() {
           : { id: existing.id, showInNav: false }
         await updatePage({ page: patch })
         toast.success(operationT('update_success'))
+        setLinkPages(prev => prev.map(item => (item.id === existing.id ? { ...item, ...patch } : item)))
         onPageChange({ page: patch })
+        await Promise.all([loadNavPages(), loadLinkPages()])
       }
       else if (nextEnabled) {
         await createPage({
@@ -484,8 +483,7 @@ export function PageManage() {
         })
         toast.success(t('builtin_enabled_toast', { name: routeT(preset.routeTitleKey) }))
         loadPages()
-        loadNavPages()
-        loadLinkPages()
+        await Promise.all([loadNavPages(), loadLinkPages()])
       }
     }
     catch (error) {
@@ -494,7 +492,7 @@ export function PageManage() {
     finally {
       setTogglingBuiltinKey(null)
     }
-  }, [builtinPageByKey, errorMessageT, loadLinkPages, loadNavPages, loadPages, onPageChange, operationT, routeT, t, togglingBuiltinKey])
+  }, [builtinPageByKey, errorMessageT, linkPagesLoaded, loadLinkPages, loadNavPages, loadPages, onPageChange, operationT, routeT, t, togglingBuiltinKey])
 
   const openCreateDialog = useCallback(() => {
     setEditingPage(null)
@@ -678,7 +676,7 @@ export function PageManage() {
               const enabled = Boolean(existing && existing.showInNav && !existing.isPrivate)
               const BuiltinIcon = resolvePageNavIcon(existing ?? { kind: 'link', linkUrl: preset.linkUrl, icon: preset.icon })
               const label = existing ? resolveBuiltinPageLabel(existing, routeT) : routeT(preset.routeTitleKey)
-              const isBusy = togglingBuiltinKey === preset.key
+              const switchDisabled = !linkPagesLoaded || togglingBuiltinKey !== null
               return (
                 <div
                   key={preset.key}
@@ -735,9 +733,9 @@ export function PageManage() {
                     </Button>
                     <Switch
                       checked={enabled}
-                      disabled={isBusy}
+                      disabled={switchDisabled}
                       onCheckedChange={checked => void handleToggleBuiltin(preset, checked)}
-                      aria-label={`${label} - ${t('nav_badge')}`}
+                      aria-label={`${label} - ${t('in_nav_badge')}`}
                       className="ml-1"
                     />
                   </div>
