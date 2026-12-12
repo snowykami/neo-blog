@@ -4,7 +4,9 @@
   "private": true,
   "packageManager": "pnpm@10.23.0",
   "scripts": {
-    "dev": "bun run gen:content && bun run gen:fonts && bun run gen:styles && bun run i18n:scopes && bun --bun next dev --turbopack",
+    "dev": "bun scripts/ensure-dev-generated.mjs && next dev --turbopack",
+    "dev:full": "bun run gen:all && next dev --turbopack",
+    "gen:all": "bun run gen:content && bun run gen:fonts && bun run gen:styles && bun run i18n:scopes",
     "build": "bun run gen:content && bun run gen:fonts && bun run gen:styles && bun run i18n:scopes:check && bun --bun next build --turbopack && bun scripts/collect-sourcemaps.mjs",
     "start": "bun .next/standalone/server.js",
     "format": "prettier --write \"src/**/*.{js,ts,jsx,tsx,json,css,md,mdx}\"",

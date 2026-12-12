@@ -121,14 +121,16 @@ export default (phase: string): NextConfig => {
       staleTimes: {
         dynamic: isDev ? 30 : 300,
       },
-      // 开发态保持关闭 ISR 磁盘落盘，但开启：
-      // 1) serverComponentsHmrCache：修改前端样式/组件触发 HMR 时复用 RSC fetch 响应，不必反复重拉后端；
-      // 2) turbopackFileSystemCacheForDev：跨次启动持久化 Turbopack 模块图缓存（需完全冷重建时删 .next/dev 即可）
+      // 开发态保持关闭 ISR 磁盘落盘，开启 serverComponentsHmrCache（HMR 时复用 RSC fetch 响应，不必反复重拉后端）。
+      // turbopackFileSystemCacheForDev 默认关闭：Next 16 的 Turbopack 持久化文件缓存缺乏自动 GC，长期开发易膨胀至数十 GB 反向拖慢 I/O 与内存；
+      // 确需跨次启动持久化缓存时可通过环境变量 NEXT_TURBOPACK_DEV_CACHE=true 按需开启
       isrFlushToDisk: !isDev,
       serverComponentsHmrCache: true,
-      turbopackFileSystemCacheForDev: true,
+      turbopackFileSystemCacheForDev: ['true', '1', 'on'].includes((process.env.NEXT_TURBOPACK_DEV_CACHE ?? '').trim().toLowerCase()),
     },
     images: {
+      // 开发态默认跳过 /_next/image 实时 AVIF/WebP 转码以加快本地加载；需要联调图片优化时可设 NEXT_DEV_IMAGE_OPTIMIZE=true
+      unoptimized: isDev && !['true', '1', 'on'].includes((process.env.NEXT_DEV_IMAGE_OPTIMIZE ?? '').trim().toLowerCase()),
       formats: ['image/avif', 'image/webp'],
       qualities: [...IMAGE_QUALITIES],
       // 精简响应宽度档位（默认 16 档缩减为 9 档）：减小每张 <Image fill> 的 HTML srcSet 体积（近减半），
