@@ -4904,7 +4904,7 @@
     "quality": "质量 {quality}%",
     "computing": "计算中…",
     "hint_original": "图片按原样上传，不做压缩",
-    "hint": "宽度超过 {width}px 的图片会缩小到 {width}px，PNG 转为 WebP；GIF、SVG 等格式保持原样",
+    "hint": "宽度超过 {width}px 的图片会缩小到 {width}px，JPEG、PNG 等静态图转为 WebP；GIF、SVG、动图等保持原样",
     "size_saved": "{before} → {after}，节省 {percent}%",
     "size_computing": "{size} → 计算中…",
     "kept_original": "{size}，压缩后没有变小，保留原图",

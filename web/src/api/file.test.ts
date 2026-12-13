@@ -5,7 +5,11 @@ import { uploadFile } from './file'
 const client = vi.hoisted(() => ({ post: vi.fn(), delete: vi.fn() }))
 vi.mock('./client', () => ({ default: client }))
 // 不压缩，原样返回
-vi.mock('@/utils/client/image-compress', () => ({ compressImage: async (file: File) => file, DEFAULT_COMPRESS_LEVEL: 5 }))
+vi.mock('@/utils/client/image-compress', () => ({
+  compressImage: async (file: File) => file,
+  DEFAULT_COMPRESS_LEVEL: 5,
+  replaceFileExtension: (name: string, ext: string) => (name.includes('.') ? name.replace(/\.[^/.]+$/, `.${ext}`) : `${name}.${ext}`),
+}))
 
 const file = new File(['x'.repeat(10)], 'a.mp4', { type: 'video/mp4' })
 const ok = { data: { data: { id: 7, hash: 'h', url: '/f/7' } } }

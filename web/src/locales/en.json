@@ -4904,7 +4904,7 @@
     "quality": "Quality {quality}%",
     "computing": "Calculating…",
     "hint_original": "Images are uploaded as is, without compression",
-    "hint": "Images wider than {width}px are scaled down to {width}px and PNG is converted to WebP; GIF, SVG and other formats are left as is",
+    "hint": "Images wider than {width}px are scaled down to {width}px and JPEG/PNG images are converted to WebP; GIF, SVG, animated images and other formats are left as is",
     "size_saved": "{before} → {after}, {percent}% smaller",
     "size_computing": "{size} → calculating…",
     "kept_original": "{size}, not smaller after compression, original kept",

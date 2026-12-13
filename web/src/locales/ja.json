@@ -4904,7 +4904,7 @@
     "quality": "画質 {quality}%",
     "computing": "計算中…",
     "hint_original": "画像を圧縮せずそのままアップロードします",
-    "hint": "幅が {width}px を超える画像は {width}px に縮小し、PNG は WebP に変換します。GIF や SVG などはそのままです",
+    "hint": "幅が {width}px を超える画像は {width}px に縮小し、JPEG・PNG などの静止画は WebP に変換します。GIF・SVG・アニメーション画像などはそのままです",
     "size_saved": "{before} → {after}（{percent}% 削減）",
     "size_computing": "{size} → 計算中…",
     "kept_original": "{size}（圧縮しても小さくならないため元画像を使用）",

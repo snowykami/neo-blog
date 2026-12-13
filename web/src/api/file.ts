@@ -1,7 +1,7 @@
 import type { FileModel, StorageMigrationStatus, StorageMirrorSyncStatus, StorageProviderConfig, StorageProviderUsage } from '@/models/file'
 import type { BaseResponse } from '@/models/resp'
 import { CanceledError } from 'axios'
-import { compressImage, DEFAULT_COMPRESS_LEVEL } from '@/utils/client/image-compress'
+import { compressImage, DEFAULT_COMPRESS_LEVEL, replaceFileExtension } from '@/utils/client/image-compress'
 import axiosClient from './client'
 
 /**
@@ -41,13 +41,22 @@ export async function uploadFile({
   }
 
   // 仅对 JPEG / PNG / WebP 图片且 compressLevel > 0 时压缩；界面预览过的会直接复用缓存的结果
+  const originalType = file.type
   file = await compressImage(file, compressLevel)
   if (signal?.aborted)
     throw new CanceledError()
 
+  // 调用方显式指定了 name 且压缩改变了格式（如 .jpg -> .webp）时，同步更新后缀，避免文件名与真实 MIME 错位
+  let uploadName = name || file.name
+  if (name && file.type && file.type !== originalType) {
+    const ext = file.type.split('/')[1]
+    if (ext)
+      uploadName = replaceFileExtension(name, ext)
+  }
+
   const formData = new FormData()
   formData.append('file', file)
-  formData.append('name', name || file.name)
+  formData.append('name', uploadName)
   formData.append('group', group || '')
   // 仅管理员可指定存储源，未指定时不传该字段
   if (providerId)

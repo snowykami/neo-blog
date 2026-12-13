@@ -5,7 +5,7 @@ import type { KeyboardEvent, PointerEvent, ReactNode, SyntheticEvent } from 'rea
 import type { CompressPreview } from '@/hooks/use-image-compress'
 import { ChevronsLeftRightIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -19,10 +19,11 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
+import { useCompressPreview } from '@/hooks/use-image-compress'
 import { useObjectUrl } from '@/hooks/use-object-url'
 import { useOperationT } from '@/hooks/use-translations'
 import { cn } from '@/lib/utils'
-import { COMPRESS_PRESETS } from '@/utils/client/image-compress'
+import { COMPRESS_PRESETS, isKnownAnimatedImage } from '@/utils/client/image-compress'
 import { formatDataSize } from '@/utils/common/datasize'
 import { CompressLevelPicker } from './compress-level-picker'
 
@@ -53,14 +54,14 @@ export function CompressPreviewDialog({
   file,
   level,
   onLevelChange,
-  preview,
 }: {
   /** 触发器（asChild） */
   children: ReactNode
   file: File
   level: number
   onLevelChange: (level: number) => void
-  preview: CompressPreview
+  /** 保留向后兼容，弹窗内部按单图独立预压并复用全局缓存 */
+  preview?: CompressPreview
 }) {
   const t = useTranslations('ImageCompress')
   const operationT = useOperationT()
@@ -72,8 +73,7 @@ export function CompressPreviewDialog({
           <DialogTitle>{t('preview_title')}</DialogTitle>
           <DialogDescription className="break-all">{file.name}</DialogDescription>
         </DialogHeader>
-        <CompressPreviewBody file={file} level={level} preview={preview} />
-        <CompressLevelPicker value={level} onValueChange={onLevelChange} sizes={preview.sizesOf([file])} />
+        <CompressPreviewModalContent file={file} level={level} onLevelChange={onLevelChange} />
         <DialogFooter>
           <DialogClose asChild>
             <Button type="button">{operationT('confirm')}</Button>
@@ -81,6 +81,26 @@ export function CompressPreviewDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** 弹窗打开时才挂载：只为当前这张图片预压全部档位，直接复用全局缓存 */
+function CompressPreviewModalContent({
+  file,
+  level,
+  onLevelChange,
+}: {
+  file: File
+  level: number
+  onLevelChange: (level: number) => void
+}) {
+  const singleFile = useMemo(() => [file], [file])
+  const singlePreview = useCompressPreview(singleFile, level)
+  return (
+    <>
+      <CompressPreviewBody file={file} level={level} preview={singlePreview} />
+      <CompressLevelPicker value={level} onValueChange={onLevelChange} sizes={singlePreview.sizesOf(singleFile)} />
+    </>
   )
 }
 
@@ -97,9 +117,11 @@ function CompressPreviewBody({ file, level, preview }: { file: File, level: numb
     return <div className={FRAME_CLASS} />
 
   const original: PreviewSide = { src: originalUrl, label: t('preset_original'), size: file.size }
-  // 原图档或压缩后没有变小（按原图上传）时只展示原图
-  if (level === 0 || result === file)
-    return <SingleImage side={original} note={level > 0 ? t('preview_kept_original') : undefined} />
+  // 原图档、动图跳过或压缩后没有变小（按原图上传）时只展示原图
+  if (level === 0 || result === file) {
+    const note = level > 0 && !isKnownAnimatedImage(file) ? t('preview_kept_original') : undefined
+    return <SingleImage side={original} note={note} />
+  }
   if (!compressed || !compressedUrl) {
     return (
       <div className={cn(FRAME_CLASS, 'grid place-items-center')}>

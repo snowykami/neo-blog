@@ -4904,7 +4904,7 @@
     "quality": "품질 {quality}%",
     "computing": "계산 중…",
     "hint_original": "이미지를 압축하지 않고 그대로 업로드합니다",
-    "hint": "너비가 {width}px를 넘는 이미지는 {width}px로 줄이고 PNG는 WebP로 변환합니다. GIF, SVG 등은 그대로 둡니다",
+    "hint": "너비가 {width}px를 넘는 이미지는 {width}px로 줄이고 JPEG·PNG 등 정지 이미지는 WebP로 변환합니다. GIF, SVG, 애니메이션 이미지 등은 그대로 둡니다",
     "size_saved": "{before} → {after}, {percent}% 절감",
     "size_computing": "{size} → 계산 중…",
     "kept_original": "{size}, 압축해도 작아지지 않아 원본 유지",

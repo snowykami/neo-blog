@@ -20,18 +20,24 @@ export function useCompressLevel(fallback = DEFAULT_COMPRESS_LEVEL) {
   return [snapToCompressPreset(stored ?? fallback), setStored] as const
 }
 
-export type CompressSizes = Record<number, number | undefined>
+export type CompressSizes = Record<number, number | null | undefined>
+
+// 批量选图超过该数量时，仅预压当前选中档位（避免 WASM 后台连续编码过多图片），切换到其他档位或打开单图预览时再按需计算
+const PRECOMPRESS_ALL_LEVELS_LIMIT = 4
 
 /**
- * 在后台预先压缩所选图片：当前档位优先，其余档位随后算好，切换档位时可立即看到体积和效果。
+ * 在后台预先压缩所选图片：当前档位优先，文件较少时随后算好其余档位，切换档位时可立即看到体积和效果。
  * 结果按文件缓存，上传时直接复用
  */
 export function useCompressPreview(files: readonly File[], level: number) {
   const [, setVersion] = useState(0)
+  const precompressAll = files.length <= PRECOMPRESS_ALL_LEVELS_LIMIT
 
   useEffect(() => {
     let cancelled = false
-    const levels = [level, ...COMPRESS_PRESETS.map(preset => preset.level).filter(other => other !== level)]
+    const levels = precompressAll
+      ? [level, ...COMPRESS_PRESETS.map(preset => preset.level).filter(other => other !== level)]
+      : [level]
     void (async () => {
       // 逐个压缩，避免同时解码多张大图占用过多内存
       for (const current of levels) {
@@ -49,12 +55,17 @@ export function useCompressPreview(files: readonly File[], level: number) {
     return () => {
       cancelled = true
     }
-  }, [files, level])
+  }, [files, level, precompressAll])
 
   /** 文件在指定档位（默认当前档位）下的上传结果，尚未压缩完成时为 undefined */
   const resultOf = (file: File, at = level) => peekCompressedImage(file, at)
 
-  /** 各档位下这些文件的总体积，有文件尚未压缩完成的档位为 undefined；没有文件时返回 undefined */
+  /**
+   * 各档位下这些文件的总体积：
+   * - number：已算完的总体积
+   * - undefined：正在计算中
+   * - null：批量模式下未启动该档位预压（界面回退展示质量百分比，切过去再计算）
+   */
   const sizesOf = (targets: readonly File[]): CompressSizes | undefined => {
     if (targets.length === 0)
       return undefined
@@ -63,7 +74,7 @@ export function useCompressPreview(files: readonly File[], level: number) {
       for (const file of targets) {
         const result = peekCompressedImage(file, at)
         if (!result)
-          return [at, undefined]
+          return [at, precompressAll || at === level ? undefined : null]
         total += result.size
       }
       return [at, total]

@@ -6,7 +6,7 @@ import { useId } from 'react'
 import { Label } from '@/components/ui/label'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
-import { COMPRESS_MAX_WIDTH, COMPRESS_PRESETS, compressQuality, isCompressibleImage } from '@/utils/client/image-compress'
+import { COMPRESS_PRESETS, compressQuality, getCompressPreset, isCompressibleImage, isKnownAnimatedImage } from '@/utils/client/image-compress'
 import { formatDataSize } from '@/utils/common/datasize'
 
 /**
@@ -29,12 +29,14 @@ export function CompressLevelPicker({
   const labelId = useId()
 
   const describe = (level: number) => {
-    if (sizes) {
+    if (sizes && sizes[level] !== null) {
       const size = sizes[level]
       return size === undefined ? t('computing') : formatDataSize({ size })
     }
     return level === 0 ? t('no_compress') : t('quality', { quality: Math.round(compressQuality(level) * 100) })
   }
+
+  const activePreset = getCompressPreset(value)
 
   return (
     <div className={cn('grid gap-2', className)}>
@@ -56,7 +58,7 @@ export function CompressLevelPicker({
         ))}
       </ToggleGroup>
       <p className="text-xs text-muted-foreground">
-        {value === 0 ? t('hint_original') : t('hint', { width: COMPRESS_MAX_WIDTH })}
+        {value === 0 ? t('hint_original') : t('hint', { width: activePreset.maxWidth })}
       </p>
     </div>
   )
@@ -81,7 +83,7 @@ export function CompressSizeChange({
   const size = format(file.size)
   if (level === 0 || !file.type.startsWith('image/'))
     return size
-  if (!isCompressibleImage(file))
+  if (!isCompressibleImage(file) || isKnownAnimatedImage(file))
     return t('unsupported', { size })
   if (!result)
     return t('size_computing', { size })
