@@ -19,7 +19,7 @@ func UsePublicCORS(allowedMethods ...string) app.HandlerFunc {
 	return func(ctx context.Context, c *app.RequestContext) {
 		c.Header("Access-Control-Allow-Origin", "*")
 		c.Header("Access-Control-Allow-Methods", methods)
-		c.Header("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept, MCP-Protocol-Version, Mcp-Session-Id, Last-Event-ID")
+		c.Header("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept, MCP-Protocol-Version, Mcp-Session-Id, Last-Event-ID, X-Upload-Ticket")
 		c.Header("Access-Control-Expose-Headers", "WWW-Authenticate, Mcp-Session-Id")
 		c.Header("Access-Control-Max-Age", "86400")
 		if string(c.Method()) == http.MethodOptions {

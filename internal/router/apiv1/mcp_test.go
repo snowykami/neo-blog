@@ -1,8 +1,12 @@
 package apiv1
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
+	"mime/multipart"
 	"net/http"
 	"path/filepath"
 	"slices"
@@ -14,7 +18,11 @@ import (
 	"github.com/snowykami/neo-blog/internal/model"
 	"github.com/snowykami/neo-blog/internal/repo"
 	"github.com/snowykami/neo-blog/internal/service"
+	"github.com/snowykami/neo-blog/internal/storage"
+	"github.com/snowykami/neo-blog/internal/storage/local"
 	"github.com/snowykami/neo-blog/pkg/constant"
+	"github.com/snowykami/neo-blog/pkg/sharedstate"
+	"github.com/snowykami/neo-blog/pkg/storageprovider"
 )
 
 // bearerTransport 为每个请求附加 Authorization 头
@@ -92,7 +100,7 @@ func TestMCPEndpoint(t *testing.T) {
 		}
 	}
 	slices.Sort(names)
-	if got := strings.Join(names, ","); got != "create_post,dry_run_ai_user,find_ai_users,get_ai_user,get_ai_user_run,get_post,get_writing_guide,import_ai_users,list_posts,list_taxonomy,publish_post,unpublish_post,update_post,upload_image" {
+	if got := strings.Join(names, ","); got != "create_image_upload_ticket,create_post,dry_run_ai_user,find_ai_users,get_ai_user,get_ai_user_run,get_post,get_writing_guide,import_ai_users,list_posts,list_taxonomy,publish_post,unpublish_post,update_post,upload_image" {
 		t.Fatalf("tools: %s", got)
 	}
 
@@ -180,5 +188,124 @@ func TestMCPAIUserTools(t *testing.T) {
 	got := call("get_ai_user", map[string]any{"username": "furina_fontaine"})
 	if profile, _ := got["agent"].(map[string]any)["profile"].(map[string]any); profile["persona"] != "我是芙宁娜" {
 		t.Fatalf("get = %v", got)
+	}
+}
+
+// 经真实 Hertz 流式路由验证：MCP 签发短期上传票据 + OPTIONS CORS 预检 + multipart 直传 + 超大文件 413
+func TestMCPImageUploadTicketRoute(t *testing.T) {
+	sharedstate.UseMemory()
+	t.Setenv(constant.EnvKeyDBDriver, "sqlite")
+	t.Setenv(constant.EnvKeyDBURL, "")
+	t.Setenv(constant.EnvKeyDBPath, filepath.Join(t.TempDir(), "test.db"))
+	if err := repo.InitDatabase(); err != nil {
+		t.Fatalf("init database: %v", err)
+	}
+	provider, err := local.NewLocalStorageProvider(model.StorageProviderModelAndDto{
+		ID: 1, Name: "test", Type: "local", IsDefault: true,
+		StorageProviderConfig: model.StorageProviderConfig{BaseDir: t.TempDir()},
+	})
+	if err != nil {
+		t.Fatalf("storage provider: %v", err)
+	}
+	storage.ReplaceStorageProviders(map[uint]storageprovider.StorageProvider{1: provider})
+
+	editor := &model.User{Username: "uploader", Email: "uploader@test.local", Role: constant.RoleEditor}
+	repo.GetDB().Create(editor)
+	token, svcerr := service.NewAPITokenService().Create(
+		context.WithValue(context.Background(), "user_id", editor.ID),
+		&dto.CreateAPITokenReq{Name: "agent", Scopes: []string{constant.ScopeFilesWrite}},
+	)
+	if svcerr != nil {
+		t.Fatalf("create token: %v", svcerr)
+	}
+
+	baseAPI := startRoutes(t, registerMCPRoutes)
+	mcpEndpoint := baseAPI + "/mcp"
+	uploadEndpoint := mcpEndpoint + "/upload-image"
+
+	// 1. OPTIONS 预检返回 204 并放行 X-Upload-Ticket
+	optReq, _ := http.NewRequest(http.MethodOptions, uploadEndpoint, nil)
+	optResp, err := http.DefaultClient.Do(optReq)
+	if err != nil {
+		t.Fatalf("options: %v", err)
+	}
+	_ = optResp.Body.Close()
+	if optResp.StatusCode != http.StatusNoContent || !strings.Contains(optResp.Header.Get("Access-Control-Allow-Headers"), "X-Upload-Ticket") {
+		t.Fatalf("options preflight: status=%d allow-headers=%q", optResp.StatusCode, optResp.Header.Get("Access-Control-Allow-Headers"))
+	}
+
+	// 2. 通过 MCP 申领可上传 2 次的票据
+	ctx := context.Background()
+	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil)
+	session, err := client.Connect(ctx, &mcp.StreamableClientTransport{
+		Endpoint:             mcpEndpoint,
+		HTTPClient:           &http.Client{Transport: bearerTransport{token.Token}},
+		DisableStandaloneSSE: true,
+		MaxRetries:           -1,
+	}, nil)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	defer session.Close()
+
+	res, err := session.CallTool(ctx, &mcp.CallToolParams{
+		Name:      "create_image_upload_ticket",
+		Arguments: map[string]any{"max_files": 2},
+	})
+	if err != nil || res.IsError {
+		t.Fatalf("create_image_upload_ticket: %v %s", err, contentText(res))
+	}
+	out, _ := res.StructuredContent.(map[string]any)
+	ticket := fmt.Sprint(out["ticket"])
+	if !strings.HasPrefix(ticket, "mup_") {
+		t.Fatalf("unexpected ticket: %v", out)
+	}
+
+	tinyPNG, _ := base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=")
+
+	// 3. 用 Authorization: Bearer mup_... + filename 表单覆盖上传成功
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	_ = mw.WriteField("filename", "custom_name")
+	fw, _ := mw.CreateFormFile("file", "ignored.jpg")
+	_, _ = fw.Write(tinyPNG)
+	_ = mw.Close()
+
+	req, _ := http.NewRequest(http.MethodPost, uploadEndpoint, &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req.Header.Set("Authorization", "Bearer "+ticket)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("upload: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("upload status: %d", resp.StatusCode)
+	}
+	var uploaded map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&uploaded); err != nil {
+		t.Fatalf("decode upload resp: %v", err)
+	}
+	if !strings.HasPrefix(fmt.Sprint(uploaded["url"]), "/api/v1/file/f/") || !strings.HasPrefix(fmt.Sprint(uploaded["markdown"]), "![custom_name](") {
+		t.Fatalf("unexpected upload response: %+v", uploaded)
+	}
+
+	// 4. 超过 11 MiB 的请求体被提前拒绝（413）
+	var huge bytes.Buffer
+	hmw := multipart.NewWriter(&huge)
+	hfw, _ := hmw.CreateFormFile("file", "huge.png")
+	_, _ = hfw.Write(tinyPNG)
+	_, _ = hfw.Write(make([]byte, 11<<20))
+	_ = hmw.Close()
+	hugeReq, _ := http.NewRequest(http.MethodPost, uploadEndpoint, &huge)
+	hugeReq.Header.Set("Content-Type", hmw.FormDataContentType())
+	hugeReq.Header.Set("X-Upload-Ticket", ticket)
+	hugeResp, err := http.DefaultClient.Do(hugeReq)
+	if err != nil {
+		t.Fatalf("huge upload: %v", err)
+	}
+	_ = hugeResp.Body.Close()
+	if hugeResp.StatusCode != http.StatusRequestEntityTooLarge {
+		t.Fatalf("huge upload: want 413, got %d", hugeResp.StatusCode)
 	}
 }

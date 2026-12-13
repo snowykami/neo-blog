@@ -24,7 +24,7 @@ func UseCookieCSRF() app.HandlerFunc {
 		}
 		// OAuth 公开协议端点（动态注册、换取令牌、吊销令牌）完全不读取浏览器会话 Cookie，豁免 Origin 检查以兼容跨源浏览器 MCP 客户端
 		switch string(c.Request.URI().Path()) {
-		case "/api/v1/oauth/register", "/api/v1/oauth/token", "/api/v1/oauth/revoke":
+		case "/api/v1/oauth/register", "/api/v1/oauth/token", "/api/v1/oauth/revoke", "/api/v1/mcp/upload-image":
 			c.Next(ctx)
 			return
 		}

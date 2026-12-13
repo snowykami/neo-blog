@@ -12,6 +12,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/sirupsen/logrus"
 	"github.com/snowykami/neo-blog/internal/ctxutils"
+	"github.com/snowykami/neo-blog/internal/tools"
 	"github.com/snowykami/neo-blog/pkg/errs"
 )
 
@@ -38,16 +39,38 @@ Typical flow: get_writing_guide -> list_posts or get_post -> update_post (draft,
 
 AI users (admin only, scopes ai_agents:read and ai_agents:write): accounts whose comments and likes are driven by the site's AI model, each with a personality profile. They pair with the neo-blog-persona-distill skill, which "distills" a real person or a fictional character into an import file. Before importing, call find_ai_users with every name the person is known by: if an AI user for the same person already exists (even under another username), read it with get_ai_user, merge the new findings into it, and import under its existing username so it is updated instead of duplicated. Ask the user when a match is uncertain. Then import_ai_users with dry_run, show the user the result, import for real, and optionally dry_run_ai_user on a post to check how it would comment.`
 
+type externalBaseURLCtxKey struct{}
+
+func withExternalBaseURL(ctx context.Context, baseURL string) context.Context {
+	return context.WithValue(ctx, externalBaseURLCtxKey{}, baseURL)
+}
+
+func externalBaseURLFromContext(ctx context.Context) string {
+	if v, ok := ctx.Value(externalBaseURLCtxKey{}).(string); ok && v != "" {
+		return v
+	}
+	return tools.GetBaseUrl()
+}
+
 // NewHandler 创建 MCP 的 Streamable HTTP 处理器
 // 采用无状态 + JSON 响应：每个请求独立处理，便于经过 Next.js rewrites 等反向代理转发
 func NewHandler() http.Handler {
 	server := newServer()
-	return mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{
+	mcpHandler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{
 		Stateless:           true,
 		JSONResponse:        true,
 		MaxRequestBodyBytes: maxRequestBodyBytes,
 		// 远程服务以 Bearer Token 鉴权，不依赖 Cookie，DNS 重绑定无法借用身份；部署在本机反向代理之后时 Host 也不是 localhost
 		DisableLocalhostProtection: true,
+	})
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		baseURL := tools.ResolveExternalBaseURL(
+			r.Header.Get("X-Forwarded-Proto"),
+			r.Header.Get("X-Forwarded-Host"),
+			r.Host,
+			r.TLS != nil,
+		)
+		mcpHandler.ServeHTTP(w, r.WithContext(withExternalBaseURL(r.Context(), baseURL)))
 	})
 }
 
