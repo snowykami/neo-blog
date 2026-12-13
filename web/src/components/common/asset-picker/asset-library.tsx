@@ -33,11 +33,12 @@ export type AssetScope = 'mine' | 'all'
  */
 function useAssetList({ query, type, scope, refreshKey }: { query: string, type?: FileTypeFilter, scope: AssetScope, refreshKey: number }) {
   const errorMessageT = useErrorMessageT()
-  const [state, setState] = React.useState<{ files: FileModel[], total: number, page: number, loading: boolean, error: string | null }>({
+  const [state, setState] = React.useState<{ files: FileModel[], total: number, page: number, loading: boolean, exhausted: boolean, error: string | null }>({
     files: [],
     total: 0,
     page: 1,
     loading: true,
+    exhausted: false,
     error: null,
   })
   const [page, setPage] = React.useState(1)
@@ -52,18 +53,25 @@ function useAssetList({ query, type, scope, refreshKey }: { query: string, type?
 
   React.useEffect(() => {
     let cancelled = false
-    setState(prev => ({ ...prev, loading: true, error: null }))
+    setState(prev => ({ ...prev, loading: true, error: null, ...(page === 1 ? { exhausted: false } : {}) }))
     listFiles({ page, size: PAGE_SIZE, query: query || undefined, type, scope, orderBy: 'created_at', desc: true })
       .then((res) => {
         if (cancelled)
           return
-        setState(prev => ({
-          files: page === 1 ? res.data.files : [...prev.files, ...res.data.files.filter(file => !prev.files.some(item => item.id === file.id))],
-          total: res.data.total,
-          page,
-          loading: false,
-          error: null,
-        }))
+        setState((prev) => {
+          const nextFiles = page === 1
+            ? res.data.files
+            : [...prev.files, ...res.data.files.filter(file => !prev.files.some(item => item.id === file.id))]
+          return {
+            files: nextFiles,
+            total: res.data.total,
+            page,
+            loading: false,
+            // 返回空页或已达 total 时标记到底，防止 total 漂移导致自动滚动无限请求
+            exhausted: res.data.files.length === 0 || nextFiles.length >= res.data.total,
+            error: null,
+          }
+        })
       })
       .catch((error: unknown) => {
         if (!cancelled)
@@ -74,13 +82,21 @@ function useAssetList({ query, type, scope, refreshKey }: { query: string, type?
     }
   }, [page, query, type, scope, refreshKey, retryKey, errorMessageT])
 
+  const loadMore = React.useCallback(() => {
+    setPage(prev => (prev === state.page ? prev + 1 : prev))
+  }, [state.page])
+
+  const retry = React.useCallback(() => {
+    setRetryKey(key => key + 1)
+  }, [])
+
   return {
     ...state,
     // 正在请求的页码；与 state.page（最后成功加载的页）区分，筛选变化后据此显示骨架屏
     requestedPage: page,
-    hasMore: state.files.length < state.total,
-    loadMore: () => setPage(state.page + 1),
-    retry: () => setRetryKey(key => key + 1),
+    hasMore: !state.exhausted && state.files.length < state.total,
+    loadMore,
+    retry,
   }
 }
 
@@ -109,6 +125,32 @@ export function AssetLibrary({
   const type = lockedType ?? (typeFilter === 'all' ? undefined : typeFilter)
   const { files, total, loading, error, hasMore, requestedPage, loadMore, retry } = useAssetList({ query, type, scope, refreshKey })
   const initialLoading = loading && requestedPage === 1
+  const scrollContainerRef = React.useRef<HTMLDivElement>(null)
+  const loadMoreTriggerRef = React.useRef<HTMLDivElement>(null)
+
+  // 筛选条件变化时滚回顶部，避免停留在旧列表底部立刻触发新一轮分页
+  React.useEffect(() => {
+    scrollContainerRef.current?.scrollTo({ top: 0 })
+  }, [query, type, scope, refreshKey])
+
+  // 滚动接近底部（提前 180px）自动加载下一页；出错时暂停自动触发，改由用户手动重试
+  React.useEffect(() => {
+    if (!hasMore || loading || error || initialLoading)
+      return
+    const root = scrollContainerRef.current
+    const target = loadMoreTriggerRef.current
+    if (!root || !target || typeof IntersectionObserver === 'undefined')
+      return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some(entry => entry.isIntersecting))
+          loadMore()
+      },
+      { root, rootMargin: '0px 0px 180px 0px' },
+    )
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [hasMore, loading, error, initialLoading, loadMore, files.length])
 
   return (
     <div className="grid min-h-0 gap-3">
@@ -150,7 +192,7 @@ export function AssetLibrary({
         )}
       </div>
 
-      <div className="max-h-[52dvh] min-h-48 overflow-y-auto overscroll-contain rounded-lg sm:max-h-[min(56vh,520px)]">
+      <div ref={scrollContainerRef} className="max-h-[52dvh] min-h-48 overflow-y-auto overscroll-contain rounded-lg sm:max-h-[min(56vh,520px)]">
         {error && files.length === 0
           ? (
               <Alert variant="destructive">
@@ -197,15 +239,21 @@ export function AssetLibrary({
                         )
                       })}
                     </div>
-                    <div className="flex items-center justify-center gap-3 text-xs text-muted-foreground">
+                    <div
+                      ref={loadMoreTriggerRef}
+                      className="flex min-h-8 items-center justify-center gap-2 py-1 text-xs text-muted-foreground"
+                    >
+                      {loading && <Spinner className="size-3.5" />}
                       <span>{t('loaded_count', { count: files.length, total })}</span>
-                      {hasMore && (
-                        <Button type="button" size="sm" variant="outline" disabled={loading} onClick={loadMore}>
-                          {loading && <Spinner />}
-                          {t('load_more')}
-                        </Button>
+                      {error && (
+                        <>
+                          <span className="text-destructive">{error}</span>
+                          <Button type="button" size="sm" variant="outline" onClick={retry}>
+                            <RotateCwIcon />
+                            {t('retry')}
+                          </Button>
+                        </>
                       )}
-                      {error && <span className="text-destructive">{error}</span>}
                     </div>
                   </div>
                 )}
