@@ -12,10 +12,6 @@ export interface ContentReferenceLink {
 }
 
 const SKIP_LINK_ANCESTOR_SELECTOR = 'pre, code'
-// 带子路径参数的站内内容前缀（要求后面必须跟具体 ID / slug）
-const INTERNAL_SUBPATH_PREFIXES = ['/p/', '/page/']
-// 独立功能页路径（精确匹配或后接 / 子路径，避免误匹配 /music.mp3、/linksfoo）
-const INTERNAL_PAGE_SEGMENTS = ['/links', '/moments', '/music']
 const GENERIC_LABELS = new Set([
   'link',
   'here',
@@ -65,28 +61,11 @@ function formatHostDisplay(url: URL): string {
   return combined.length > 48 ? `${combined.slice(0, 45)}…` : combined
 }
 
-function isAllowedInternalPathname(pathname: string): boolean {
-  if (INTERNAL_SUBPATH_PREFIXES.some(prefix => pathname.startsWith(prefix) && pathname.length > prefix.length))
-    return true
-  return INTERNAL_PAGE_SEGMENTS.some(seg => pathname === seg || pathname.startsWith(`${seg}/`))
-}
-
 function normalizeLink(rawHref: string): { key: string, href: string, hostDisplay: string, external: boolean } | null {
   const trimmed = rawHref.trim()
-  if (!trimmed || trimmed.startsWith('#'))
+  // 跳过空链、页内锚点及站内相对路径（站内引用已在正文中直接呈现，底部参考列表仅收录外部链接）
+  if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith('/'))
     return null
-
-  // 站内内容路径（排除 // 与 /\ 协议相对地址、静态文件下载路径及非法前缀）
-  if (/^\/(?![/\\])/.test(trimmed)) {
-    const pathname = trimmed.split(/[?#]/, 1)[0]
-    if (!isAllowedInternalPathname(pathname))
-      return null
-    const cleanPath = pathname.length > 1 ? trimTrailingSlashes(pathname) : pathname
-    const queryPart = trimmed.includes('?') ? `?${trimmed.split('?', 2)[1].split('#', 1)[0]}` : ''
-    const key = `${cleanPath}${queryPart}`
-    const hostDisplay = cleanPath.length > 48 ? `${cleanPath.slice(0, 45)}…` : cleanPath
-    return { key, href: trimmed, hostDisplay, external: false }
-  }
 
   try {
     const parsed = new URL(trimmed)
