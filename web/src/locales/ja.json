@@ -4917,6 +4917,11 @@
     "save": "保存",
     "cancel": "キャンセル",
     "add_item": "追加",
+    "batch_upload_images": "一括アップロード",
+    "batch_upload_limit": "上限に達しました（最大 {max} 枚）",
+    "batch_upload_trimmed": "上限を超えたため、最初の {count} 枚のみアップロードします",
+    "batch_upload_success": "{count} 枚の画像をアップロードしました",
+    "batch_upload_failed": "{count} 枚の画像のアップロードに失敗しました",
     "remove_item": "削除",
     "move_up": "上へ移動",
     "move_down": "下へ移動",
@@ -4958,6 +4963,54 @@
       "example": {
         "title": "ヒント",
         "content": "/ を入力するとコンポーネントをすばやく挿入できます。"
+      }
+    },
+    "imageGrid": {
+      "name": "画像ギャラリー",
+      "description": "複数の画像をグリッド・等高横並び・メイソンリーで整理し、クリックで拡大表示",
+      "empty": "画像がまだありません。編集してアップロードまたは URL を入力してください",
+      "fields": {
+        "layout": "レイアウト",
+        "columns": "列数",
+        "ratio": "アスペクト比",
+        "gap": "余白",
+        "caption": "キャプション",
+        "items": "画像一覧",
+        "src": "画像 URL",
+        "alt": "代替テキスト"
+      },
+      "options": {
+        "layout": {
+          "grid": "グリッド",
+          "row": "等高横並び",
+          "masonry": "メイソンリー"
+        },
+        "columns": {
+          "auto": "自動",
+          "2": "2 列",
+          "3": "3 列",
+          "4": "4 列"
+        },
+        "ratio": {
+          "auto": "元の比率",
+          "16:9": "16:9 ワイド",
+          "4:3": "4:3 クラシック",
+          "3:2": "3:2 写真",
+          "1:1": "1:1 正方形"
+        },
+        "gap": {
+          "sm": "狭め",
+          "md": "標準",
+          "lg": "広め"
+        }
+      },
+      "placeholders": {
+        "src": "ライブラリから選択または画像 URL を入力",
+        "caption": "任意の説明文",
+        "alt": "任意（アクセシビリティ用）"
+      },
+      "descriptions": {
+        "layout": "等高横並びは画像の縦横比に応じて幅を自動配分し、メイソンリーは元の高さを保ちます"
       }
     },
     "codeTabs": {

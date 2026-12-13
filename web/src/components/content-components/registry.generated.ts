@@ -5,6 +5,7 @@ import commonLinkPreviewCard from '@/components/common/link-preview-card.content
 import contentComponentsCallout from '@/components/content-components/callout/callout.content'
 import contentComponentsCodeTabs from '@/components/content-components/code-tabs/code-tabs.content'
 import contentComponentsGithubRepo from '@/components/content-components/github-repo/github-repo.content'
+import contentComponentsImageGrid from '@/components/content-components/image-grid/image-grid.content'
 import contentComponentsLyricQuote from '@/components/content-components/lyric-quote/lyric-quote.content'
 import contentComponentsNeteaseSong from '@/components/content-components/netease-song/netease-song.content'
 import contentComponentsPostRef from '@/components/content-components/post-ref/post-ref.content'
@@ -24,6 +25,7 @@ export const GENERATED_CONTENT_COMPONENTS: ContentComponentEntry[] = [
   { path: 'content-components/callout', def: contentComponentsCallout },
   { path: 'content-components/code-tabs', def: contentComponentsCodeTabs },
   { path: 'content-components/github-repo', def: contentComponentsGithubRepo },
+  { path: 'content-components/image-grid', def: contentComponentsImageGrid },
   { path: 'content-components/lyric-quote', def: contentComponentsLyricQuote },
   { path: 'content-components/netease-song', def: contentComponentsNeteaseSong },
   { path: 'content-components/post-ref', def: contentComponentsPostRef },

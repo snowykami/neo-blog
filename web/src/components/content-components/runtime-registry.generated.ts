@@ -12,6 +12,7 @@ export const CONTENT_COMPONENT_LOADERS: Record<string, RuntimeContentComponentSp
   codeTabs: { version: 1, heights: [2, 3, 4, 5, 6, 7], load: () => import('@/components/content-components/code-tabs/code-tabs') },
   collapsible: { version: 1, load: () => import('@/components/ui/collapsible.content-view') },
   githubRepo: { version: 1, heights: [2, 3, 4], load: () => import('@/components/content-components/github-repo/github-repo') },
+  imageGrid: { version: 1, load: () => import('@/components/content-components/image-grid/image-grid') },
   linkButton: { version: 1, load: () => import('@/components/ui/button.content-view') },
   linkCard: { version: 1, load: () => import('@/components/common/link-preview-card.content-view') },
   lyricQuote: { version: 1, load: () => import('@/components/content-components/lyric-quote/lyric-quote') },

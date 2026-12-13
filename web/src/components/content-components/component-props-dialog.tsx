@@ -4,11 +4,14 @@ import type { FieldValues, Resolver } from 'react-hook-form'
 import type { FieldDescriptor } from './schema-fields'
 import type { AnyContentComponentDef } from './types'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from 'lucide-react'
+import { ArrowDownIcon, ArrowUpIcon, Loader2Icon, PlusIcon, Trash2Icon, UploadIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { Suspense, useCallback, useEffect, useMemo } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useFieldArray, useForm, useFormContext, useWatch } from 'react-hook-form'
+import { toast } from 'sonner'
+import { uploadFile } from '@/api/file'
 import { AssetField } from '@/components/common/asset-picker'
+import { matchAccept } from '@/components/common/asset-picker/utils'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
@@ -105,30 +108,176 @@ function SchemaField({ field, path, component, t }: FieldProps) {
   )
 }
 
-/** 对象数组：逐项编辑，支持添加、删除与调整顺序，数量受 schema 的 min / max 限制 */
+/** 对象数组：逐项编辑，支持添加、删除、调整顺序，以及含图片字段时的批量多图上传 */
+const BATCH_UPLOAD_CONCURRENCY = 3
+
 function SchemaListField({ field, path, component, t }: FieldProps & { field: Extract<FieldDescriptor, { kind: 'list' }> }) {
-  const { control, formState } = useFormContext()
+  const { control, formState, getValues, setValue } = useFormContext()
   const { fields, append, remove, move } = useFieldArray({ control, name: path })
   const rootError = formState.errors[path] as { root?: { message?: string }, message?: string } | undefined
   const errorMessage = rootError?.root?.message ?? rootError?.message
+  const imageChild = useMemo(() => field.fields.find(child => child.kind === 'image'), [field.fields])
+  const batchInputRef = useRef<HTMLInputElement>(null)
+  const uploadAbortRef = useRef<AbortController | null>(null)
+  const [batchUploading, setBatchUploading] = useState(false)
+
+  // 弹窗关闭或组件卸载时中止进行中的批量上传，触发 uploadFile 自动清理孤儿文件并阻止卸载后写表/弹提示
+  useEffect(() => {
+    return () => {
+      uploadAbortRef.current?.abort()
+      uploadAbortRef.current = null
+    }
+  }, [])
+
+  const handleBatchUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(event.target.files ?? [])
+    event.target.value = ''
+    if (!imageChild || selected.length === 0)
+      return
+
+    // 客户端过滤非图片文件（避免特权角色在文件选择器切到「所有文件」误传非图片到存储）
+    const imageFiles = selected.filter(file => matchAccept({ name: file.name, mimeType: file.type }, 'image/*'))
+    const skippedCount = selected.length - imageFiles.length
+    if (skippedCount > 0)
+      toast.error(t('batch_upload_failed', { count: skippedCount }))
+    if (imageFiles.length === 0)
+      return
+
+    const currentItems = (getValues(path) as Record<string, unknown>[] | undefined) ?? []
+    const emptyCount = currentItems.filter((item) => {
+      const val = item?.[imageChild.name]
+      return typeof val !== 'string' || !val.trim()
+    }).length
+    const remainingAppend = Math.max(0, field.max - currentItems.length)
+    const maxAllowed = emptyCount + remainingAppend
+    if (maxAllowed <= 0) {
+      toast.warning(t('batch_upload_limit', { max: field.max }))
+      return
+    }
+
+    const filesToUpload = imageFiles.slice(0, maxAllowed)
+    if (imageFiles.length > maxAllowed)
+      toast.info(t('batch_upload_trimmed', { count: maxAllowed }))
+
+    const controller = new AbortController()
+    uploadAbortRef.current = controller
+    setBatchUploading(true)
+    try {
+      // 固定并发池（3 路），避免一次选择 24 张大图同时触发 canvas 压缩与上传造成内存峰值或 I/O 突发
+      const results: Array<{ url?: string, failed?: boolean }> = Array.from({ length: filesToUpload.length })
+      let nextIndex = 0
+      const worker = async () => {
+        while (!controller.signal.aborted) {
+          const idx = nextIndex++
+          if (idx >= filesToUpload.length)
+            return
+          try {
+            const res = await uploadFile({ file: filesToUpload[idx], signal: controller.signal })
+            results[idx] = { url: res.data.url }
+          }
+          catch {
+            if (controller.signal.aborted)
+              return
+            results[idx] = { failed: true }
+          }
+        }
+      }
+      await Promise.all(
+        Array.from({ length: Math.min(BATCH_UPLOAD_CONCURRENCY, filesToUpload.length) }, () => worker()),
+      )
+      if (controller.signal.aborted)
+        return
+
+      const uploadedUrls: string[] = []
+      let failedCount = 0
+      for (const result of results) {
+        if (result?.url)
+          uploadedUrls.push(result.url)
+        else if (result?.failed)
+          failedCount += 1
+      }
+
+      // 上传结束后重新读取最新表单列表，计算新鲜空槽位与剩余容量，防止并发编辑导致覆盖错位或超出 field.max
+      const latestItems = (getValues(path) as Record<string, unknown>[] | undefined) ?? []
+      const latestEmptySlots: number[] = []
+      latestItems.forEach((item, idx) => {
+        const val = item?.[imageChild.name]
+        if (typeof val !== 'string' || !val.trim())
+          latestEmptySlots.push(idx)
+      })
+      let latestRemainingAppend = Math.max(0, field.max - latestItems.length)
+      let slotCursor = 0
+      const toAppend: Record<string, unknown>[] = []
+      let appliedCount = 0
+      for (const url of uploadedUrls) {
+        if (slotCursor < latestEmptySlots.length) {
+          const targetIdx = latestEmptySlots[slotCursor++]
+          setValue(`${path}.${targetIdx}.${imageChild.name}`, url, { shouldDirty: true, shouldValidate: true })
+          appliedCount += 1
+        }
+        else if (latestRemainingAppend > 0) {
+          toAppend.push({ ...field.itemDefault, [imageChild.name]: url })
+          latestRemainingAppend -= 1
+          appliedCount += 1
+        }
+      }
+      if (toAppend.length > 0)
+        append(toAppend)
+
+      if (appliedCount > 0)
+        toast.success(t('batch_upload_success', { count: appliedCount }))
+      if (failedCount > 0)
+        toast.error(t('batch_upload_failed', { count: failedCount }))
+    }
+    finally {
+      if (uploadAbortRef.current === controller)
+        uploadAbortRef.current = null
+      if (!controller.signal.aborted)
+        setBatchUploading(false)
+    }
+  }
 
   return (
     <div className="grid gap-3">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm font-medium">{t(`${component}.fields.${field.name}`)}</span>
-        <Button type="button" variant="outline" size="sm" disabled={fields.length >= field.max} onClick={() => append({ ...field.itemDefault })}>
-          <PlusIcon />
-          {t('add_item')}
-        </Button>
+        <div className="flex items-center gap-2">
+          {imageChild && (
+            <>
+              <input
+                ref={batchInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={e => void handleBatchUpload(e)}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={batchUploading}
+                onClick={() => batchInputRef.current?.click()}
+              >
+                {batchUploading ? <Loader2Icon className="animate-spin" /> : <UploadIcon />}
+                {t('batch_upload_images')}
+              </Button>
+            </>
+          )}
+          <Button type="button" variant="outline" size="sm" disabled={batchUploading || fields.length >= field.max} onClick={() => append({ ...field.itemDefault })}>
+            <PlusIcon />
+            {t('add_item')}
+          </Button>
+        </div>
       </div>
       {fields.map((item, index) => (
         <div key={item.id} className="grid gap-4 rounded-lg border p-3">
           <div className="flex items-center gap-1">
             <span className="mr-auto text-xs font-medium text-muted-foreground">{t('item_index', { index: index + 1 })}</span>
-            <Button type="button" variant="ghost" size="icon-sm" aria-label={t('move_up')} disabled={index === 0} onClick={() => move(index, index - 1)}>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={t('move_up')} disabled={batchUploading || index === 0} onClick={() => move(index, index - 1)}>
               <ArrowUpIcon />
             </Button>
-            <Button type="button" variant="ghost" size="icon-sm" aria-label={t('move_down')} disabled={index === fields.length - 1} onClick={() => move(index, index + 1)}>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={t('move_down')} disabled={batchUploading || index === fields.length - 1} onClick={() => move(index, index + 1)}>
               <ArrowDownIcon />
             </Button>
             <Button
@@ -137,7 +286,7 @@ function SchemaListField({ field, path, component, t }: FieldProps & { field: Ex
               size="icon-sm"
               aria-label={t('remove_item')}
               className="text-destructive hover:text-destructive"
-              disabled={fields.length <= field.min}
+              disabled={batchUploading || fields.length <= field.min}
               onClick={() => remove(index)}
             >
               <Trash2Icon />

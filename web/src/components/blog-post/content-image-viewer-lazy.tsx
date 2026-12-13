@@ -3,7 +3,7 @@
 import type { ViewerImage } from './content-image-viewer'
 import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { COMPONENT_ROOT_SELECTOR } from '@/components/content-components/constants'
+import { COMPONENT_FALLBACK_ATTR, COMPONENT_ROOT_SELECTOR } from '@/components/content-components/constants'
 import { getVisibleElementById } from '@/utils/client/dom'
 import { useContentTranslationState } from './content-translation-context'
 
@@ -11,10 +11,22 @@ const LazyImageViewer = dynamic(() => import('./content-image-viewer').then(m =>
   ssr: false,
 })
 
+function isPreviewableImage(img: HTMLImageElement): boolean {
+  if (!img.currentSrc && !img.getAttribute('src'))
+    return false
+  if (img.closest('a'))
+    return false
+  // 排除已隐藏的组件静态降级 DOM（避免 imageGrid 等含图组件在灯箱中出现 2× 重复条目）
+  if (img.closest(`[${COMPONENT_FALLBACK_ATTR}][hidden], [hidden]`))
+    return false
+  // 组件岛内的封面/头像默认不参与正文灯箱；显式声明 data-previewable-image（如 imageGrid 图集）的组件图片允许接入灯箱
+  if (img.closest(COMPONENT_ROOT_SELECTOR) && !img.hasAttribute('data-previewable-image'))
+    return false
+  return true
+}
+
 function collectPreviewableImages(container: HTMLElement): HTMLImageElement[] {
-  return Array.from(container.querySelectorAll('img')).filter(
-    item => !item.closest(`a, ${COMPONENT_ROOT_SELECTOR}`) && Boolean(item.currentSrc || item.getAttribute('src')),
-  )
+  return Array.from(container.querySelectorAll('img')).filter(isPreviewableImage)
 }
 
 /**
@@ -37,10 +49,15 @@ export function ContentImageViewer({ containerId }: { containerId: string }) {
     }
   }, [revision])
 
-  // 仅当正文容器内确实存在可预览 <img> 时才启用预览与空闲预加载，纯文字文章不加载预览器分包
+  // 仅当正文容器内存在可预览 <img> 或组件岛（如异步水合的 imageGrid 图集）时才绑定预览监听，纯文字文章不加载预览器分包
   useEffect(() => {
     const container = getVisibleElementById(containerId)
-    if (!container || collectPreviewableImages(container).length === 0)
+    if (!container)
+      return
+    const hasInitialImages = collectPreviewableImages(container).length > 0
+    // SSR 阶段占位节点带 [data-component]，组件岛水合后才生成 [data-component-root]，两者均需识别
+    const hasComponentIslands = Boolean(container.querySelector(`[data-component], ${COMPONENT_ROOT_SELECTOR}`))
+    if (!hasInitialImages && !hasComponentIslands)
       return
 
     let cancelIdle: (() => void) | undefined
@@ -55,11 +72,12 @@ export function ContentImageViewer({ containerId }: { containerId: string }) {
         cancelIdle = () => window.clearTimeout(timer)
       }
     }
-    schedulePreload()
+    if (hasInitialImages)
+      schedulePreload()
 
     const onClick = (event: MouseEvent) => {
       const img = (event.target as Element | null)?.closest?.('img')
-      if (!(img instanceof HTMLImageElement) || !container.contains(img) || img.closest(`a, ${COMPONENT_ROOT_SELECTOR}`))
+      if (!(img instanceof HTMLImageElement) || !container.contains(img) || !isPreviewableImage(img))
         return
       // 懒加载尚未加载的图片 currentSrc 为空，回退到 src 属性；组件岛内的图片（封面、头像）不参与预览
       const list = collectPreviewableImages(container)

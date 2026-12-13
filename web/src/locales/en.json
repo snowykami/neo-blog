@@ -4917,6 +4917,11 @@
     "save": "Save",
     "cancel": "Cancel",
     "add_item": "Add",
+    "batch_upload_images": "Batch upload",
+    "batch_upload_limit": "Maximum item limit reached ({max} images)",
+    "batch_upload_trimmed": "Exceeded limit, uploading the first {count} images",
+    "batch_upload_success": "Uploaded and added {count} images",
+    "batch_upload_failed": "{count} image uploads failed",
     "remove_item": "Remove",
     "move_up": "Move up",
     "move_down": "Move down",
@@ -4958,6 +4963,54 @@
       "example": {
         "title": "Tip",
         "content": "Type / to insert components quickly."
+      }
+    },
+    "imageGrid": {
+      "name": "Image Gallery",
+      "description": "Arrange multiple images in a grid, justified row, or masonry layout with lightbox preview",
+      "empty": "No images added yet. Edit this block to upload or enter image URLs.",
+      "fields": {
+        "layout": "Layout",
+        "columns": "Columns",
+        "ratio": "Aspect ratio",
+        "gap": "Spacing",
+        "caption": "Caption",
+        "items": "Images",
+        "src": "Image URL",
+        "alt": "Alt text"
+      },
+      "options": {
+        "layout": {
+          "grid": "Grid",
+          "row": "Justified row",
+          "masonry": "Masonry"
+        },
+        "columns": {
+          "auto": "Auto",
+          "2": "2 columns",
+          "3": "3 columns",
+          "4": "4 columns"
+        },
+        "ratio": {
+          "auto": "Original",
+          "16:9": "16:9 Widescreen",
+          "4:3": "4:3 Classic",
+          "3:2": "3:2 Photo",
+          "1:1": "1:1 Square"
+        },
+        "gap": {
+          "sm": "Compact",
+          "md": "Normal",
+          "lg": "Relaxed"
+        }
+      },
+      "placeholders": {
+        "src": "Pick from library or enter image URL",
+        "caption": "Optional caption",
+        "alt": "Optional accessibility text"
+      },
+      "descriptions": {
+        "layout": "Justified row scales widths by natural aspect ratios; masonry preserves full image heights"
       }
     },
     "codeTabs": {

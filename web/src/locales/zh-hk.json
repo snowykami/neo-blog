@@ -4917,6 +4917,11 @@
     "save": "儲存",
     "cancel": "取消",
     "add_item": "新增",
+    "batch_upload_images": "批次上傳",
+    "batch_upload_limit": "已達數量上限（最多 {max} 張）",
+    "batch_upload_trimmed": "超出數量上限，僅上傳前 {count} 張圖片",
+    "batch_upload_success": "已上傳並填入 {count} 張圖片",
+    "batch_upload_failed": "有 {count} 張圖片上傳失敗",
     "remove_item": "刪除",
     "move_up": "上移",
     "move_down": "下移",
@@ -4958,6 +4963,54 @@
       "example": {
         "title": "小技巧",
         "content": "按 / 可以快速插入元件。"
+      }
+    },
+    "imageGrid": {
+      "name": "圖片編排",
+      "description": "多張圖片按網格、等高橫排或瀑布流排版，點擊可全螢幕預覽",
+      "empty": "尚未新增圖片，請編輯組件上傳或填入圖片網址",
+      "fields": {
+        "layout": "排版模式",
+        "columns": "欄數",
+        "ratio": "畫面比例",
+        "gap": "間距",
+        "caption": "圖片說明",
+        "items": "圖片清單",
+        "src": "圖片網址",
+        "alt": "替代文字"
+      },
+      "options": {
+        "layout": {
+          "grid": "網格並排",
+          "row": "等高橫排",
+          "masonry": "瀑布流"
+        },
+        "columns": {
+          "auto": "智慧欄數",
+          "2": "2 欄",
+          "3": "3 欄",
+          "4": "4 欄"
+        },
+        "ratio": {
+          "auto": "原始比例",
+          "16:9": "16:9 寬螢幕",
+          "4:3": "4:3 經典",
+          "3:2": "3:2 攝影",
+          "1:1": "1:1 方形"
+        },
+        "gap": {
+          "sm": "緊湊",
+          "md": "適中",
+          "lg": "寬鬆"
+        }
+      },
+      "placeholders": {
+        "src": "從素材庫選擇或輸入圖片網址",
+        "caption": "可選說明文字",
+        "alt": "可選，供無障礙閱讀與載入失敗時顯示"
+      },
+      "descriptions": {
+        "layout": "等高橫排會按圖片自然比例自動分配寬度；瀑布流保持原圖完整比例拼貼"
       }
     },
     "codeTabs": {

@@ -88,7 +88,7 @@
   }
 
   /* 图像：block、水平居中、垂直间距、圆角（卡内区块圆角）；与上面的对齐规则同优先级，写在后面 */
-  img:not([data-component-root] *) {
+  img#{$plain} {
     max-width: 100%;
     height: auto;
     display: block;
