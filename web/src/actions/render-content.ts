@@ -1,6 +1,7 @@
 'use server'
 
 import type { TocHeading } from '@/models/toc'
+import type { ContentReferenceLink } from '@/utils/server/content-links'
 import { renderContentHtml } from '@/utils/server/render-content'
 
 const MAX_ACTION_HTML_CHARS = 512_000
@@ -9,6 +10,7 @@ const MAX_COPY_LABEL_CHARS = 64
 export interface RenderedSafeContent {
   html: string
   headings: TocHeading[]
+  links: ContentReferenceLink[]
 }
 
 /**
@@ -18,9 +20,9 @@ export interface RenderedSafeContent {
  */
 export async function renderSafeContentAction(rawHtml: string, copyLabel: string): Promise<RenderedSafeContent> {
   if (typeof rawHtml !== 'string' || typeof copyLabel !== 'string')
-    return { html: '', headings: [] }
+    return { html: '', headings: [], links: [] }
   if (!rawHtml || rawHtml.length > MAX_ACTION_HTML_CHARS)
-    return { html: '', headings: [] }
+    return { html: '', headings: [], links: [] }
   const safeCopyLabel = copyLabel.slice(0, MAX_COPY_LABEL_CHARS)
   return renderContentHtml(rawHtml, { copyLabel: safeCopyLabel, cache: false })
 }

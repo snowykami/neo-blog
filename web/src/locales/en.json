@@ -3912,6 +3912,12 @@
       "system_test": "System test"
     }
   },
+  "PostReferences": {
+    "title": "Referenced links",
+    "locate_in_article": "Locate in article",
+    "expand_more": "Show {count} more links",
+    "collapse": "Collapse"
+  },
   "Copyright": {
     "author": "Author",
     "copyright_notice": "Copyright",

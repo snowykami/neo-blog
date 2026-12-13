@@ -3912,6 +3912,12 @@
       "system_test": "系统测试"
     }
   },
+  "PostReferences": {
+    "title": "文中提及的链接",
+    "locate_in_article": "定位到文中位置",
+    "expand_more": "展开其余 {count} 个链接",
+    "collapse": "收起"
+  },
   "Copyright": {
     "author": "作者",
     "copyright_notice": "版权声明",

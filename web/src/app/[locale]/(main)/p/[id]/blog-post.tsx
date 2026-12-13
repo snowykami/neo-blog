@@ -1,5 +1,6 @@
 import type { InitialTranslationMeta } from '@/components/blog-post/content-translation-bar.client'
 import type { Post } from '@/models/post'
+import type { ContentReferenceLink } from '@/utils/server/content-links'
 import { LockIcon } from 'lucide-react'
 import { getLocale, getTranslations } from 'next-intl/server'
 import { Suspense } from 'react'
@@ -22,6 +23,7 @@ import { PostBackground } from '@/components/blog-post/post-background.client'
 import { PostContinuation } from '@/components/blog-post/post-continuation'
 import { PostEditButton } from '@/components/blog-post/post-edit-button.client'
 import { PostLiveStats } from '@/components/blog-post/post-live-stats.client'
+import { PostReferences } from '@/components/blog-post/post-references'
 import { PostToc } from '@/components/blog-post/post-toc.client'
 import { TranslatedContentBody, TranslatedCoverImage, TranslatedDescription, TranslatedPostMeta, TranslatedTitle } from '@/components/blog-post/translated-content-slots.client'
 import { BlogSidebarAbout } from '@/components/blog-sidebar/blog-sidebar-card'
@@ -53,10 +55,11 @@ import '@/components/tiptap-node/inline-icon-node/inline-icon.scss'
 
 type SiteInfoData = Awaited<ReturnType<typeof getCachedSiteInfo>>
 
-// 正文卡片：标题、元信息、封面、正文、版权与点赞
+// 正文卡片：标题、元信息、封面、正文、参考链接、版权与点赞
 function PostArticle({
   post,
   html,
+  links,
   siteInfo,
   labels,
   isDraft,
@@ -64,6 +67,7 @@ function PostArticle({
 }: {
   post: Post
   html: string
+  links: ContentReferenceLink[]
   siteInfo: SiteInfoData
   labels: { untitled: string, pinned: string, private: string, aiSummary: string }
   isDraft?: boolean
@@ -178,7 +182,9 @@ function PostArticle({
         <ContentImageViewer containerId="blog-content" />
       </PostHeavySubtree>
 
-      <CopyrightCard post={postInfo} className="mt-8" />
+      <PostReferences links={links} className="mt-8" />
+
+      <CopyrightCard post={postInfo} className={links.length > 0 ? 'mt-4' : 'mt-8'} />
 
       {/* 点赞与分享 - Wrapped in Suspense for better performance；id 供顶栏「读完啦」提示跳转 */}
       {(likeEnabled || !isDraft) && (
@@ -223,7 +229,7 @@ export async function BlogPost({ post, isDraft = false, translation = null }: { 
   ])
   // 正文为空时显示一句提示（用段落而不是标题，不进目录）；渲染时照常经过净化
   const emptyContent = content ? '' : `<p>${commonT('empty_content')}</p>`
-  const [{ html, headings }, neighbors] = await Promise.all([
+  const [{ html, headings, links }, neighbors] = await Promise.all([
     renderContentHtml(content || emptyContent, { copyLabel: codeBlockT('copy') }),
     neighborsPromise,
   ])
@@ -245,6 +251,7 @@ export async function BlogPost({ post, isDraft = false, translation = null }: { 
       initialDescription={post.description ?? ''}
       initialHtml={html}
       initialHeadings={headings}
+      initialLinks={links}
       initialWords={initialWords}
       initialMinutes={initialMinutes}
       initialLabelNames={initialLabelNames}
@@ -273,7 +280,7 @@ export async function BlogPost({ post, isDraft = false, translation = null }: { 
           </div>
         )}
       >
-        <PostArticle post={post} html={html} siteInfo={siteInfo} labels={articleLabels} isDraft={isDraft} translation={translation} />
+        <PostArticle post={post} html={html} links={links} siteInfo={siteInfo} labels={articleLabels} isDraft={isDraft} translation={translation} />
         {!isDraft && neighbors && <PostContinuation neighbors={neighbors} />}
         {/* 评论区接近视口时才加载（见 DeferredCommentSection）；id 供顶栏迷你目录「去评论区」跳转 */}
         {commentEnabled && (

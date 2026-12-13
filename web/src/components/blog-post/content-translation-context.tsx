@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react'
 import type { TocHeading } from '@/models/toc'
+import type { ContentReferenceLink } from '@/utils/server/content-links'
 import { createContext, useCallback, useContext, useMemo, useState } from 'react'
 
 export interface ContentTranslationSnapshot {
@@ -9,6 +10,7 @@ export interface ContentTranslationSnapshot {
   description: string
   html: string
   headings: TocHeading[]
+  links?: ContentReferenceLink[]
   words: number
   minutes: number
   labelNames?: Record<string, string>
@@ -35,6 +37,7 @@ export function ContentTranslationStateProvider({
   initialDescription,
   initialHtml,
   initialHeadings,
+  initialLinks,
   initialWords,
   initialMinutes,
   initialLabelNames,
@@ -45,6 +48,7 @@ export function ContentTranslationStateProvider({
   initialDescription: string
   initialHtml: string
   initialHeadings: TocHeading[]
+  initialLinks?: ContentReferenceLink[]
   initialWords: number
   initialMinutes: number
   initialLabelNames?: Record<string, string>
@@ -56,12 +60,13 @@ export function ContentTranslationStateProvider({
     description: initialDescription,
     html: initialHtml,
     headings: initialHeadings,
+    links: initialLinks,
     words: initialWords,
     minutes: initialMinutes,
     labelNames: initialLabelNames,
     categoryName: initialCategoryName,
     revision: 0,
-  }), [initialCategoryName, initialDescription, initialHeadings, initialHtml, initialLabelNames, initialMinutes, initialTitle, initialWords])
+  }), [initialCategoryName, initialDescription, initialHeadings, initialHtml, initialLabelNames, initialLinks, initialMinutes, initialTitle, initialWords])
 
   const labelNamesKey = useMemo(
     () => (initialLabelNames

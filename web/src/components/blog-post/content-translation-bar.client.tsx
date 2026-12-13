@@ -2,6 +2,7 @@
 
 import type { TocHeading } from '@/models/toc'
 import type { ContentTranslationTargetType } from '@/models/translation'
+import type { ContentReferenceLink } from '@/utils/server/content-links'
 import { AlertTriangleIcon, LanguagesIcon, Loader2Icon, RefreshCwIcon, RotateCcwIcon } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -37,6 +38,7 @@ interface TranslationDocSnapshot {
   description: string
   html: string
   headings: TocHeading[]
+  links?: ContentReferenceLink[]
   words: number
   minutes: number
   labelNames?: Record<string, string>
@@ -148,6 +150,7 @@ export function ContentTranslationBar({
       description: base?.description ?? '',
       html: base?.html ?? '',
       headings: base?.headings ?? [],
+      links: base?.links,
       words: base?.words ?? 0,
       minutes: base?.minutes ?? 0,
       labelNames: base?.labelNames,
@@ -161,6 +164,7 @@ export function ContentTranslationBar({
       description: snap.description,
       html: snap.html,
       headings: snap.headings,
+      links: snap.links,
       words: snap.words,
       minutes: snap.minutes,
       labelNames: snap.labelNames,
@@ -195,6 +199,7 @@ export function ContentTranslationBar({
         description: doc.description,
         html: rendered.html,
         headings: rendered.headings,
+        links: rendered.links,
         words: countWords(doc.content),
         minutes: calculateReadingTime(doc.content),
         labelNames: doc.labelNames,
@@ -243,7 +248,7 @@ export function ContentTranslationBar({
       const baseOriginal = originalRef.current ?? getCurrentSnapshot()
       const rendered = data.content
         ? await renderSafeContentAction(data.content, codeBlockT('copy'))
-        : { html: baseOriginal.html, headings: baseOriginal.headings }
+        : { html: baseOriginal.html, headings: baseOriginal.headings, links: baseOriginal.links }
       if (reqId !== requestIdRef.current)
         return
       const snap: TranslationDocSnapshot = {
@@ -251,6 +256,7 @@ export function ContentTranslationBar({
         description: data.description || baseOriginal.description,
         html: rendered.html,
         headings: rendered.headings,
+        links: rendered.links,
         words: data.content ? countWords(data.content) : baseOriginal.words,
         minutes: data.content ? calculateReadingTime(data.content) : baseOriginal.minutes,
         labelNames: data.labelNames ?? baseOriginal.labelNames,
@@ -293,7 +299,7 @@ export function ContentTranslationBar({
       const fallbackSnap = originalRef.current ?? getCurrentSnapshot()
       const rendered = data.content
         ? await renderSafeContentAction(data.content, codeBlockT('copy'))
-        : { html: fallbackSnap.html, headings: fallbackSnap.headings }
+        : { html: fallbackSnap.html, headings: fallbackSnap.headings, links: fallbackSnap.links }
       if (reqId !== requestIdRef.current)
         return
       // 原文已改写为与当前目标语言相同的语种时，直接切回最新原文并清除过期旧译文状态
@@ -303,6 +309,7 @@ export function ContentTranslationBar({
           description: data.description,
           html: rendered.html,
           headings: rendered.headings,
+          links: rendered.links,
           words: data.content ? countWords(data.content) : fallbackSnap.words,
           minutes: data.content ? calculateReadingTime(data.content) : fallbackSnap.minutes,
           labelNames: originalRef.current?.labelNames,
@@ -321,6 +328,7 @@ export function ContentTranslationBar({
         description: data.description,
         html: rendered.html,
         headings: rendered.headings,
+        links: rendered.links,
         words: data.content ? countWords(data.content) : fallbackSnap.words,
         minutes: data.content ? calculateReadingTime(data.content) : fallbackSnap.minutes,
         labelNames: data.labelNames ?? originalRef.current?.labelNames,

@@ -34,10 +34,10 @@ describe('renderSafeContentAction hardening', () => {
 
   it('rejects oversized or non-string inputs safely', async () => {
     const oversized = await renderSafeContentAction('a'.repeat(600_000), 'Copy')
-    expect(oversized).toEqual({ html: '', headings: [] })
+    expect(oversized).toEqual({ html: '', headings: [], links: [] })
 
     const invalid = await renderSafeContentAction(null as unknown as string, 'Copy')
-    expect(invalid).toEqual({ html: '', headings: [] })
+    expect(invalid).toEqual({ html: '', headings: [], links: [] })
   })
 
   it('caps auto-match expansion to prevent memory amplification', () => {

@@ -3912,6 +3912,12 @@
       "system_test": "시스템 테스트"
     }
   },
+  "PostReferences": {
+    "title": "본문 언급 링크",
+    "locate_in_article": "본문 위치로 이동",
+    "expand_more": "나머지 {count}개 더 보기",
+    "collapse": "접기"
+  },
   "Copyright": {
     "author": "작성자",
     "copyright_notice": "저작권",

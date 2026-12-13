@@ -3912,6 +3912,12 @@
       "system_test": "系統測試"
     }
   },
+  "PostReferences": {
+    "title": "文中提及的連結",
+    "locate_in_article": "定位至文中位置",
+    "expand_more": "展開其餘 {count} 個連結",
+    "collapse": "收起"
+  },
   "Copyright": {
     "author": "作者",
     "copyright_notice": "版權聲明",

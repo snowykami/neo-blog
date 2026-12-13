@@ -1,9 +1,11 @@
+import type { ContentReferenceLink } from './content-links'
 import type { TocHeading } from '@/models/toc'
 import { createHash } from 'node:crypto'
 import * as cheerio from 'cheerio'
 import { COMPONENT_ROOT_SELECTOR } from '@/components/content-components/constants'
 import { renderInlineIconsHtml } from '@/lib/inline-icon/icon'
 import { applyContentAutoMatch } from './content-auto-match'
+import { extractReferenceLinksFromRoot } from './content-links'
 import { extractHeadingsFromRoot } from './heading-toc'
 import { renderCodeBlocks } from './render-code'
 import { renderMathHtml } from './render-math'
@@ -19,6 +21,7 @@ interface CachedRenderResult {
   html: string
   copyToken: string
   headings: TocHeading[]
+  links: ContentReferenceLink[]
 }
 
 const renderCache = new Map<string, CachedRenderResult>()
@@ -41,20 +44,22 @@ function pickCopyToken(html: string): string {
 }
 
 /**
- * 单遍 Cheerio AST 遍历同时完成标题锚点目录提取（复用 heading-toc 同源实现）与正文 <img> 懒加载属性补齐，
- * 避免对大篇幅 HTML 重复执行两次完整解析与序列化
+ * 单遍 Cheerio AST 遍历同时完成标题锚点目录提取（复用 heading-toc 同源实现）、正文参考链接汇总与 <img> 懒加载属性补齐，
+ * 避免对大篇幅 HTML 重复执行多次完整解析与序列化
  */
-function prepareHeadingsAndImages(html: string): { html: string, headings: TocHeading[] } {
+function prepareHeadingsAndImages(html: string): { html: string, headings: TocHeading[], links: ContentReferenceLink[] } {
   if (!html)
-    return { html, headings: [] }
+    return { html, headings: [], links: [] }
   const hasHeadingCandidate = /<h[1-4]\b/i.test(html)
   const hasImageCandidate = /<img\b/i.test(html)
-  if (!hasHeadingCandidate && !hasImageCandidate)
-    return { html, headings: [] }
+  const hasLinkCandidate = /<a\b/i.test(html)
+  if (!hasHeadingCandidate && !hasImageCandidate && !hasLinkCandidate)
+    return { html, headings: [], links: [] }
 
   const $ = cheerio.load(html, null, false)
   let changed = false
   let headings: TocHeading[] = []
+  let links: ContentReferenceLink[] = []
 
   if (hasHeadingCandidate) {
     const extracted = extractHeadingsFromRoot($)
@@ -62,6 +67,9 @@ function prepareHeadingsAndImages(html: string): { html: string, headings: TocHe
     if (extracted.mutated)
       changed = true
   }
+
+  if (hasLinkCandidate)
+    links = extractReferenceLinksFromRoot($)
 
   if (hasImageCandidate) {
     $('img').each((_, el) => {
@@ -83,13 +91,14 @@ function prepareHeadingsAndImages(html: string): { html: string, headings: TocHe
     })
   }
 
-  return { html: changed ? $.html() : html, headings }
+  return { html: changed ? $.html() : html, headings, links }
 }
 
-function applyCopyLabel(entry: CachedRenderResult, copyLabel: string): { html: string, headings: TocHeading[] } {
+function applyCopyLabel(entry: CachedRenderResult, copyLabel: string): { html: string, headings: TocHeading[], links: ContentReferenceLink[] } {
   return {
     html: entry.copyToken ? entry.html.replaceAll(entry.copyToken, escapeHtml(copyLabel)) : entry.html,
     headings: entry.headings,
+    links: entry.links,
   }
 }
 
@@ -97,7 +106,7 @@ function applyCopyLabel(entry: CachedRenderResult, copyLabel: string): { html: s
 export async function renderContentHtml(
   raw: string,
   { copyLabel = '', cache = true }: { copyLabel?: string, cache?: boolean } = {},
-): Promise<{ html: string, headings: TocHeading[] }> {
+): Promise<{ html: string, headings: TocHeading[], links: ContentReferenceLink[] }> {
   const key = cache ? createHash('sha1').update(raw).digest('hex') : ''
   const cached = cache ? renderCache.get(key) : undefined
   if (cached) {
@@ -106,12 +115,12 @@ export async function renderContentHtml(
     renderCache.set(key, cached)
     return applyCopyLabel(cached, copyLabel)
   }
-  // 先自动匹配再净化，防止正文中的脚本 / 事件处理器造成存储型 XSS；净化后再单遍完成标题目录与图片属性补齐，
+  // 先自动匹配再净化，防止正文中的脚本 / 事件处理器造成存储型 XSS；净化后再单遍完成标题目录、参考链接与图片属性补齐，
   // 接着做代码块、公式与行内图标展开（它们由可信模板构造）
   const matched = applyContentAutoMatch(raw)
   const safe = sanitizeContentHtml(matched)
   const copyToken = pickCopyToken(safe)
-  const { html: withHeadingsAndImages, headings } = prepareHeadingsAndImages(safe)
+  const { html: withHeadingsAndImages, headings, links } = prepareHeadingsAndImages(safe)
   const withCode = renderCodeBlocks(withHeadingsAndImages, copyToken)
   const withMath = renderMathHtml(withCode)
   const html = await renderInlineIconsHtml(withMath)
@@ -119,6 +128,7 @@ export async function renderContentHtml(
     html,
     copyToken: html.includes(copyToken) ? copyToken : '',
     headings,
+    links,
   }
   if (cache) {
     renderCache.set(key, entry)

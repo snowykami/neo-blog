@@ -3912,6 +3912,12 @@
       "system_test": "システムテスト"
     }
   },
+  "PostReferences": {
+    "title": "記事内のリンク",
+    "locate_in_article": "本文内の位置へ移動",
+    "expand_more": "残り {count} 件を表示",
+    "collapse": "折りたたむ"
+  },
   "Copyright": {
     "author": "著者",
     "copyright_notice": "著作権表示",
