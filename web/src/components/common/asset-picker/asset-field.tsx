@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { AssetPicker } from './asset-picker'
+import { getCachedAssetName, rememberAssetName, resolveAssetFilename } from './utils'
 
 export type AssetFieldProps = Omit<React.ComponentProps<'input'>, 'value' | 'onChange' | 'type' | 'accept' | 'multiple'> & {
   value?: string | null
@@ -54,9 +55,41 @@ export function AssetField({
   const t = useTranslations('AssetPicker')
   const showPreview = preview && accept.split(',').every(token => token.trim().startsWith('image/'))
   const url = value ?? ''
+  const [focused, setFocused] = React.useState(false)
+  const [resolvedName, setResolvedName] = React.useState<{ url: string, name: string | null }>(() => ({
+    url,
+    name: getCachedAssetName(url),
+  }))
+
+  const syncName = getCachedAssetName(url)
+  const displayName = syncName ?? (resolvedName.url === url ? resolvedName.name : null)
+
+  React.useEffect(() => {
+    if (!url || getCachedAssetName(url))
+      return
+    let cancelled = false
+    void resolveAssetFilename(url).then((name) => {
+      if (!cancelled)
+        setResolvedName({ url, name })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [url])
 
   const picker = (
-    <AssetPicker accept={accept} onSelect={assets => assets[0] && onChange(assets[0].url)} {...pickerProps}>
+    <AssetPicker
+      accept={accept}
+      onSelect={(assets) => {
+        const picked = assets[0]
+        if (!picked)
+          return
+        rememberAssetName(picked.url, picked.name)
+        setResolvedName({ url: picked.url, name: picked.name })
+        onChange(picked.url)
+      }}
+      {...pickerProps}
+    >
       <Button type="button" variant={variant === 'cover' ? 'secondary' : 'outline'} size={variant === 'cover' ? 'sm' : 'default'} disabled={disabled}>
         <FolderOpenIcon />
         {t('choose')}
@@ -77,17 +110,44 @@ export function AssetField({
       {variant === 'cover' && t('clear')}
     </Button>
   )
+  const showNameOverlay = Boolean(!focused && url && displayName)
   const input = (
-    <Input
-      type="text"
-      inputMode="url"
-      spellCheck={false}
-      placeholder={placeholder ?? t('url_placeholder')}
-      disabled={disabled}
-      value={url}
-      onChange={e => onChange(e.target.value)}
-      {...inputProps}
-    />
+    <div
+      className="relative min-w-0 flex-1"
+      title={showNameOverlay ? `${displayName} (${url})` : inputProps.title}
+    >
+      <Input
+        {...inputProps}
+        type="text"
+        inputMode="url"
+        spellCheck={false}
+        placeholder={placeholder ?? t('url_placeholder')}
+        disabled={disabled}
+        value={url}
+        onChange={e => onChange(e.target.value)}
+        onFocus={(e) => {
+          setFocused(true)
+          inputProps.onFocus?.(e)
+        }}
+        onBlur={(e) => {
+          setFocused(false)
+          inputProps.onBlur?.(e)
+        }}
+        className={cn(showNameOverlay && 'text-transparent caret-transparent selection:bg-transparent')}
+      />
+      {showNameOverlay && (
+        <div
+          aria-hidden
+          className={cn(
+            'pointer-events-none absolute inset-0 flex items-center gap-2 overflow-hidden rounded-md px-3 text-sm',
+            disabled && 'opacity-50',
+          )}
+        >
+          <span className="min-w-0 truncate font-medium text-foreground">{displayName}</span>
+          <span className="max-w-[45%] shrink-0 truncate font-mono text-xs text-muted-foreground">{url}</span>
+        </div>
+      )}
+    </div>
   )
 
   if (variant === 'cover') {

@@ -12,7 +12,7 @@ import { useFieldArray, useForm, useFormContext, useWatch } from 'react-hook-for
 import { toast } from 'sonner'
 import { uploadFile } from '@/api/file'
 import { AssetField, AssetPicker } from '@/components/common/asset-picker'
-import { matchAccept } from '@/components/common/asset-picker/utils'
+import { matchAccept, rememberAssetName } from '@/components/common/asset-picker/utils'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
@@ -22,6 +22,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
+import { DEFAULT_COMPRESS_LEVEL, peekCompressedImage } from '@/utils/client/image-compress'
 import { getDefaultProps } from './props'
 import { createIssueMessage, describeFields } from './schema-fields'
 
@@ -186,6 +187,10 @@ function SchemaListField({ field, path, component, t }: FieldProps & { field: Ex
   }
 
   const handlePickAssets = (assets: PickedAsset[]) => {
+    for (const asset of assets) {
+      if (asset.url && asset.name)
+        rememberAssetName(asset.url, asset.name)
+    }
     const urls = assets.map(asset => asset.url).filter(Boolean)
     const appliedCount = applyImageUrls(urls)
     if (appliedCount > 0)
@@ -229,7 +234,11 @@ function SchemaListField({ field, path, component, t }: FieldProps & { field: Ex
           if (idx >= filesToUpload.length)
             return
           try {
-            const res = await uploadFile({ file: filesToUpload[idx], signal: controller.signal })
+            const file = filesToUpload[idx]
+            const res = await uploadFile({ file, signal: controller.signal })
+            const uploadedName = peekCompressedImage(file, DEFAULT_COMPRESS_LEVEL)?.name || file.name
+            if (res.data.url && uploadedName)
+              rememberAssetName(res.data.url, uploadedName)
             results[idx] = { url: res.data.url }
           }
           catch {

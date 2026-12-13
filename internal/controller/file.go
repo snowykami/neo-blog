@@ -241,6 +241,14 @@ func (f *FileController) GetFile(ctx context.Context, c *app.RequestContext) {
 		}
 	}
 
+	// HEAD 请求只需元数据响应头（如前端资产字段解析 Content-Disposition 文件名），无需从存储读取文件流
+	if string(c.Request.Method()) == http.MethodHead {
+		setHeaders(fileModel.Size, "HEAD")
+		c.Header("Content-Type", contentType)
+		c.Status(http.StatusOK)
+		return
+	}
+
 	rangeHeader := string(c.GetHeader("Range"))
 
 	// 尝试从缓存中获取文件内容（Range 请求直接走存储，按需读取）
@@ -631,8 +639,8 @@ func (f *FileController) buildContentDisposition(fileName string, inline bool) s
 		return fmt.Sprintf("%s; filename=\"%s\"", disposition, fileName)
 	}
 
-	// 如果包含非ASCII字符，使用RFC5987编码
-	encodedName := url.PathEscape(fileName)
+	// 如果包含非ASCII字符，使用RFC5987编码（url.PathEscape 不转义分号，需显式编码避免截断参数）
+	encodedName := strings.ReplaceAll(url.PathEscape(fileName), ";", "%3B")
 	return fmt.Sprintf("%s; filename*=UTF-8''%s", disposition, encodedName)
 }
 
