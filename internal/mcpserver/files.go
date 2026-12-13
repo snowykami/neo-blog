@@ -81,8 +81,10 @@ func uploadImage(ctx context.Context, _ *mcp.CallToolRequest, in uploadImageInpu
 
 func registerFileTools(server *mcp.Server) {
 	mcp.AddTool(server, &mcp.Tool{
-		Name:        "upload_image",
-		Description: "Upload an image (PNG, JPEG, GIF or WebP, at most 10 MiB) and get its URL for use in post content or as a cover. Requires files:write.",
+		Name: "upload_image",
+		Description: "Upload an image (PNG, JPEG, GIF or WebP, at most 10 MiB) and get its URL for use in post content or as a cover. Requires files:write. " +
+			"The server stores bytes as-is without re-encoding; before base64-encoding, compress static JPEG/PNG images locally to WebP (quality 78-85, scale down only if wider than 1920px for body images or 2560px for covers/banners; keep GIF and animated WebP/APNG as-is). " +
+			"Preferred local tools: cwebp (`cwebp -q 78 -m 6 -sharp_yuv in.png -o out.webp`, add `-resize 1920 0` only when wider than 1920px), ffmpeg, ImageMagick (`magick`), Python Pillow, or Node sharp.",
 		Annotations: &mcp.ToolAnnotations{Title: "Upload image", DestructiveHint: boolPtr(false), IdempotentHint: true, OpenWorldHint: boolPtr(false)},
 	}, uploadImage)
 }
