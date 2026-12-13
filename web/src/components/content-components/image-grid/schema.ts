@@ -18,7 +18,7 @@ export const imageGridSchema = z.object({
   ratio: z.enum(IMAGE_GRID_RATIOS).default('auto'),
   gap: z.enum(IMAGE_GRID_GAPS).default('md'),
   caption: z.string().trim().max(200).default(''),
-  items: z.array(imageGridItemSchema).min(1).max(24).default([
+  items: z.array(imageGridItemSchema).min(1).max(100).default([
     { src: '', caption: '', alt: '' },
     { src: '', caption: '', alt: '' },
   ]),
