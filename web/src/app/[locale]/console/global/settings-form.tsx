@@ -27,7 +27,6 @@ import { cn } from '@/lib/utils'
 import { getErrorBody } from '@/utils/common/error'
 import { consolePath } from '@/utils/common/route'
 import { fallbackSiteInfo } from '@/utils/common/siteinfo'
-import { invalidateSiteCacheInDev } from './actions'
 import { ConfigField, useConfigT } from './config-fields'
 import { EmailTestField } from './email-test-field'
 import { NotificationTestField } from './notification-test-field'
@@ -155,10 +154,6 @@ export function SettingsForm({ advanced }: { advanced: React.ReactNode }) {
     try {
       await saveConfig(changes)
       toast.success(operationT('save_success'))
-      // 开发态下同步失效 Next.js 内存里的 'use cache'（site 标签），让刷新前台立即生效；生产态编译期裁剪，不发请求
-      // eslint-disable-next-line node/prefer-global/process
-      if (process.env.NODE_ENV === 'development')
-        void invalidateSiteCacheInDev().catch(() => {})
       await load()
       // 前台展示用的站点信息也可能被修改
       getSiteInfo().then(res => setSiteInfo(res.data)).catch(() => {})

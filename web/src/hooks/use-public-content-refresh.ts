@@ -29,8 +29,9 @@ const PUBLIC_CONTENT_WRITES: RegExp[] = [
   /^\/(?:post|page)\/p(?:\/\d+)?$/,
   // 恢复历史版本：草稿之外还会恢复标题、slug、私密等元信息
   /^\/(?:post|page)\/p\/\d+\/revisions\/\d+\/restore$/,
-  // 独立 HTML 页面上传新版本、切换生效版本
+  // 独立 HTML 页面上传新版本、切换生效版本；导航排序调整
   /^\/page\/p\/\d+\/html\/versions(?:\/\d+)?$/,
+  /^\/page\/nav-order$/,
   // 分类、标签的创建、改名、删除
   /^\/post\/c(?:\/\d+)?$/,
   /^\/label\/l(?:\/\d+)?$/,
@@ -79,6 +80,15 @@ export function invalidateRouterCache() {
   clearHomeSnapshot()
   clearHoverPrefetchCache()
   refreshRouter?.()
+  // 仅本地开发态生效：next dev 不挂载轮询后端版本号的 use-cache-handler，
+  // 主动同步失效服务端内存中的 'use cache' 标签，使文章/页面/友链/配置改动普通刷新即生效；生产构建编译期裁剪
+  // eslint-disable-next-line node/prefer-global/process
+  if (process.env.NODE_ENV === 'development') {
+    void import('@/lib/dev-cache-actions')
+      .then(m => m.invalidateDevCacheTags())
+      .then(() => refreshRouter?.())
+      .catch(() => {})
+  }
   if (delayedTimer)
     clearTimeout(delayedTimer)
   delayedTimer = setTimeout(() => {
