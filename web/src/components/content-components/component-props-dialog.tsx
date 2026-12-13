@@ -3,14 +3,15 @@
 import type { FieldValues, Resolver } from 'react-hook-form'
 import type { FieldDescriptor } from './schema-fields'
 import type { AnyContentComponentDef } from './types'
+import type { PickedAsset } from '@/components/common/asset-picker'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ArrowDownIcon, ArrowUpIcon, Loader2Icon, PlusIcon, Trash2Icon, UploadIcon } from 'lucide-react'
+import { ArrowDownIcon, ArrowUpIcon, FolderOpenIcon, Loader2Icon, PlusIcon, Trash2Icon, UploadIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useFieldArray, useForm, useFormContext, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import { uploadFile } from '@/api/file'
-import { AssetField } from '@/components/common/asset-picker'
+import { AssetField, AssetPicker } from '@/components/common/asset-picker'
 import { matchAccept } from '@/components/common/asset-picker/utils'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -120,6 +121,8 @@ function SchemaListField({ field, path, component, t }: FieldProps & { field: Ex
   const batchInputRef = useRef<HTMLInputElement>(null)
   const uploadAbortRef = useRef<AbortController | null>(null)
   const [batchUploading, setBatchUploading] = useState(false)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [pickerMax, setPickerMax] = useState<number>(field.max)
 
   // 弹窗关闭或组件卸载时中止进行中的批量上传，触发 uploadFile 自动清理孤儿文件并阻止卸载后写表/弹提示
   useEffect(() => {
@@ -128,6 +131,66 @@ function SchemaListField({ field, path, component, t }: FieldProps & { field: Ex
       uploadAbortRef.current = null
     }
   }, [])
+
+  const getAvailableCapacity = useCallback(() => {
+    if (!imageChild)
+      return 0
+    const currentItems = (getValues(path) as Record<string, unknown>[] | undefined) ?? []
+    const emptyCount = currentItems.filter((item) => {
+      const val = item?.[imageChild.name]
+      return typeof val !== 'string' || !val.trim()
+    }).length
+    return emptyCount + Math.max(0, field.max - currentItems.length)
+  }, [field.max, getValues, imageChild, path])
+
+  // 将一批图片地址写入列表：重新读取最新表单值，优先填满空槽位，剩余再按上限追加
+  const applyImageUrls = useCallback((urls: string[]) => {
+    if (!imageChild || urls.length === 0)
+      return 0
+    const latestItems = (getValues(path) as Record<string, unknown>[] | undefined) ?? []
+    const latestEmptySlots: number[] = []
+    latestItems.forEach((item, idx) => {
+      const val = item?.[imageChild.name]
+      if (typeof val !== 'string' || !val.trim())
+        latestEmptySlots.push(idx)
+    })
+    let latestRemainingAppend = Math.max(0, field.max - latestItems.length)
+    let slotCursor = 0
+    const toAppend: Record<string, unknown>[] = []
+    let appliedCount = 0
+    for (const url of urls) {
+      if (slotCursor < latestEmptySlots.length) {
+        const targetIdx = latestEmptySlots[slotCursor++]
+        setValue(`${path}.${targetIdx}.${imageChild.name}`, url, { shouldDirty: true, shouldValidate: true })
+        appliedCount += 1
+      }
+      else if (latestRemainingAppend > 0) {
+        toAppend.push({ ...field.itemDefault, [imageChild.name]: url })
+        latestRemainingAppend -= 1
+        appliedCount += 1
+      }
+    }
+    if (toAppend.length > 0)
+      append(toAppend)
+    return appliedCount
+  }, [append, field.itemDefault, field.max, getValues, imageChild, path, setValue])
+
+  const handleOpenAssetPicker = () => {
+    const capacity = getAvailableCapacity()
+    if (capacity <= 0) {
+      toast.warning(t('batch_upload_limit', { max: field.max }))
+      return
+    }
+    setPickerMax(capacity)
+    setPickerOpen(true)
+  }
+
+  const handlePickAssets = (assets: PickedAsset[]) => {
+    const urls = assets.map(asset => asset.url).filter(Boolean)
+    const appliedCount = applyImageUrls(urls)
+    if (appliedCount > 0)
+      toast.success(t('batch_pick_success', { count: appliedCount }))
+  }
 
   const handleBatchUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const selected = Array.from(event.target.files ?? [])
@@ -143,13 +206,7 @@ function SchemaListField({ field, path, component, t }: FieldProps & { field: Ex
     if (imageFiles.length === 0)
       return
 
-    const currentItems = (getValues(path) as Record<string, unknown>[] | undefined) ?? []
-    const emptyCount = currentItems.filter((item) => {
-      const val = item?.[imageChild.name]
-      return typeof val !== 'string' || !val.trim()
-    }).length
-    const remainingAppend = Math.max(0, field.max - currentItems.length)
-    const maxAllowed = emptyCount + remainingAppend
+    const maxAllowed = getAvailableCapacity()
     if (maxAllowed <= 0) {
       toast.warning(t('batch_upload_limit', { max: field.max }))
       return
@@ -197,33 +254,7 @@ function SchemaListField({ field, path, component, t }: FieldProps & { field: Ex
           failedCount += 1
       }
 
-      // 上传结束后重新读取最新表单列表，计算新鲜空槽位与剩余容量，防止并发编辑导致覆盖错位或超出 field.max
-      const latestItems = (getValues(path) as Record<string, unknown>[] | undefined) ?? []
-      const latestEmptySlots: number[] = []
-      latestItems.forEach((item, idx) => {
-        const val = item?.[imageChild.name]
-        if (typeof val !== 'string' || !val.trim())
-          latestEmptySlots.push(idx)
-      })
-      let latestRemainingAppend = Math.max(0, field.max - latestItems.length)
-      let slotCursor = 0
-      const toAppend: Record<string, unknown>[] = []
-      let appliedCount = 0
-      for (const url of uploadedUrls) {
-        if (slotCursor < latestEmptySlots.length) {
-          const targetIdx = latestEmptySlots[slotCursor++]
-          setValue(`${path}.${targetIdx}.${imageChild.name}`, url, { shouldDirty: true, shouldValidate: true })
-          appliedCount += 1
-        }
-        else if (latestRemainingAppend > 0) {
-          toAppend.push({ ...field.itemDefault, [imageChild.name]: url })
-          latestRemainingAppend -= 1
-          appliedCount += 1
-        }
-      }
-      if (toAppend.length > 0)
-        append(toAppend)
-
+      const appliedCount = applyImageUrls(uploadedUrls)
       if (appliedCount > 0)
         toast.success(t('batch_upload_success', { count: appliedCount }))
       if (failedCount > 0)
@@ -241,9 +272,28 @@ function SchemaListField({ field, path, component, t }: FieldProps & { field: Ex
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm font-medium">{t(`${component}.fields.${field.name}`)}</span>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {imageChild && (
             <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={batchUploading}
+                onClick={handleOpenAssetPicker}
+              >
+                <FolderOpenIcon />
+                {t('batch_pick_images')}
+              </Button>
+              <AssetPicker
+                open={pickerOpen}
+                onOpenChange={setPickerOpen}
+                accept="image/*"
+                multiple
+                max={pickerMax}
+                defaultTab="library"
+                onSelect={handlePickAssets}
+              />
               <input
                 ref={batchInputRef}
                 type="file"

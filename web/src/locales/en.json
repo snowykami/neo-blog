@@ -4917,6 +4917,8 @@
     "save": "Save",
     "cancel": "Cancel",
     "add_item": "Add",
+    "batch_pick_images": "Pick from library",
+    "batch_pick_success": "Added {count} images from library",
     "batch_upload_images": "Batch upload",
     "batch_upload_limit": "Maximum item limit reached ({max} images)",
     "batch_upload_trimmed": "Exceeded limit, uploading the first {count} images",

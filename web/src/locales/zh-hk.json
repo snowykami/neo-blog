@@ -4917,6 +4917,8 @@
     "save": "儲存",
     "cancel": "取消",
     "add_item": "新增",
+    "batch_pick_images": "從資產庫多選",
+    "batch_pick_success": "已從資產庫填入 {count} 張圖片",
     "batch_upload_images": "批次上傳",
     "batch_upload_limit": "已達數量上限（最多 {max} 張）",
     "batch_upload_trimmed": "超出數量上限，僅上傳前 {count} 張圖片",

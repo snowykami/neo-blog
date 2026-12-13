@@ -4917,6 +4917,8 @@
     "save": "保存",
     "cancel": "取消",
     "add_item": "添加",
+    "batch_pick_images": "从资产库多选",
+    "batch_pick_success": "已从资产库填入 {count} 张图片",
     "batch_upload_images": "批量上传",
     "batch_upload_limit": "已达到数量上限（最多 {max} 张）",
     "batch_upload_trimmed": "超出数量上限，仅上传前 {count} 张图片",

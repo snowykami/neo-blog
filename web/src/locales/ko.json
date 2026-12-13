@@ -4917,6 +4917,8 @@
     "save": "저장",
     "cancel": "취소",
     "add_item": "추가",
+    "batch_pick_images": "라이브러리에서 다중 선택",
+    "batch_pick_success": "라이브러리에서 {count}장의 이미지를 추가했습니다",
     "batch_upload_images": "일괄 업로드",
     "batch_upload_limit": "최대 개수에 도달했습니다(최대 {max}장)",
     "batch_upload_trimmed": "제한을 초과하여 앞의 {count}장만 업로드합니다",

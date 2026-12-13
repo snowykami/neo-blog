@@ -4917,6 +4917,8 @@
     "save": "保存",
     "cancel": "キャンセル",
     "add_item": "追加",
+    "batch_pick_images": "ライブラリから複数選択",
+    "batch_pick_success": "ライブラリから {count} 枚の画像を追加しました",
     "batch_upload_images": "一括アップロード",
     "batch_upload_limit": "上限に達しました（最大 {max} 枚）",
     "batch_upload_trimmed": "上限を超えたため、最初の {count} 枚のみアップロードします",
