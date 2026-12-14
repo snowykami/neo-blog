@@ -1096,3 +1096,98 @@ func TestModelsPostgresColumnTypes(t *testing.T) {
 		}
 	}
 }
+
+// 友链 feed_e_tag -> feed_etag 列名迁移（expand-contract）：
+// 1. 仅存在旧列 feed_e_tag 时补齐 feed_etag 并回填值，同时暂保留 feed_e_tag 兼容滚动更新窗口内的旧副本
+// 2. 双列共存且存在 feed_etag IS NULL 时归一化为 ”，确保后续 AutoMigrate(SET NOT NULL) 不失败
+func TestMigrateFriendLinkFeedETagColumn(t *testing.T) {
+	type legacyFriendLink struct {
+		ID             uint   `gorm:"primarykey"`
+		GroupID        uint   `gorm:"not null;index"`
+		Name           string `gorm:"type:varchar(64);not null"`
+		URL            string `gorm:"type:varchar(512);not null"`
+		NormalizedHost string `gorm:"type:varchar(255);uniqueIndex;not null"`
+		RSSURL         string `gorm:"column:rss_url;type:varchar(512);not null;default:''"`
+		FeedEnabled    bool   `gorm:"not null;default:true"`
+		FeedETag       string `gorm:"column:feed_e_tag;type:varchar(256);not null;default:''"`
+	}
+
+	forEachDialect(t, func(t *testing.T) {
+		seedLegacyDatabase(t)
+		if err := db.Table("friend_links").AutoMigrate(&legacyFriendLink{}); err != nil {
+			t.Fatalf("prepare legacy friend_links: %v", err)
+		}
+		if err := db.Table("friend_links").Create(&legacyFriendLink{
+			GroupID:        1,
+			Name:           "Legacy RSS",
+			URL:            "https://rss.example.com",
+			NormalizedHost: "rss.example.com",
+			RSSURL:         "https://rss.example.com/feed.xml",
+			FeedEnabled:    true,
+			FeedETag:       `"v1-etag"`,
+		}).Error; err != nil {
+			t.Fatalf("seed legacy friend link: %v", err)
+		}
+
+		if err := migrate(); err != nil {
+			t.Fatalf("migrate: %v", err)
+		}
+		if !db.Migrator().HasColumn("friend_links", "feed_etag") {
+			t.Fatalf("column feed_etag should exist after migration")
+		}
+		if !db.Migrator().HasColumn("friend_links", "feed_e_tag") {
+			t.Fatalf("legacy column feed_e_tag should remain during expand-contract rollout")
+		}
+
+		var migrated model.FriendLink
+		if err := db.Where("normalized_host = ?", "rss.example.com").First(&migrated).Error; err != nil {
+			t.Fatalf("query migrated friend link: %v", err)
+		}
+		if migrated.FeedETag != `"v1-etag"` {
+			t.Fatalf("migrated FeedETag = %q, want %q", migrated.FeedETag, `"v1-etag"`)
+		}
+
+		// 验证 UpdateLinkFeedState 可正常写入 feed_etag
+		updated, err := FriendFeed.UpdateLinkFeedState(t.Context(), migrated.ID, migrated.RSSURL, `"v2-etag"`, "Mon, 14 Dec 2026 02:00:00 GMT", time.Now(), "", 0)
+		if err != nil || !updated {
+			t.Fatalf("UpdateLinkFeedState after migration failed: updated=%v err=%v", updated, err)
+		}
+	})
+
+	// 双列共存且存在可空 feed_etag=NULL 行时，迁移应归一化 NULL 避免 AutoMigrate SET NOT NULL 报错
+	forEachDialect(t, func(t *testing.T) {
+		type dualColFriendLink struct {
+			ID             uint    `gorm:"primarykey"`
+			GroupID        uint    `gorm:"not null;index"`
+			Name           string  `gorm:"type:varchar(64);not null"`
+			URL            string  `gorm:"type:varchar(512);not null"`
+			NormalizedHost string  `gorm:"type:varchar(255);uniqueIndex;not null"`
+			FeedETagOld    string  `gorm:"column:feed_e_tag;type:varchar(256);not null;default:''"`
+			FeedETagNew    *string `gorm:"column:feed_etag;type:varchar(256)"`
+		}
+		seedLegacyDatabase(t)
+		if err := db.Table("friend_links").AutoMigrate(&dualColFriendLink{}); err != nil {
+			t.Fatalf("prepare dual-column friend_links: %v", err)
+		}
+		if err := db.Table("friend_links").Create(&dualColFriendLink{
+			GroupID:        1,
+			Name:           "Empty ETag",
+			URL:            "https://empty.example.com",
+			NormalizedHost: "empty.example.com",
+			FeedETagOld:    "",
+			FeedETagNew:    nil,
+		}).Error; err != nil {
+			t.Fatalf("seed null feed_etag row: %v", err)
+		}
+		if err := migrate(); err != nil {
+			t.Fatalf("migrate dual-column nullable feed_etag: %v", err)
+		}
+		var nullCount int64
+		if err := db.Table("friend_links").Where("feed_etag IS NULL").Count(&nullCount).Error; err != nil {
+			t.Fatalf("count null feed_etag: %v", err)
+		}
+		if nullCount != 0 {
+			t.Fatalf("expected 0 NULL feed_etag rows after migration, got %d", nullCount)
+		}
+	})
+}

@@ -33,5 +33,6 @@ func List() []*gormigrate.Migration {
 		friendLinksNullableUser(),
 		pageOpenInNewTab(),
 		mcpOAuth(),
+		friendLinkFeedETagColumn(),
 	}
 }

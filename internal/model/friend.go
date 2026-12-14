@@ -233,30 +233,30 @@ type FriendLink struct {
 	LastCheckedAt  *time.Time
 	LastPostAt     *time.Time `gorm:"index"`
 	Name           string     `gorm:"type:varchar(64);not null"`
-	URL            string `gorm:"type:varchar(512);not null"`
-	NormalizedHost string `gorm:"type:varchar(255);uniqueIndex;not null"`
-	Avatar         string `gorm:"type:varchar(512);not null;default:''"`
-	Description    string `gorm:"type:varchar(200);not null;default:''"`
-	ColorKey       string `gorm:"type:varchar(32);not null;default:'sky'"`
-	RSSURL         string `gorm:"column:rss_url;type:varchar(512);not null;default:''"`
-	BacklinkURL    string `gorm:"type:varchar(512);not null;default:''"`
-	Status         string `gorm:"type:varchar(16);not null;default:'pending';index"`
-	ReviewNote     string `gorm:"type:varchar(500);not null;default:''"`
-	HealthStatus   string `gorm:"type:varchar(16);not null;default:'unknown'"`
-	BacklinkStatus string `gorm:"type:varchar(16);not null;default:'unchecked'"`
-	TechStack      string `gorm:"type:text;not null;default:'[]'"`
-	ID                uint       `gorm:"primarykey"`
-	GroupID           uint       `gorm:"not null;index"`
-	SortOrder         int        `gorm:"not null;default:0"`
-	LatencyMs         int        `gorm:"not null;default:0"`
-	FailCount         int        `gorm:"not null;default:0"`
+	URL            string     `gorm:"type:varchar(512);not null"`
+	NormalizedHost string     `gorm:"type:varchar(255);uniqueIndex;not null"`
+	Avatar         string     `gorm:"type:varchar(512);not null;default:''"`
+	Description    string     `gorm:"type:varchar(200);not null;default:''"`
+	ColorKey       string     `gorm:"type:varchar(32);not null;default:'sky'"`
+	RSSURL         string     `gorm:"column:rss_url;type:varchar(512);not null;default:''"`
+	BacklinkURL    string     `gorm:"type:varchar(512);not null;default:''"`
+	Status         string     `gorm:"type:varchar(16);not null;default:'pending';index"`
+	ReviewNote     string     `gorm:"type:varchar(500);not null;default:''"`
+	HealthStatus   string     `gorm:"type:varchar(16);not null;default:'unknown'"`
+	BacklinkStatus string     `gorm:"type:varchar(16);not null;default:'unchecked'"`
+	TechStack      string     `gorm:"type:text;not null;default:'[]'"`
+	ID             uint       `gorm:"primarykey"`
+	GroupID        uint       `gorm:"not null;index"`
+	SortOrder      int        `gorm:"not null;default:0"`
+	LatencyMs      int        `gorm:"not null;default:0"`
+	FailCount      int        `gorm:"not null;default:0"`
 	// 朋友圈 RSS 抓取控制与条件请求缓存（纯增量列，AutoMigrate 自动补齐）
-	FeedEnabled       bool       `gorm:"not null;default:true"`
-	FeedETag          string     `gorm:"type:varchar(256);not null;default:''"`
-	FeedLastModified  string     `gorm:"type:varchar(128);not null;default:''"`
+	FeedEnabled       bool   `gorm:"not null;default:true"`
+	FeedETag          string `gorm:"column:feed_etag;type:varchar(256);not null;default:''"`
+	FeedLastModified  string `gorm:"type:varchar(128);not null;default:''"`
 	FeedLastFetchedAt *time.Time
-	FeedLastError     string     `gorm:"type:varchar(256);not null;default:''"`
-	FeedFailCount     int        `gorm:"not null;default:0"`
+	FeedLastError     string `gorm:"type:varchar(256);not null;default:''"`
+	FeedFailCount     int    `gorm:"not null;default:0"`
 }
 
 // FriendFeedItem 朋友圈（友链 RSS 聚合）文章缓存表：到期或超限直接硬删除，不做软删除
@@ -387,26 +387,26 @@ func (l *FriendLink) ToAdminDto() dto.FriendLinkAdminDto {
 		userDto = &u
 	}
 	return dto.FriendLinkAdminDto{
-		ID:             l.ID,
-		UserID:         l.OwnerUserID(),
-		User:           userDto,
-		GroupID:        l.GroupID,
-		Name:           l.Name,
-		URL:            l.URL,
-		Avatar:         l.Avatar,
-		AvatarURL:      l.AvatarCacheURL(),
-		Description:    l.Description,
-		ColorKey:       NormalizeFriendColorKey(l.ColorKey),
-		RSSURL:         l.RSSURL,
-		BacklinkURL:    l.BacklinkURL,
-		SortOrder:      l.SortOrder,
-		Status:         l.Status,
-		ReviewNote:     l.ReviewNote,
-		HealthStatus:   l.HealthStatus,
-		LatencyMs:      l.LatencyMs,
-		FailCount:      l.FailCount,
-		BacklinkStatus: l.BacklinkStatus,
-		TechStack:      ParseFriendTechStack(l.TechStack),
+		ID:                l.ID,
+		UserID:            l.OwnerUserID(),
+		User:              userDto,
+		GroupID:           l.GroupID,
+		Name:              l.Name,
+		URL:               l.URL,
+		Avatar:            l.Avatar,
+		AvatarURL:         l.AvatarCacheURL(),
+		Description:       l.Description,
+		ColorKey:          NormalizeFriendColorKey(l.ColorKey),
+		RSSURL:            l.RSSURL,
+		BacklinkURL:       l.BacklinkURL,
+		SortOrder:         l.SortOrder,
+		Status:            l.Status,
+		ReviewNote:        l.ReviewNote,
+		HealthStatus:      l.HealthStatus,
+		LatencyMs:         l.LatencyMs,
+		FailCount:         l.FailCount,
+		BacklinkStatus:    l.BacklinkStatus,
+		TechStack:         ParseFriendTechStack(l.TechStack),
 		LastCheckedAt:     l.LastCheckedAt,
 		LastPostAt:        l.LastPostAt,
 		FeedEnabled:       l.FeedEnabled,
