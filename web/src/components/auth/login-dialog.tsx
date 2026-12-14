@@ -1,9 +1,10 @@
 'use client'
 import type { User } from '@/models/user'
 import dynamic from 'next/dynamic'
-import { createContext, use, useCallback, useState } from 'react'
+import { createContext, Suspense, use, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { useAuth } from '@/contexts/auth-context'
 import { usePathname } from '@/i18n/navigation'
+import { splitLocalePrefix } from '@/i18n/routing'
 
 const LoginDialogModal = dynamic(
   () => import('./login-dialog-body').then(m => m.LoginDialogModal),
@@ -26,38 +27,59 @@ interface LoginRequest {
 
 const LoginDialogContext = createContext<(request?: LoginRequest) => void>(() => {})
 
+function LoginDialogPathnameWatcher({ onPathnameChange }: { onPathnameChange: (pathname: string) => void }) {
+  const pathname = usePathname()
+  useLayoutEffect(() => {
+    onPathnameChange(pathname)
+  }, [pathname, onPathnameChange])
+  return null
+}
+
 /** 快捷登录 / 注册弹窗：在当前页面完成登录，不再跳转到登录页或注册页；首次打开时才按需加载表单与人机验证代码 */
 export function LoginDialogProvider({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname()
+  const [pathname, setPathname] = useState<string | null>(null)
+  const prevPathnameRef = useRef<string | null>(null)
   const [request, setRequest] = useState<LoginRequest | null>(null)
   const [mode, setMode] = useState<AuthDialogMode>('login')
-  // 记录打开时所在的页面：点了隐私政策、忘记密码等链接跳走后自动关闭
-  const [openedAt, setOpenedAt] = useState<string | null>(null)
+  const [open, setOpen] = useState(false)
   const [everOpened, setEverOpened] = useState(false)
-  const open = openedAt === pathname
+
+  // 仅在首次同步完成后的真正路由切换时自动关闭弹窗，避免初始 Suspense 挂载同步时误关弹窗
+  const handlePathnameChange = useCallback((nextPathname: string) => {
+    if (prevPathnameRef.current !== null && prevPathnameRef.current !== nextPathname)
+      setOpen(false)
+    prevPathnameRef.current = nextPathname
+    setPathname(nextPathname)
+  }, [])
 
   const openLogin = useCallback((next: LoginRequest = {}) => {
     setRequest(next)
     setMode(next.mode ?? 'login')
-    setOpenedAt(pathname)
+    setOpen(true)
     setEverOpened(true)
-  }, [pathname])
+  }, [])
 
   const handleLoggedIn = (user: User) => {
-    setOpenedAt(null)
+    setOpen(false)
     request?.onSuccess?.(user)
   }
 
+  const redirectBack = pathname
+    ?? (typeof window !== 'undefined' ? splitLocalePrefix(window.location.pathname).pathname : '/')
+
   return (
     <LoginDialogContext.Provider value={openLogin}>
+      <Suspense fallback={null}>
+        <LoginDialogPathnameWatcher onPathnameChange={handlePathnameChange} />
+      </Suspense>
       {children}
       {everOpened && (
         <LoginDialogModal
           open={open}
-          onOpenChange={next => !next && setOpenedAt(null)}
+          onOpenChange={next => !next && setOpen(false)}
           mode={mode}
           reason={request?.reason}
-          redirectBack={pathname}
+          redirectBack={redirectBack}
           hasRequest={Boolean(request)}
           onSwitchMode={setMode}
           onLoggedIn={handleLoggedIn}

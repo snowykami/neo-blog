@@ -1,5 +1,6 @@
 'use client'
 
+import { Suspense } from 'react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePathname } from '@/i18n/navigation'
 import { consolePath, isConsolePreviewPath } from '@/utils/common/route'
@@ -54,11 +55,7 @@ export function EditorSkeleton({ label }: { label?: string }) {
 /** 编辑器类页面（写作画布铺满内容区） */
 const EDITOR_PREFIXES = [`${consolePath.post}/edit/`, `${consolePath.page}/edit/`]
 
-/**
- * 路由切换时的骨架（各后台 loading.tsx 共用）：点击菜单后，新页面的服务端渲染与 JS 还没到时先显示它。
- * 按目标地址选版式——客户端跳转进入加载状态时地址栏与 usePathname 已经是新地址
- */
-export function ConsoleRouteSkeleton() {
+function ConsoleRouteSkeletonInner() {
   const pathname = usePathname() ?? ''
   // 文章 / 页面预览按前台的样子渲染、不套后台外壳（见 console-shell.tsx），不画后台骨架
   if (isConsolePreviewPath(pathname))
@@ -78,4 +75,17 @@ export function ConsoleRouteSkeleton() {
   if (EDITOR_PREFIXES.some(prefix => pathname.startsWith(prefix)))
     return <EditorSkeleton />
   return <ConsoleContentSkeleton />
+}
+
+/**
+ * 路由切换时的骨架（各后台 loading.tsx 共用）：点击菜单后，新页面的服务端渲染与 JS 还没到时先显示它。
+ * 按目标地址选版式——客户端跳转进入加载状态时地址栏与 usePathname 已经是新地址；
+ * 外层套 Suspense 避免动态路由段（如 [id]）在 PPR/流式渲染 fallback 时触发 CLIENT_HOOK_DYNAMIC
+ */
+export function ConsoleRouteSkeleton() {
+  return (
+    <Suspense fallback={<ConsoleContentSkeleton />}>
+      <ConsoleRouteSkeletonInner />
+    </Suspense>
+  )
 }

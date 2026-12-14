@@ -1,7 +1,7 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { usePathname } from '@/i18n/navigation'
 import { CHUNK_LOAD_MESSAGE_RE, isChunkLoadError, reloadForChunkError } from '@/utils/client/chunk-error'
 
@@ -101,8 +101,16 @@ export function DeferredLocaleSuggestToast() {
   return ready ? <LazyLocaleSuggestToast /> : null
 }
 
-export function DeferredFloatingWidgets() {
+function DeferredFloatingWidgetsInner() {
   const pathname = usePathname()
   const ready = useDeferredClientReady(pathname === '/music')
   return ready ? <LazyFloatingWidgets /> : null
+}
+
+export function DeferredFloatingWidgets() {
+  return (
+    <Suspense fallback={null}>
+      <DeferredFloatingWidgetsInner />
+    </Suspense>
+  )
 }
