@@ -1,6 +1,6 @@
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { createDocument, Editor } from '@tiptap/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { REMOTE_SYNC_META, remoteChangePluginKey } from '@/components/tiptap-extension/remote-change-extension'
 import { createContentExtensions } from './tiptap-extensions'
 import { diffBlocks, mergeRemoteContent } from './tiptap-remote-sync'
@@ -19,6 +19,7 @@ function loadEditor(html: string) {
 }
 
 afterEach(() => {
+  vi.useRealTimers()
   editors.splice(0).forEach(editor => editor.destroy())
 })
 
@@ -38,7 +39,7 @@ function texts(editor: Editor) {
 }
 
 function highlighted(editor: Editor) {
-  return remoteChangePluginKey.getState(editor.state)!.find().map(d => editor.state.doc.nodeAt(d.from)?.textContent)
+  return remoteChangePluginKey.getState(editor.state)!.map(pos => editor.state.doc.nodeAt(pos)?.textContent)
 }
 
 /** 在第 index 个顶层块的末尾输入文字（本地修改，进入撤销历史） */
@@ -69,6 +70,27 @@ describe('diffBlocks', () => {
 })
 
 describe('mergeRemoteContent', () => {
+  it('连续同步只保留最新的独立高亮层，超时清理不触发正文更新', () => {
+    vi.useFakeTimers()
+    const editor = loadEditor('<p>正文</p>')
+    const root = editor.view.dom.parentElement!
+    const layer = () => root.querySelector('.neo-remote-highlight')
+    const updates = vi.fn()
+    editor.on('update', updates)
+    mergeRemoteContent(editor, editor.state.doc, '<h2>标题</h2><p>正文</p>')
+    expect(layer()?.childElementCount).toBe(1)
+    expect(editor.view.dom.querySelector('h2')?.classList.contains('neo-remote-change')).toBe(false)
+    vi.advanceTimersByTime(2500)
+    mergeRemoteContent(editor, editor.state.doc, '<h2>新标题</h2><p>正文</p>')
+    vi.advanceTimersByTime(2000)
+    expect(root.querySelectorAll('.neo-remote-highlight')).toHaveLength(1)
+    vi.advanceTimersByTime(2000)
+    expect(layer()).toBeNull()
+    expect(highlighted(editor)).toEqual([])
+    expect(updates).toHaveBeenCalledTimes(2)
+    expect(editor.can().undo()).toBe(false)
+  })
+
   it('本地没有修改：只替换远端改动的块并高亮，结果与远端一致，不进入撤销历史', () => {
     const editor = loadEditor('<h2>标题</h2><p>第一段</p><p>第二段</p><p>第三段</p>')
     const base = editor.state.doc
