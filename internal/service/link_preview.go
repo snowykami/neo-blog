@@ -668,11 +668,8 @@ func readPreviewHead(raw io.Reader, contentEncoding string, limit int, stopAtHea
 			if readErr == io.EOF {
 				break
 			}
-			// 已读出有效头部数据时，忽略流尾截断导致的解压告警
-			if buf.Len() > 0 {
-				break
-			}
-			return nil, readErr
+			// 预览可使用已读取的部分内容，整页采集则需要识别断流。
+			return buf.Bytes(), readErr
 		}
 	}
 	out := buf.Bytes()

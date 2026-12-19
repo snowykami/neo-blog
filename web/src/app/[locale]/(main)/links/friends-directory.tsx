@@ -22,6 +22,7 @@ import {
   Link2Icon,
   ListOrderedIcon,
   Loader2Icon,
+  OrbitIcon,
   PencilIcon,
   PlusIcon,
   RssIcon,
@@ -31,6 +32,7 @@ import {
   UsersIcon,
 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
+import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useForm } from 'react-hook-form'
@@ -79,6 +81,11 @@ import {
 } from '@/models/friend'
 import { isAdmin } from '@/utils/common/permission'
 import { mainPath } from '@/utils/common/route'
+
+const FriendGraph = dynamic(() => import('@/components/friends/friend-graph'), {
+  ssr: false,
+  loading: () => <Skeleton className="h-[60svh] rounded-2xl" />,
+})
 
 type CopyFormat = 'text' | 'json' | 'yaml' | 'html'
 const COPY_FORMATS: CopyFormat[] = ['text', 'json', 'yaml', 'html']
@@ -153,6 +160,7 @@ export function FriendsDirectory({ initialData, referenceUtcYear }: { initialDat
     setPublicData(initialData)
     setSortMode(initialData.sortMode ?? 'manual')
   }, [initialData])
+  const [showGraph, setShowGraph] = useState(false)
   const [activeGroupTab, setActiveGroupTab] = useState<string>('all')
   const [copyFormat, setCopyFormat] = useState<CopyFormat>('text')
   const [copied, setCopied] = useState(false)
@@ -254,7 +262,7 @@ export function FriendsDirectory({ initialData, referenceUtcYear }: { initialDat
 
   // 滚动监听（ScrollSpy）：按首个非空分组与吸顶导航真实相对位置判定，兼容窄屏长距离平滑滚动、大字号缩放与页底短分组
   useEffect(() => {
-    if (navGroups.length === 0)
+    if (showGraph || navGroups.length === 0)
       return
 
     let rafId = 0
@@ -323,7 +331,7 @@ export function FriendsDirectory({ initialData, referenceUtcYear }: { initialDat
       window.removeEventListener('scrollend', onScrollEnd)
       setShowFloatingNav(false)
     }
-  }, [navGroups])
+  }, [navGroups, showGraph])
 
   // 窄屏横向滚动分组栏时，基于 getBoundingClientRect 差值让激活标签保持在水平可视区中央，免疫内边距与 RTL 偏移
   useEffect(() => {
@@ -346,7 +354,7 @@ export function FriendsDirectory({ initialData, referenceUtcYear }: { initialDat
   const refreshPublicDirectory = useCallback(async () => {
     try {
       const res = await getPublicFriends()
-      setPublicData(res.data)
+      setPublicData(prev => JSON.stringify(prev) === JSON.stringify(res.data) ? prev : res.data)
     }
     catch {
       // 保持已有展示
@@ -759,7 +767,13 @@ export function FriendsDirectory({ initialData, referenceUtcYear }: { initialDat
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 sm:gap-4">
           <h1 className="min-w-0 text-xl font-bold tracking-tight wrap-anywhere md:text-2xl">{t('title')}</h1>
           <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-            {groups.some(g => g.links.length > 1) && (
+            {navGroups.length > 0 && (
+              <Button type="button" variant={showGraph ? 'secondary' : 'outline'} size="sm" aria-pressed={showGraph} onClick={() => setShowGraph(v => !v)}>
+                {showGraph ? <LayoutGridIcon /> : <OrbitIcon />}
+                {t(showGraph ? 'graph_cards' : 'graph_title')}
+              </Button>
+            )}
+            {!showGraph && groups.some(g => g.links.length > 1) && (
               <div
                 role="radiogroup"
                 aria-label={t('sort_aria')}
@@ -809,7 +823,7 @@ export function FriendsDirectory({ initialData, referenceUtcYear }: { initialDat
         </div>
 
         {/* 静止态分组导航：直接融在顶部头卡片内部第二行，左对齐更稳重 */}
-        {navGroups.length > 0 && (
+        {!showGraph && navGroups.length > 0 && (
           <nav
             aria-label={t('title')}
             className="hide-scrollbar flex max-w-full min-w-0 items-center gap-1 overflow-x-auto border-t border-border/60 pt-3"
@@ -820,7 +834,7 @@ export function FriendsDirectory({ initialData, referenceUtcYear }: { initialDat
       </div>
 
       {/* 滚出顶部头卡片后才轻盈浮现的居中毛玻璃胶囊：通过 Portal 挂到 document.body，避开 SiteShell 的 enter-fade-up transform 包含块导致 fixed 失效 */}
-      {portalReady && navGroups.length > 0 && createPortal(
+      {!showGraph && portalReady && navGroups.length > 0 && createPortal(
         <div
           aria-hidden={!showFloatingNav}
           className={cn(
@@ -848,7 +862,8 @@ export function FriendsDirectory({ initialData, referenceUtcYear }: { initialDat
       )}
 
       {/* 全部分组按顶栏左右顺序在单页内依次纵向展开 */}
-      {groups.length === 0
+      {showGraph && navGroups.length > 0 && <FriendGraph groups={navGroups} site={resolvedSiteCard} refreshDirectory={refreshPublicDirectory} />}
+      {(!showGraph || !navGroups.length) && (groups.length === 0
         ? (
             <div className="surface-card min-w-0 rounded-2xl bg-card p-6 sm:p-8">
               <Empty>
@@ -899,7 +914,7 @@ export function FriendsDirectory({ initialData, referenceUtcYear }: { initialDat
                 )
               })}
             </div>
-          )}
+          ))}
 
       {/* 本站友链名片（支持一键复制多格式） */}
       <section id="friend-apply" className="surface-card grid min-w-0 grid-cols-[minmax(0,1fr)] scroll-mt-[calc(var(--nav-h)+4.75rem)] gap-4 rounded-2xl bg-card p-4 sm:p-5 md:scroll-mt-[calc(var(--nav-h)+5rem)] md:p-6">

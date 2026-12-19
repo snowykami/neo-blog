@@ -35,6 +35,17 @@ func (f *FriendController) OptionsPublic(ctx context.Context, c *app.RequestCont
 	c.Status(http.StatusNoContent)
 }
 
+func (f *FriendController) PublicGraph(_ context.Context, c *app.RequestContext) {
+	setPublicFriendCORSHeaders(c)
+	c.Header("Cache-Control", "no-store")
+	data, err := f.service.PublicGraph()
+	if err != nil {
+		resps.Error(c, err)
+		return
+	}
+	resps.Ok(c, resps.Success, data)
+}
+
 func (f *FriendController) ListPublic(ctx context.Context, c *app.RequestContext) {
 	setPublicFriendCORSHeaders(c)
 	groupSlug := c.Query("group")

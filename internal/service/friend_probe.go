@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/sirupsen/logrus"
+	"github.com/snowykami/neo-blog/internal/dto"
 	"github.com/snowykami/neo-blog/internal/model"
 	"github.com/snowykami/neo-blog/internal/repo"
 	"github.com/snowykami/neo-blog/internal/tools"
@@ -24,7 +25,8 @@ import (
 
 const (
 	friendProbeTimeout        = 10 * time.Second
-	friendProbeMaxBytes       = 256 << 10 // 拨测与反链最多读取前 256 KiB HTML
+	friendProbeMaxBytes       = 256 << 10 // 首页拨测最多读取前 256 KiB HTML
+	friendBacklinkMaxBytes    = 1 << 20   // 友链页可能有数百张卡片
 	friendProbeSlowThreshold  = 3000      // >= 3000ms 标记为 slow（0 格空框信号）
 	friendProbeFailThreshold  = 3         // 连续失败 >= 3 次标记为 unreachable
 	friendProbeWorkers        = 4
@@ -70,11 +72,12 @@ type friendFetchOutcome struct {
 	Reachable       bool
 	BlockedByPolicy bool
 	IsWAF           bool
+	PartialBody     bool
 }
 
 // fetchFriendHTMLWithTiming 经友链专用出站安全传输层发起请求，测量耗时（按 10ms 取整）并提取纯文本摘要与原始 HTML
 func fetchFriendHTMLWithTiming(ctx context.Context, rawURL string) friendFetchOutcome {
-	return fetchFriendHTMLWithTimingURLOpts(ctx, rawURL, friendProbeTimeout, nil)
+	return fetchFriendHTMLWithTimingURLOpts(ctx, rawURL, friendProbeTimeout, nil, friendProbeMaxBytes)
 }
 
 func fetchFriendHTMLWithTimingOpts(ctx context.Context, rawURL string, timeout time.Duration, allowHost func(string) bool) friendFetchOutcome {
@@ -84,10 +87,10 @@ func fetchFriendHTMLWithTimingOpts(ctx context.Context, rawURL string, timeout t
 			return u != nil && allowHost(u.Hostname())
 		}
 	}
-	return fetchFriendHTMLWithTimingURLOpts(ctx, rawURL, timeout, allowURL)
+	return fetchFriendHTMLWithTimingURLOpts(ctx, rawURL, timeout, allowURL, friendProbeMaxBytes)
 }
 
-func fetchFriendHTMLWithTimingURLOpts(ctx context.Context, rawURL string, timeout time.Duration, allowURL func(*url.URL) bool) friendFetchOutcome {
+func fetchFriendHTMLWithTimingURLOpts(ctx context.Context, rawURL string, timeout time.Duration, allowURL func(*url.URL) bool, limit int) friendFetchOutcome {
 	_, parsed, err := NormalizeFriendOutboundURL(rawURL)
 	if err != nil || parsed == nil {
 		return friendFetchOutcome{BlockedByPolicy: true}
@@ -154,7 +157,7 @@ func fetchFriendHTMLWithTimingURLOpts(ctx context.Context, rawURL string, timeou
 			continue
 		}
 
-		bodyBytes, readErr := readPreviewHead(resp.Body, resp.Header.Get("Content-Encoding"), friendProbeMaxBytes, false)
+		bodyBytes, readErr := readPreviewHead(resp.Body, resp.Header.Get("Content-Encoding"), limit, false)
 		_ = resp.Body.Close()
 
 		elapsedMs := int(time.Since(start).Milliseconds())
@@ -198,6 +201,7 @@ func fetchFriendHTMLWithTimingURLOpts(ctx context.Context, rawURL string, timeou
 		return friendFetchOutcome{
 			Reachable:   true,
 			IsWAF:       isWAF,
+			PartialBody: readErr != nil,
 			LatencyMs:   roundedMs,
 			HTTPStatus:  status,
 			FinalURL:    current,
@@ -523,7 +527,8 @@ func htmlContainsBacklinkToHostsForSite(rawHTML string, friendSiteHost string, p
 func friendBacklinkCooldownKey(linkID uint, siteURL, backlinkURL string) string {
 	_, _, selfHosts := resolveSelfBacklinkHosts()
 	probeDigest := GetFriendProbeSettings().CacheDigest()
-	return fmt.Sprintf("friend_backlink_checked:%d:%s", linkID, model.FriendAvatarHash(siteURL+"|"+backlinkURL+"|"+strings.Join(selfHosts, ",")+"|"+probeDigest))
+	// 升级后旧冷却记录没有星图快照，首次定时巡检重新检查一次。
+	return fmt.Sprintf("friend_backlink_checked:v2:%d:%s", linkID, model.FriendAvatarHash(siteURL+"|"+backlinkURL+"|"+strings.Join(selfHosts, ",")+"|"+probeDigest))
 }
 
 func friendRSSCooldownKey(linkID uint, siteURL string) string {
@@ -547,6 +552,7 @@ func isAdminOrSystemOwnedFriendLink(link *model.FriendLink) bool {
 }
 
 func probeAndPersistSingleLink(ctx context.Context, link *model.FriendLink, forceRecheck bool, allowAIFallback bool) friendFetchOutcome {
+	var graphHTML, finalRecheckKey string
 	probedURL := link.URL
 	probedBacklink := link.BacklinkURL
 	probedRSS := link.RSSURL
@@ -588,7 +594,10 @@ func probeAndPersistSingleLink(ctx context.Context, link *model.FriendLink, forc
 	// 仅当站点可达且未处于全站 WAF 挑战页时才进一步执行 Sitemap / 子路由反链与 RSS 探测，防止网络抖动或人机验证盾将已核验反链误改为 missing、锁死 7 天冷却或向 WAF 发起连环请求
 	if home.Reachable && !home.IsWAF {
 		recheckKey := friendBacklinkCooldownKey(link.ID, probedURL, link.BacklinkURL)
-		_, recentlyCheckedBacklink, _ := sharedstate.Current().Get(recheckKey)
+		scope, recentlyCheckedBacklink, _ := sharedstate.Current().Get(recheckKey)
+		if grp != nil && grp.IsPublic && scope != graphKey(link) {
+			recentlyCheckedBacklink = false
+		}
 
 		needBacklink := !skipBacklink && (forceRecheck ||
 			backlinkStatus == "" ||
@@ -619,6 +628,7 @@ func probeAndPersistSingleLink(ctx context.Context, link *model.FriendLink, forc
 				allowAIFallback,
 				link.OwnerUserID(),
 			)
+			graphHTML = disc.GraphHTML
 			if needBacklink && disc.BacklinkStatus != "" {
 				backlinkStatus = disc.BacklinkStatus
 				if disc.BacklinkCompleted && backlinkStatus != model.FriendBacklinkUnchecked {
@@ -628,8 +638,7 @@ func probeAndPersistSingleLink(ctx context.Context, link *model.FriendLink, forc
 							probedBacklink = disc.MatchedBacklinkURL
 						}
 					}
-					finalRecheckKey := friendBacklinkCooldownKey(link.ID, probedURL, link.BacklinkURL)
-					_ = sharedstate.Current().Set(finalRecheckKey, "1", friendBacklinkRecheckSpan)
+					finalRecheckKey = friendBacklinkCooldownKey(link.ID, probedURL, link.BacklinkURL)
 				}
 			}
 			if shouldDiscoverRSS {
@@ -717,6 +726,24 @@ func probeAndPersistSingleLink(ctx context.Context, link *model.FriendLink, forc
 	if !updatedRow {
 		// 拨测期间记录已被并发修改、清空 RSS、驳回、转组或删除，放弃更新内存与缓存以免污染新状态
 		return home
+	}
+	if graphHTML != "" && probedBacklink != "" && grp != nil && grp.IsPublic && !skipBacklink {
+		if targets := extractGraphLinks(graphHTML, probedURL); len(targets) > 0 {
+			snapshot := dto.FriendGraphSource{ID: link.ID, URL: probedURL, Targets: targets}
+			if err := sharedstate.SetJSON(graphKey(link), snapshot, graphSnapshotTTL); err != nil {
+				logrus.Warnf("store friend graph %d: %v", link.ID, err)
+				_ = sharedstate.Current().Delete(finalRecheckKey)
+				finalRecheckKey = ""
+			}
+		}
+	}
+	// 数据库与星图均写入成功后才冷却。私有转公开或转组后重新采集。
+	if finalRecheckKey != "" {
+		scope := "private"
+		if grp != nil && grp.IsPublic {
+			scope = graphKey(link)
+		}
+		_ = sharedstate.Current().Set(finalRecheckKey, scope, friendBacklinkRecheckSpan)
 	}
 	link.HealthStatus = health
 	link.LatencyMs = latencyMs

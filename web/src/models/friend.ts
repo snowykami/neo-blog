@@ -788,3 +788,9 @@ export interface FriendFeedSyncSummary {
   upsertedItems: number
   purgedItems: number
 }
+
+export interface FriendGraphSource {
+  id: number
+  url: string
+  targets: string[]
+}

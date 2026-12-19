@@ -1659,6 +1659,7 @@ func aiSuggestFriendDiscoveryURLs(
 }
 
 type friendDiscoveryOutcome struct {
+	GraphHTML          string
 	RSSURL             string
 	BacklinkStatus     string
 	MatchedBacklinkURL string
@@ -1846,29 +1847,33 @@ func runFriendDiscoveryAndBacklinkCheck(
 		blCtx, cancelBL := context.WithTimeout(ctx, friendBacklinkStageBudget)
 		explicitBacklink := strings.TrimSpace(existingBacklinkURL)
 		if explicitBacklink != "" {
-			subpageWAF := false
+			subpageIncomplete := false
 			normExp, expParsed, expOK := resolveSafeFriendCandidateURL(explicitBacklink, nil)
 			if expOK && allowBacklinkURL(expParsed) {
-				if sameURLIgnoringTrailingSlash(normExp, siteParsed.String()) && home.RawHTML != "" && !home.IsWAF {
+				if sameURLIgnoringTrailingSlash(normExp, siteParsed.String()) && home.RawHTML != "" && !home.IsWAF && !home.PartialBody {
+					out.GraphHTML = home.RawHTML
 					if hasValidBacklinkInPage(home.RawHTML, siteHost) {
 						out.BacklinkStatus = "verified"
 						out.BacklinkCompleted = true
 					}
 				} else if blCtx.Err() == nil {
-					res := fetchFriendHTMLWithTimingURLOpts(blCtx, normExp, friendSubpageProbeTimeout, allowBacklinkURL)
-					if res.IsWAF {
-						subpageWAF = true
-					} else if res.Reachable && res.FinalURL != nil && allowBacklinkURL(res.FinalURL) && hasValidBacklinkInPage(res.RawHTML, res.FinalURL.Hostname()) {
-						out.BacklinkStatus = "verified"
-						out.BacklinkCompleted = true
+					res := fetchFriendHTMLWithTimingURLOpts(blCtx, normExp, friendSubpageProbeTimeout, allowBacklinkURL, friendBacklinkMaxBytes)
+					if res.IsWAF || res.PartialBody {
+						subpageIncomplete = true
+					} else if res.Reachable && res.FinalURL != nil && allowBacklinkURL(res.FinalURL) {
+						out.GraphHTML = res.RawHTML
+						if hasValidBacklinkInPage(res.RawHTML, res.FinalURL.Hostname()) {
+							out.BacklinkStatus = "verified"
+							out.BacklinkCompleted = true
+						}
 					}
 				}
 			}
 			if out.BacklinkStatus == "" && home.RawHTML != "" && !home.IsWAF && hasValidBacklinkInPage(home.RawHTML, siteHost) {
 				out.BacklinkStatus = "verified"
-				out.BacklinkCompleted = true
+				out.BacklinkCompleted = !subpageIncomplete
 			}
-			if out.BacklinkStatus == "" && !subpageWAF && blCtx.Err() == nil && ctx.Err() == nil {
+			if out.BacklinkStatus == "" && !subpageIncomplete && blCtx.Err() == nil && ctx.Err() == nil {
 				out.BacklinkStatus = "missing"
 				out.BacklinkCompleted = true
 			}
@@ -1893,14 +1898,15 @@ func runFriendDiscoveryAndBacklinkCheck(
 					}
 					triedURLs[norm] = struct{}{}
 					backlinkProbes++
-					res := fetchFriendHTMLWithTimingURLOpts(blCtx, norm, friendSubpageProbeTimeout, allowBacklinkURL)
-					if res.IsWAF {
+					res := fetchFriendHTMLWithTimingURLOpts(blCtx, norm, friendSubpageProbeTimeout, allowBacklinkURL, friendBacklinkMaxBytes)
+					if res.IsWAF || res.PartialBody {
 						sawWAFSubpage = true
 						return false
 					}
 					if res.Reachable && res.FinalURL != nil && allowBacklinkURL(res.FinalURL) && hasValidBacklinkInPage(res.RawHTML, res.FinalURL.Hostname()) {
 						out.BacklinkStatus = "verified"
 						out.BacklinkCompleted = true
+						out.GraphHTML = res.RawHTML
 						out.MatchedBacklinkURL = pickBackfillableURL(norm, res.FinalURL)
 						return true
 					}
@@ -1982,10 +1988,11 @@ func runFriendDiscoveryAndBacklinkCheck(
 						continue
 					}
 					triedURLs[norm] = struct{}{}
-					res := fetchFriendHTMLWithTimingURLOpts(verifyCtx, norm, friendSubpageProbeTimeout, allowBacklinkURL)
-					if res.Reachable && res.FinalURL != nil && allowBacklinkURL(res.FinalURL) && hasValidBacklinkInPage(res.RawHTML, res.FinalURL.Hostname()) {
+					res := fetchFriendHTMLWithTimingURLOpts(verifyCtx, norm, friendSubpageProbeTimeout, allowBacklinkURL, friendBacklinkMaxBytes)
+					if res.Reachable && !res.PartialBody && res.FinalURL != nil && allowBacklinkURL(res.FinalURL) && hasValidBacklinkInPage(res.RawHTML, res.FinalURL.Hostname()) {
 						out.BacklinkStatus = "verified"
 						out.BacklinkCompleted = true
+						out.GraphHTML = res.RawHTML
 						out.MatchedBacklinkURL = pickBackfillableURL(norm, res.FinalURL)
 						break
 					}

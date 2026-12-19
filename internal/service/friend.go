@@ -1530,7 +1530,8 @@ func (s *FriendService) AdminUpdateLink(ctx context.Context, id uint, req *dto.A
 	avatarChanged := cleanAvatar != oldAvatar
 	groupChanged := grp.ID != link.GroupID
 	reEnabled := wasRejected && nextStatus != model.FriendStatusRejected
-	needProbe := cleanURL != link.URL ||
+	needProbe := (nextStatus == model.FriendStatusApproved && link.Status != nextStatus) ||
+		cleanURL != link.URL ||
 		cleanBacklink != link.BacklinkURL ||
 		cleanRSS != link.RSSURL ||
 		groupChanged ||
@@ -1630,6 +1631,7 @@ func (s *FriendService) AdminReviewLink(ctx context.Context, id uint, req *dto.A
 		return nil, errs.NewBadRequest("invalid_friend_status")
 	}
 	wasRejected := link.Status == model.FriendStatusRejected
+	newlyApproved := nextStatus == model.FriendStatusApproved && link.Status != nextStatus
 	oldGroupID := link.GroupID
 	targetGroupID := link.GroupID
 	if req.GroupID != nil && *req.GroupID > 0 {
@@ -1682,7 +1684,7 @@ func (s *FriendService) AdminReviewLink(ctx context.Context, id uint, req *dto.A
 		removeLinkFromGroupActivityZSet(link.GroupID, link.ID)
 	}
 	repo.TouchCacheTags(repo.CacheTagFriends)
-	if (groupChanged || reEnabled) && link.Status != model.FriendStatusRejected {
+	if (newlyApproved || groupChanged || reEnabled) && link.Status != model.FriendStatusRejected {
 		EnqueueFriendProbe(link.ID, true)
 	}
 	if link.Status == model.FriendStatusApproved {

@@ -259,3 +259,10 @@ type AdminUpdateFriendSettingsReq struct {
 	AllowNonStandardPorts *bool    `json:"allow_non_standard_ports"`
 	BacklinkAliasHosts    []string `json:"backlink_alias_hosts"`
 }
+
+// FriendGraphSource 仅公开友链 ID 和候选站点地址，不暴露反链页及管理字段。
+type FriendGraphSource struct {
+	URL     string   `json:"url"`
+	Targets []string `json:"targets"`
+	ID      uint     `json:"id"`
+}

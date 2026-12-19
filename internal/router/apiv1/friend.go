@@ -15,6 +15,8 @@ func registerFriendRoutes(group *route.RouterGroup) {
 	{
 		publicGroup.OPTIONS("", friendController.OptionsPublic)
 		publicGroup.GET("", middleware.UseAuth(false, constant.ScopeFriendsRead), friendController.ListPublic)
+		publicGroup.OPTIONS("/graph", friendController.OptionsPublic)
+		publicGroup.GET("/graph", friendController.PublicGraph)
 		publicGroup.OPTIONS("/feed", friendController.OptionsPublic)
 		publicGroup.GET("/feed", middleware.UseAuth(false, constant.ScopeFriendsRead), friendController.ListPublicFeed)
 		publicGroup.OPTIONS("/avatar/:id/:hash", friendController.OptionsPublic)

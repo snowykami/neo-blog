@@ -11,6 +11,7 @@ import type {
   FriendFeedPublicData,
   FriendFeedSettings,
   FriendFeedSyncSummary,
+  FriendGraphSource,
   FriendGroupAdmin,
   FriendLinkAdmin,
   FriendLinkMine,
@@ -21,6 +22,11 @@ import type {
 } from '@/models/friend'
 import type { BaseResponse } from '@/models/resp'
 import axiosClient from './client'
+
+export async function getFriendGraph() {
+  const res = await axiosClient.get<BaseResponse<FriendGraphSource[]>>('/friends/graph')
+  return res.data
+}
 
 export async function getPublicFriends(group?: string, sort?: FriendSortMode): Promise<BaseResponse<PublicFriendsData>> {
   const params: Record<string, string> = {}

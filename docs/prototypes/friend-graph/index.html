@@ -1,0 +1,1588 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <title>友链星图 · Snowykami 的空间站</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 50% 49%, #172c4b, transparent 66%), #070e1e;
+      color: #eef6ff;
+      font:
+        14px system-ui,
+        sans-serif;
+      overflow: hidden;
+      color-scheme: dark;
+    }
+    canvas {
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+    header,
+    footer,
+    nav,
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header,
+    footer {
+      position: fixed;
+      left: 3%;
+      right: 3%;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    header {
+      top: 24px;
+    }
+    footer {
+      bottom: 22px;
+    }
+    header > *,
+    footer > * {
+      pointer-events: auto;
+    }
+    h1 {
+      font-size: 22px;
+      letter-spacing: 0.09em;
+      margin: 0;
+    }
+    small,
+    p {
+      color: #9daec9;
+      font-size: 12px;
+      line-height: 1.8;
+    }
+    svg {
+      width: 46px;
+      color: #88e5ff;
+    }
+    button,
+    input,
+    .box,
+    aside {
+      font: inherit;
+      color: inherit;
+      background: #111d33ed;
+      border: 1px solid #aacaef29;
+      border-radius: 12px;
+      padding: 10px 14px;
+    }
+    button {
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    button:hover,
+    label:hover {
+      color: #8eeaff;
+      background: #213451;
+    }
+    .box {
+      display: flex;
+      padding: 3px;
+      align-items: center;
+    }
+    .box button {
+      background: transparent;
+      border: none;
+      border-radius: 9px;
+      padding: 7px 12px;
+    }
+    .box button:hover,
+    .box [aria-pressed='true'] {
+      color: #a4f3ff;
+      background: #27425e;
+    }
+    input {
+      width: 174px;
+    }
+    details,
+    .search {
+      position: relative;
+    }
+    summary {
+      cursor: pointer;
+      list-style: none;
+      padding: 10px 14px;
+    }
+    summary::-webkit-details-marker {
+      display: none;
+    }
+    details.box {
+      display: block;
+      padding: 0;
+    }
+    .pop,
+    aside {
+      position: absolute;
+      box-shadow: 0 10px 40px #0006;
+      background: #111d33fa;
+      border: 1px solid #30415c;
+      border-radius: 14px;
+      padding: 10px;
+    }
+    .pop {
+      right: 0;
+      top: 48px;
+      min-width: 165px;
+    }
+    label,
+    .pop button {
+      display: block;
+      padding: 9px;
+      border: 0;
+      text-align: left;
+      width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    label input {
+      width: auto;
+      accent-color: #80deff;
+      margin-right: 10px;
+    }
+    #results {
+      width: 240px;
+      max-height: 42vh;
+      overflow: auto;
+    }
+    aside {
+      top: 94px;
+      right: 3%;
+      width: min(320px, 94%);
+      padding: 20px;
+      overflow-wrap: anywhere;
+    }
+    h2 {
+      margin: 0;
+      font-size: 18px;
+    }
+    a {
+      color: #84defd;
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    #close {
+      float: right;
+      padding: 3px 8px;
+    }
+    i {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #77dfef;
+      margin-right: 6px;
+    }
+    #tools button {
+      font-size: 18px;
+    }
+    #scale {
+      font: 12px monospace;
+      min-width: 44px;
+      text-align: center;
+    }
+    #tip {
+      position: fixed;
+      pointer-events: none;
+      background: #101c30f5;
+      border: 1px solid #48607a;
+      border-radius: 9px;
+      padding: 7px 11px;
+      max-width: 220px;
+      overflow-wrap: anywhere;
+    }
+    @media (max-width: 760px) {
+      header {
+        top: 12px;
+        display: grid;
+        gap: 8px;
+      }
+      h1 {
+        font-size: 18px;
+      }
+      nav {
+        gap: 6px;
+      }
+      input {
+        width: 30vw;
+      }
+      .search .pop {
+        left: 0;
+      }
+      footer {
+        bottom: 12px;
+      }
+      .hint {
+        display: none;
+      }
+      aside {
+        top: auto;
+        bottom: 68px;
+      }
+      #tools button,
+      .box button,
+      summary {
+        padding: 8px;
+      }
+    }
+  </style>
+  <canvas aria-label="友链星图，可搜索站点并按回车选中"></canvas>
+  <aside hidden>
+    <button id="close" aria-label="关闭">×</button>
+    <h2></h2>
+    <small id="domain"></small>
+    <p></p>
+    <div class="bar">
+      <a target="_blank" rel="noopener">访问站点 ↗</a><a target="_blank" rel="noopener">查看友链页 ↗</a>
+    </div>
+  </aside>
+  <header>
+    <div class="bar">
+      <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6">
+        <circle cx="24" cy="24" r="15" />
+        <ellipse cx="24" cy="24" rx="25" ry="7" transform="rotate(-35 24 24)" />
+        <path d="M24 16Q25 23 32 24Q25 25 24 32Q23 25 16 24Q23 23 24 16" fill="currentColor" />
+        <circle cx="36" cy="8" r="2" fill="white" />
+      </svg>
+      <div>
+        <h1>友链星图</h1>
+        <small id="stats"></small>
+      </div>
+    </div>
+    <nav>
+      <div class="search">
+        <input type="search" placeholder="搜索站点…" aria-label="搜索站点" />
+        <div class="pop" id="results" hidden></div>
+      </div>
+      <details class="box">
+        <summary>分组 ⌄</summary>
+        <div class="pop"></div>
+      </details>
+      <div class="box"><button id="one">一跳</button><button id="two">二跳</button></div>
+    </nav>
+  </header>
+  <footer>
+    <small
+      ><i style="background: #ffce89"></i>本站　<i></i>一跳　<i style="background: #b4adff"></i>二跳</small
+    >
+    <small class="hint">拖动头像或画布　·　滚轮缩放　·　点击查看关系</small>
+    <div class="box" id="tools">
+      <button id="minus" aria-label="缩小">−</button><span id="scale"></span
+      ><button id="plus" aria-label="放大">+</button
+      ><button id="home" title="复位" aria-label="复位">◎</button>
+    </div>
+  </footer>
+  <div id="tip" hidden></div>
+  <script id="data" type="application/json">
+    [
+      {"name":"Snowykami 的空间站","url":"https://blog.sfkm.me","group":"本站","img":"https://blog.sfkm.me/api/v1/file/f/102/D828B322-2649-49EC-A0E2-AB8154F20D08.webp"},
+      {"name":"洪畅的博客","url":"https://blog.hcbu.cn","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/42/c90ed4379e9e17bf","status":"已提取候选","source":"https://blog.hcbu.cn/link","links":[0,2,3,17,21,24,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124]},
+      {"name":"Viki 写东西的地方","url":"https://blog.viki.moe","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/38/83422b6e1b970360","status":"已提取候选","source":"https://blog.viki.moe/friends","links":[14,16,64,125,126,127,128,129,130,131,132,133,134,135,136,137,138,139,140,141,142,143,144]},
+      {"name":"Pinpe的云端","url":"https://pinpe.top","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/57/a96ccbc0c373da5e","status":"未提取到","source":"https://pinpe.top/links/"},
+      {"name":"Ag's Playground","url":"https://agxcoy.shimakaze.org","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/70/28afec18aa4a1521","status":"未提取到","source":"https://agxcoy.shimakaze.org/friends"},
+      {"name":"Losita's Blog","url":"https://blog.lecspace.com","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/47/ddb8c1374006fa3a","status":"未提取到","source":"https://blog.lecspace.com/index.php/link-exchange.html"},
+      {"name":"远野千束（轻雪社区）","url":"https://lab.liteyuki.org/@snowykami","group":"朋友","img":"https://cdn.liteyuki.org/misskey/icon.svg","status":"未确定入口"},
+      {"name":"TuanBLOG","url":"https://blog.starsalt.cc","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/32/c379f0d3082a2c00","status":"未提取到","source":"https://blog.starsalt.cc/friend"},
+      {"name":"买四个萝卜","url":"https://blog.msglbo.cn","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/40/ef8a5cbdbb32a0bc","status":"已提取候选","source":"https://blog.msglbo.cn/pages/friend","links":[36,145,146,147,148,149,150,151,152,153,154,155,156,157,158,159,160]},
+      {"name":"Ariasakaの小窝","url":"https://blog.yaria.top","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/24/bd9693856fa8efa1","status":"已提取候选","source":"https://blog.yaria.top/links","links":[0,3,7,11,17,18,20,21,23,25,26,44,49,77,81,83,85,102,103,116,121,148,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215,216,217,218,219,220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235,236,237,238,239,240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255,256,257,258,259,260,261,262,263,264,265,266,267,268,269,270,271]},
+      {"name":"Wcowin's Blog","url":"https://wcowin.work","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/45/4b654d11afd647da","status":"已提取候选","source":"https://wcowin.work/link/","links":[14,17,73,84,85,94,104,111,165,187,212,258,272,273,274,275,276,277,278,279,280,281,282,283,284,285,286,287,288,289,290,291,292,293,294,295,296,297,298,299,300,301,302,303,304,305,306,307,308,309,310,311,312,313,314,315,316,317,318,319,320,321,322,323,324,325,326,327,328,329,330,331,332,333,334,335,336,337,338,339,340,341,342,343,344,345,346,347,348,349,350,351,352,353,354,355,356,357,358,359,360,361,362,363,364,365,366,367,368,369,370,371,372,373,374,375,376,377,378,379,380,381,382,383,384,385,386,387,388,389,390,391,392,393,394,395,396,397,398,399,400,401,402,403,404,405,406]},
+      {"name":"小涵Naiwenelの个人网站","url":"https://naiwenel.com","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/46/30b96d97f7f44e55","status":"已提取候选","source":"https://naiwenel.com/friendlinks","links":[0,9,13,26,407,408,409,410,411,412,413,414,415,416,417,418,419]},
+      {"name":"时间之外","url":"https://www.yesheng.wiki","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/43/5fa3d0d16c2535b7","status":"已提取候选","source":"https://www.yesheng.wiki/links/","links":[420]},
+      {"name":"ErrOrO's Space","url":"https://blog.erroro.moe","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/33/2254e39502b50703","status":"已提取候选","source":"https://blog.erroro.moe/friends/","links":[11,36,421,422,423,424,425,426,427]},
+      {"name":"纸鹿摸鱼处","url":"https://blog.zhilu.site","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/48/cbde1c881f55699d","status":"已提取候选","source":"https://blog.zhilu.site/link","links":[0,2,3,9,10,17,18,21,25,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,99,100,101,102,103,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,139,148,181,185,190,209,234,255,300,367,378,411,428,429,430,431,432,433,434,435,436,437,438,439,440,441,442,443,444,445,446,447,448,449,450,451,452,453,454,455,456,457,458,459,460,461,462,463,464,465,466,467,468,469,470,471,472,473,474,475,476,477,478,479,480,481,482,483,484,485,486,487,488,489,490,491,492,493,494,495,496,497,498,499,500,501,502,503,504,505,506,507]},
+      {"name":"generals' blog","url":"https://blog.generalsio.top","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/80/29c757bc0726d46c","status":"已提取候选","source":"https://blog.generalsio.top/links","links":[0,508,509]},
+      {"name":"dogxi.me","url":"https://dogxi.me","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/51/64313f7fd02a4c2a","status":"已提取候选","source":"https://dogxi.me/friends","links":[2,135,143,510]},
+      {"name":"LiuShen's Blog","url":"https://blog.liushen.fun","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/55/84fa8496ad633324","status":"已提取候选","source":"https://blog.liushen.fun/link/","links":[0,9,10,18,23,25,27,29,62,64,69,70,73,77,81,83,84,85,105,111,114,121,148,154,155,163,164,165,166,167,177,181,183,187,193,195,206,212,214,226,227,230,237,241,242,244,260,261,278,287,294,300,303,322,323,330,380,388,403,433,436,439,440,487,493,502,511,512,513,514,515,516,517,518,519,520,521,522,523,524,525,526,527,528,529,530,531,532,533,534,535,536,537,538,539,540,541,542,543,544,545,546,547,548,549,550,551,552,553,554,555,556,557,558,559,560,561,562,563,564,565,566,567,568,569,570,571,572,573,574,575,576,577,578,579,580,581,582,583,584,585,586,587,588,589,590,591,592,593,594,595,596,597,598,599,600,601,602,603,604,605,606,607,608,609,610,611,612,613,614,615,616,617,618,619,620,621,622,623,624,625,626,627,628,629,630,631,632,633,634,635,636,637,638,639,640,641,642,643,644,645,646,647,648,649,650,651,652,653,654,655,656,657,658,659,660,661,662,663,664,665,666,667,668,669,670,671,672,673,674,675,676,677,678,679,680,681]},
+      {"name":"葱苓小筑","url":"https://blog.ciraos.top","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/28/49492c85abf0f1d2","status":"未确定入口"},
+      {"name":"Moyuin's Blog","url":"https://moyuin.top","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/79/08c913db5d4092bd","status":"已提取候选","source":"https://moyuin.top/friends/","links":[0,416,682,683,684,685,686,687,688,689,690,691,692,693,694]},
+      {"name":"天翔TNXGの空间站","url":"https://tnxg.moe","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/26/1b2fe3dac5f21ed3","status":"部分提取","source":"https://www.tnxg.moe/friends","links":[18,25,29,36,38,77,344,399,449,485,695,696,697,698,699,700,701]},
+      {"name":"Teror的客栈","url":"https://blog.trfox.top","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/50/d819bf649419eff5","status":"未提取到","source":"https://blog.trfox.top/friends"},
+      {"name":"giftiaのblog","url":"https://hch1212.github.io","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/72/77b6f87cd2341f47","status":"已提取候选","source":"https://hch1212.github.io/links/","links":[31,36,40,702,703,704,705,706,707,708]},
+      {"name":"梦溯·镜影","url":"https://yumetsuki.moe","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/27/76addd0b92c050c7","status":"已提取候选","source":"https://yumetsuki.moe/links/","links":[9,17,24,36,62,85,163,165,177,181,182,183,237,267,409,545,554,709,710,711,712,713,714,715,716]},
+      {"name":"Modern Blog","url":"https://blog.andyjin.website","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/41/7a97f83707249ecd","status":"未提取到","source":"https://blog.andyjin.website/links"},
+      {"name":"Redish101 Blog","url":"https://blog.redish101.top","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/25/c4cfd7433a2a50ae","status":"已提取候选","source":"https://blog.redish101.top/friends","links":[14]},
+      {"name":"LeonXieの小窝","url":"https://www.leonxie.cn","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/53/303cbce16d2ee162","status":"已提取候选","source":"https://www.leonxie.cn/links","links":[3,9,11,18,24,36,77,93,95,164,352,450,466,499,717,718,719,720,721,722,723,724,725,726,727,728,729,730,731,732,733,734,735,736,737,738,739,740,741,742,743,744]},
+      {"name":"blog.1wind.cn","url":"https://blog.1wind.cn","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/54/30933a21225be4cc","status":"已提取候选","source":"https://blog.1wind.cn/zh/links","links":[17,18,25,163,172,745,746,747,748,749,750]},
+      {"name":"zhangxinhui02","url":"https://www.mikumikumi.xyz","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/59/a11590b2eed0847b","status":"未确定入口"},
+      {"name":"Chinyuan Tai","url":"https://blog.knlde.top","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/49/59ab60b0bac4da6c","status":"已提取候选","source":"https://blog.knlde.top/links/","links":[17,18,25,36,503,559,751]},
+      {"name":"skywircL's Blog","url":"https://www.madfrey.top","group":"朋友","img":"https://www.madfrey.top/favicon.svg","status":"未确定入口"},
+      {"name":"阿冰的小屋","url":"https://blog.coldbin.top","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/60/f95d0e7274d6eb73","status":"已提取候选","source":"https://blog.coldbin.top/friends/","links":[36,40,42,752,753,754]},
+      {"name":"Lomirus' Site","url":"https://lomirus.github.io","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/62/cad9736fc1bfc044","status":"已提取候选","source":"https://lomirus.github.io/friends/","links":[755,756,757,758]},
+      {"name":"白鼠的小站","url":"https://blog.tcea.top","group":"朋友","img":"https://blog.tcea.top/blog-favicon.svg","status":"未确定入口"},
+      {"name":"笨蛋弥生的平行世界","url":"https://blog.kagurayayoi.top","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/73/c14baeef875d80c2","status":"已提取候选","source":"https://blog.kagurayayoi.top/links/","links":[36,759,760,761]},
+      {"name":"律回彼境","url":"https://miku.top","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/39/3d38e68e7bb64143","status":"已提取候选","source":"https://miku.top/friends/","links":[11,80,418,762,763,764,765,766,767,768,769,770]},
+      {"name":"Snowykami","url":"https://sfkm.me","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/34/fb860d7172d493b1","status":"未确定入口"},
+      {"name":"MeTerminator","url":"https://met6.top","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/44/1b51400ab3064853","status":"未确定入口"},
+      {"name":"Home","url":"https://nichijou.moe","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/52/216a8431d95421cd","status":"未确定入口"},
+      {"name":"萑澈的主页","url":"https://hxcn.cnies.org","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/56/09938f6facc91a76","status":"未确定入口"},
+      {"name":"sianao.site","url":"https://sianao.site","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/63/ee07bffe3384740d","status":"未确定入口"},
+      {"name":"Jacie's 露营地","url":"https://zzzz.yt","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/64/82a93188e847b282","status":"未确定入口"},
+      {"name":"Joshua's Homepage","url":"https://joshua.su","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/65/278a361aa27d7bd6","status":"未确定入口"},
+      {"name":"低调","url":"https://www.yyydl.top","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/67/9d6e13c73d88a293","status":"未确定入口"},
+      {"name":"苏阳 ♡","url":"https://twis.uk","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/68/7cb94b174c7c510d","status":"未确定入口"},
+      {"name":"eya46","url":"https://eya46.com","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/74/5410d11faecb2ce6","status":"未确定入口"},
+      {"name":"Cjwing's blog","url":"https://leva.aionly.fans","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/76/4fc0f87306836734","status":"已提取候选","source":"https://leva.aionly.fans/friends/","links":[0,39,771]},
+      {"name":"YJL_SAMA's Blog","url":"https://yaojiale7067blog.pages.dev","group":"朋友","img":"https://blog.sfkm.me/api/v1/friends/avatar/77/cfd676f68d86eb45","status":"已提取候选","source":"https://yaojiale7067blog.pages.dev/friend","links":[3,9,11,13,36,77,427,768,772,773,774,775,776,777,778,779,780,781]},
+      {"name":"Bun","url":"https://bun.com","group":"开源项目","img":"https://blog.sfkm.me/api/v1/friends/avatar/30/4900893f1e8a0f39"},
+      {"name":"Next.js","url":"https://nextjs.org","group":"开源项目","img":"https://blog.sfkm.me/api/v1/friends/avatar/20/eaaa52bbead304af"},
+      {"name":"Go 语言","url":"https://go.dev","group":"开源项目","img":"https://blog.sfkm.me/api/v1/friends/avatar/21/fb22522a332fb67d"},
+      {"name":"Hertz","url":"https://www.cloudwego.io/docs/hertz","group":"开源项目","img":"https://blog.sfkm.me/api/v1/friends/avatar/22/727eb58fcbcbddb0"},
+      {"name":"GORM","url":"https://gorm.io","group":"开源项目","img":"https://blog.sfkm.me/api/v1/friends/avatar/23/4b8d6f90fc7dc3f7"},
+      {"name":"FFmpeg","url":"https://www.ffmpeg.org","group":"开源项目","img":"https://blog.sfkm.me/api/v1/friends/avatar/29/bc8c8609b8e184bd"},
+      {"name":"Luna DevOps","url":"https://luna-devops.liteyuki.org","group":"开源项目","img":"https://luna-devops.liteyuki.org/luna-devops-logo.svg"},
+      {"name":"红岩网校工作站","url":"https://m.redrock.team","group":"官方网站","img":"https://blog.sfkm.me/api/v1/friends/avatar/58/edcf827a33abca15"},
+      {"name":"Liteyuki Lab","url":"https://lab.liteyuki.org","group":"官方网站","img":"https://cdn.liteyuki.org/misskey/icon.svg"},
+      {"name":"Liteyuki CDN 节点状态","url":"https://cdn-status.liteyuki.org","group":"其他链接","img":"https://cdn-status.liteyuki.org/icon.svg"},
+      {"name":"Snowykami 状态页","url":"https://status.sfkm.me","group":"其他链接","img":"https://status.sfkm.me/icon.svg"},
+      {"name":"adaiblog.github.io","url":"https://adaiblog.github.io"},
+      {"name":"blog.ahzoo.cn","url":"https://blog.ahzoo.cn"},
+      {"name":"blog.almango.cn","url":"https://blog.almango.cn"},
+      {"name":"blog.awaae001.top","url":"https://blog.awaae001.top"},
+      {"name":"blog.biuxin.de","url":"https://blog.biuxin.de"},
+      {"name":"blog.bsgun.cn","url":"https://blog.bsgun.cn"},
+      {"name":"blog.chyk.ink","url":"https://blog.chyk.ink"},
+      {"name":"blog.cosine.ren","url":"https://blog.cosine.ren"},
+      {"name":"blog.dhbxs.top","url":"https://blog.dhbxs.top"},
+      {"name":"blog.dumogu.top","url":"https://blog.dumogu.top"},
+      {"name":"blog.elykia.cn","url":"https://blog.elykia.cn"},
+      {"name":"blog.fis.ink","url":"https://blog.fis.ink"},
+      {"name":"blog.guuguai.site","url":"https://blog.guuguai.site"},
+      {"name":"blog.hesiy.cn","url":"https://blog.hesiy.cn"},
+      {"name":"blog.imsyy.top","url":"https://blog.imsyy.top"},
+      {"name":"blog.junjieli.top","url":"https://blog.junjieli.top"},
+      {"name":"blog.kayro.cn","url":"https://blog.kayro.cn"},
+      {"name":"blog.lhl.one","url":"https://blog.lhl.one"},
+      {"name":"blog.linux-qitong.top","url":"https://blog.linux-qitong.top"},
+      {"name":"blog.luckyfishes.site","url":"https://blog.luckyfishes.site"},
+      {"name":"blog.luoh.org","url":"https://blog.luoh.org"},
+      {"name":"blog.moeworld.tech","url":"https://blog.moeworld.tech"},
+      {"name":"blog.quenan.cn","url":"https://blog.quenan.cn"},
+      {"name":"blog.revincx.icu","url":"https://blog.revincx.icu"},
+      {"name":"blog.tianli0.top","url":"https://blog.tianli0.top"},
+      {"name":"blog.tsoo.net","url":"https://blog.tsoo.net"},
+      {"name":"blog.zhheo.com","url":"https://blog.zhheo.com"},
+      {"name":"dengqn.com","url":"https://dengqn.com"},
+      {"name":"enento.cloud","url":"https://enento.cloud"},
+      {"name":"henry.city","url":"https://henry.city/blog"},
+      {"name":"hongliu.icu","url":"https://hongliu.icu"},
+      {"name":"i.duckxu.com","url":"https://i.duckxu.com"},
+      {"name":"iamyukino.cn","url":"https://iamyukino.cn/blog"},
+      {"name":"imqi1.com","url":"https://imqi1.com"},
+      {"name":"innei.in","url":"https://innei.in"},
+      {"name":"kegongteng.cn","url":"https://kegongteng.cn"},
+      {"name":"leenet.xyz","url":"https://leenet.xyz"},
+      {"name":"maozm.art","url":"https://maozm.art"},
+      {"name":"neomelt.net","url":"https://neomelt.net"},
+      {"name":"odonata.top","url":"https://odonata.top"},
+      {"name":"panda.wikimoe.com","url":"https://panda.wikimoe.com"},
+      {"name":"rua.sh","url":"https://rua.sh"},
+      {"name":"saneko.me","url":"https://saneko.me"},
+      {"name":"tinsir888.github.io","url":"https://tinsir888.github.io"},
+      {"name":"vnyzm.top","url":"https://vnyzm.top"},
+      {"name":"www.aifiee.cn","url":"https://www.aifiee.cn"},
+      {"name":"www.imaegoo.com","url":"https://www.imaegoo.com"},
+      {"name":"www.krjojo.com","url":"https://www.krjojo.com"},
+      {"name":"www.kzhik.cn","url":"https://www.kzhik.cn"},
+      {"name":"www.leehenry.top","url":"https://www.leehenry.top"},
+      {"name":"www.linexic.top","url":"https://www.linexic.top"},
+      {"name":"www.luochancy.com","url":"https://www.luochancy.com"},
+      {"name":"www.qixz.cn","url":"https://www.qixz.cn"},
+      {"name":"www.qsesvick.top","url":"https://www.qsesvick.top"},
+      {"name":"www.sakun.space","url":"https://www.sakun.space"},
+      {"name":"www.sumi233.top","url":"https://www.sumi233.top"},
+      {"name":"www.weilog.me","url":"https://www.weilog.me"},
+      {"name":"www.xsl.im","url":"https://www.xsl.im"},
+      {"name":"www.yunyitang.me","url":"https://www.yunyitang.me"},
+      {"name":"www.zzyang.top","url":"https://www.zzyang.top"},
+      {"name":"xaoxuu.com","url":"https://xaoxuu.com"},
+      {"name":"yuazhi.cn","url":"https://yuazhi.cn"},
+      {"name":"yuuu.org","url":"https://yuuu.org"},
+      {"name":"yxzl.dev","url":"https://yxzl.dev"},
+      {"name":"zhul.in","url":"https://zhul.in"},
+      {"name":"zla.pub","url":"https://zla.pub"},
+      {"name":"关于 IFDESS 的书","url":"https://111654.xyz"},
+      {"name":"14K","url":"https://14k.cc.cd"},
+      {"name":"damesck 的小屋","url":"https://blog.damesck.net"},
+      {"name":"Nevolar","url":"https://blog.eval.moe"},
+      {"name":"凉菜发牢骚的小角落","url":"https://blog.liucl.cn"},
+      {"name":"Ying","url":"https://blog.luvying.com"},
+      {"name":"三瓶可乐不过岗","url":"https://blog.thricecola.com"},
+      {"name":"Yuki 妙妙屋","url":"https://blog.yuki.sh"},
+      {"name":"琼西往事","url":"https://fushaolei.github.io"},
+      {"name":"HZY","url":"https://hzy.us.kg"},
+      {"name":"Jerry's ink","url":"https://jerryplusy.ink"},
+      {"name":"jyi","url":"https://jyi2ya.github.io"},
+      {"name":"miuarc's blog","url":"https://miuarc.com"},
+      {"name":"木风","url":"https://rita.cc.cd"},
+      {"name":"skywt.cn","url":"https://skywt.cn"},
+      {"name":"时歌的博客","url":"https://www.lapis.cafe"},
+      {"name":"mikann_OMO","url":"https://www.mikann.fun"},
+      {"name":"白咲 の Blog","url":"https://www.shiro.team"},
+      {"name":"𝙕𝙚𝙡𝙡𝙤𝙣 的博客","url":"https://www.zellon.top"},
+      {"name":"YUEXIABUG","url":"https://yxbug.ren"},
+      {"name":"王志满律师","url":"https://2019527.xyz"},
+      {"name":"83小驿站","url":"https://888333.xyz"},
+      {"name":"博客故事","url":"https://bk.gs.cn"},
+      {"name":"懋和道人","url":"https://blog.dao.js.cn"},
+      {"name":"Vue.js","url":"https://cn.vuejs.org"},
+      {"name":"蒙需","url":"https://jiangcl.com"},
+      {"name":"阿伏伽德罗的云端","url":"https://molyun.com/home"},
+      {"name":"索玛","url":"https://suo.ma"},
+      {"name":"VitePress 1.6.3","url":"https://vitepress.dev/zh"},
+      {"name":"BlogsClub","url":"https://www.blogsclub.org"},
+      {"name":"博友圈","url":"https://www.boyouquan.com/home"},
+      {"name":"CarmJos","url":"https://www.carm.cc"},
+      {"name":"鲁鲁和非人类","url":"https://www.myhelen.cn"},
+      {"name":"皮皮社","url":"https://www.pipishe.com"},
+      {"name":"Happy花椒","url":"https://www.quhj.com"},
+      {"name":"谢鸿威博客","url":"https://www.xiehongwei.cn"},
+      {"name":"Qeem","url":"http://itstarqeem.space"},
+      {"name":"adguy","url":"https://adguy.top"},
+      {"name":"Akilar","url":"https://akilar.top"},
+      {"name":"Android","url":"https://android99.com"},
+      {"name":"安知鱼","url":"https://blog.anheyu.com"},
+      {"name":"安小歪","url":"https://blog.anxw.cn"},
+      {"name":"B84F2246","url":"https://blog.b84f2246.top"},
+      {"name":"BaofengのBlog","url":"https://blog.bao-feng.top"},
+      {"name":"包子哟","url":"https://blog.bugjava.cn"},
+      {"name":"星の野","url":"https://blog.byer.top"},
+      {"name":"CC康纳百川","url":"https://blog.ccknbc.cc"},
+      {"name":"煮雪话河山","url":"https://blog.cent1pedee.top"},
+      {"name":"Mycpen","url":"https://blog.cpen.top"},
+      {"name":"小智の空间站","url":"https://blog.cuixinyu.com"},
+      {"name":"梦落の小屋","url":"https://blog.dreamfall.cn"},
+      {"name":"CyanFalse's Weblog","url":"https://blog.eurekac.cn"},
+      {"name":"Fgaoxing","url":"https://blog.fgx0.cn"},
+      {"name":"咸鱼小窝","url":"https://blog.fishqaq.com"},
+      {"name":"fufuの小窝","url":"https://blog.fufu520.cn"},
+      {"name":"Henry Moreau","url":"https://blog.henrywhu.cn"},
+      {"name":"花生莲子粥","url":"https://blog.hslzz.cn"},
+      {"name":"听风","url":"https://blog.ifeng.asia"},
+      {"name":"June","url":"https://blog.june-pj.cn"},
+      {"name":"咖啡豆子coffee的小站","url":"https://blog.kfdzcoffee.cn"},
+      {"name":"blog.kouseki.cn","url":"https://blog.kouseki.cn"},
+      {"name":"Liynwの博客儿","url":"https://blog.liynw.com"},
+      {"name":"青萍叙事","url":"https://blog.lusyoe.com"},
+      {"name":"Marcus","url":"https://blog.marcus-zh.top"},
+      {"name":"MqyGalaxy|Blog","url":"https://blog.moeqy.com"},
+      {"name":"blog.movcloud.xyz","url":"https://blog.movcloud.xyz"},
+      {"name":"Mxne","url":"https://blog.mxne.cn"},
+      {"name":"Rootlex","url":"https://blog.nalex.top"},
+      {"name":"HiPeach","url":"https://blog.opeach.cn"},
+      {"name":"咕咕云梦泽","url":"https://blog.pai233.top"},
+      {"name":"Admibrill","url":"https://blog.qyadbr.top"},
+      {"name":"時光","url":"https://blog.shiguang666.eu.org"},
+      {"name":"星辰博客","url":"https://blog.starchen.top"},
+      {"name":"兔兔博客🇨🇳","url":"https://blog.tutuxka.eu.org"},
+      {"name":"elaina","url":"https://blog.unenter.cn"},
+      {"name":"晴雀堂","url":"https://blog.verynb.net"},
+      {"name":"空空の思维茶屋","url":"https://blog.voemp.top"},
+      {"name":"Walter_Fang","url":"https://blog.walterfang.site"},
+      {"name":"未知之旅","url":"https://blog.xenosp.cn"},
+      {"name":"夏夜小鹿","url":"https://blog.xiayexiaolu.top"},
+      {"name":"兔子的博客","url":"https://blog.yujiay.wang"},
+      {"name":"纸鹿本鹿","url":"https://blog.zhilu.cyou"},
+      {"name":"zlicdt","url":"https://blog.zlicdt.top"},
+      {"name":"浮云翩迁之间","url":"https://blognas.hwb0307.com"},
+      {"name":"catarium.me","url":"https://catarium.me"},
+      {"name":"CH0ico","url":"https://ch0ico.fun"},
+      {"name":"DannyFeng的小站","url":"https://dannyfeng.top"},
+      {"name":"杜老师说","url":"https://dusays.com"},
+      {"name":"Emnasop's Blog","url":"https://emnasop.cn"},
+      {"name":"even629","url":"https://even629.com"},
+      {"name":"方寻","url":"https://finding.is-cool.dev"},
+      {"name":"南方嘉木","url":"https://gavin-chen.top"},
+      {"name":"Ethan","url":"https://hanlife02.com"},
+      {"name":"梦想之都","url":"https://hexo.dreamerhe.cn"},
+      {"name":"你所不知道的物语；","url":"https://hitagi.icu"},
+      {"name":"Haven","url":"https://hizyt.com"},
+      {"name":"繁華如夢","url":"https://holyghostf.github.io"},
+      {"name":"雨雪冰屋","url":"https://iamyukino.cn"},
+      {"name":"ichika","url":"https://ichika.cc"},
+      {"name":"凌栖の杂货铺","url":"https://inaline.net"},
+      {"name":"屑殇","url":"https://jinghuashang.cn"},
+      {"name":"山岳库博","url":"https://kmar.top"},
+      {"name":"朽丘博","url":"https://koxiuqiu.cn"},
+      {"name":"lailai's Home","url":"https://lailai.one"},
+      {"name":"Alexander","url":"https://lanerc.me"},
+      {"name":"Ldyer","url":"https://ldyer.top"},
+      {"name":"冷汐的杂货铺","url":"https://lengxiqwq.com"},
+      {"name":"Cisyam","url":"https://manamn.space"},
+      {"name":"前尘小筑","url":"https://mnchen.cn"},
+      {"name":"monoceros406.github.io","url":"https://monoceros406.github.io"},
+      {"name":"ImkenのBlog","url":"https://new-blog.imken.moe"},
+      {"name":"Node.js","url":"https://nodejs.org"},
+      {"name":"贰猹","url":"https://noionion.top"},
+      {"name":"polar-bear～Blog","url":"https://polar-bear.eu.org"},
+      {"name":"Silvaire","url":"https://qwq.blue"},
+      {"name":"语景小站","url":"https://rainview.net"},
+      {"name":"Rawley","url":"https://rawley.top"},
+      {"name":"s1rius","url":"https://s1rius.space"},
+      {"name":"Ading阿定の小站","url":"https://saop.cc"},
+      {"name":"Secret Blog","url":"https://secretblog.my.id"},
+      {"name":"Viper3の小破站","url":"https://viper3.top"},
+      {"name":"wsbの博客","url":"https://wsbblog.cn"},
+      {"name":"小康博客","url":"https://www.antmoe.com"},
+      {"name":"ChenZhen的客栈","url":"https://www.chenzhen.space"},
+      {"name":"Dale's Blog","url":"https://www.dalechu.cn"},
+      {"name":"一个 OIer 的个人修养","url":"https://www.doittomorrow.xyz"},
+      {"name":"洛屿的小站","url":"https://www.drluo.top"},
+      {"name":"Fomalhaut🥝","url":"https://www.fomal.cc"},
+      {"name":"好软猫","url":"https://www.haoruanmao.com"},
+      {"name":"召田最帅boy","url":"https://www.hqxiaozou.top"},
+      {"name":"www.htmacg.cn","url":"https://www.htmacg.cn"},
+      {"name":"探人间","url":"https://www.hydsb0.com"},
+      {"name":"爱酷语","url":"https://www.ikuyu.com"},
+      {"name":"Echo’s blog","url":"https://www.liveout.cn"},
+      {"name":"LyShark - 孤风洗剑","url":"https://www.lyshark.com"},
+      {"name":"流川Lucian","url":"https://www.oao.cc"},
+      {"name":"轻笑","url":"https://www.qcqx.cn"},
+      {"name":"ZERO开发","url":"https://www.zerofc.cn"},
+      {"name":"小坤哥哥博客","url":"https://xkbk.cn"},
+      {"name":"Yh的站","url":"https://yhorz.cc"},
+      {"name":"一碗饭blog","url":"https://yiwan.fan"},
+      {"name":"YuanRetro","url":"https://yuanshen.dev"},
+      {"name":"小冰博客","url":"https://zfe.space"},
+      {"name":"React","url":"https://zh-hans.react.dev"},
+      {"name":"张时贰","url":"https://zhsher.cn"},
+      {"name":"竹山一叶","url":"https://zsyyblog.com"},
+      {"name":"浅小兮の梦","url":"https://zxwlove.xyz"},
+      {"name":"梁栋烨","url":"https://090909.top"},
+      {"name":"am的笔记本","url":"https://Auzers.github.io/notes"},
+      {"name":"MaxLHy0424(打不开)","url":"https://MaxLHy0424.github.io"},
+      {"name":"Ando Studio","url":"https://ando.eu.org"},
+      {"name":"Arthals' ink","url":"https://arthals.ink"},
+      {"name":"Anshul Raj Verma","url":"https://arv-anshul.github.io/about"},
+      {"name":"浮生半页","url":"https://baiwumm.com"},
+      {"name":"Benign's Blog","url":"https://benign.host"},
+      {"name":"AsyncX","url":"https://blog.asyncx.top"},
+      {"name":"李则亦","url":"https://blog.btwoa.com"},
+      {"name":"小嘉的部落格","url":"https://blog.imzjw.cn"},
+      {"name":"希仁之拥","url":"https://blog.keepchen.com"},
+      {"name":"故事的程序猿","url":"https://blog.lichenghao.cn"},
+      {"name":"L1nSn0w(打不开)","url":"https://blog.linsnow.cn"},
+      {"name":"JayHrn(打不开)","url":"https://blog.lvhrn.cn"},
+      {"name":"百里飞洋","url":"https://blog.meta-code.top"},
+      {"name":"Momo5418's Blog","url":"https://blog.mocn.top"},
+      {"name":"r1a dev","url":"https://blog.oneall.eu.org"},
+      {"name":"pantheon(未加我友链)","url":"https://blog.pantheon.press"},
+      {"name":"严千屹","url":"https://blog.qianyios.top"},
+      {"name":"敲代码的卡卡罗特","url":"https://blog.share888.top"},
+      {"name":"小孙同学","url":"https://blog.sunguoqi.com"},
+      {"name":"团子和蛋糕","url":"https://blog.tsh520.cn"},
+      {"name":"这是哪里","url":"https://blog.tuckferry.cn"},
+      {"name":"小霜南风","url":"https://blog.viper3.top"},
+      {"name":"W1ndysの小屋","url":"https://blog.w1ndys.top"},
+      {"name":"Whisper","url":"https://blog.whispery.cn"},
+      {"name":"WKK & Blog","url":"https://blog.wkk-dev.one"},
+      {"name":"Aimerting","url":"https://blog.xuioo.com"},
+      {"name":"丘卡饮品店","url":"https://blog.zerolacqua.top"},
+      {"name":"求知学习社","url":"https://blog.zhipro.com"},
+      {"name":"周润发","url":"https://blog.zrf.me"},
+      {"name":"Qian","url":"https://blogqian.com"},
+      {"name":"苍镜月's docs","url":"https://cangjingyue.top"},
+      {"name":"星潮星屿","url":"https://chrjeb.cn"},
+      {"name":"CodingLife","url":"https://codinglife.online"},
+      {"name":"Collaigo(未加我方友链)","url":"https://collaigo.com"},
+      {"name":"Dorianine's brain","url":"https://dorianine.github.io/brain"},
+      {"name":"天蒼人頡(打不开)","url":"https://ejsoon.win"},
+      {"name":"Feng","url":"https://feng.pub"},
+      {"name":"Finisky Garden","url":"https://finisky.github.io"},
+      {"name":"羽城","url":"https://flyburg.cc"},
+      {"name":"RyanJoy's Web(404了)","url":"https://get1024.github.io/RyanJoy-s_Web"},
+      {"name":"芊","url":"https://hxqblog.cn"},
+      {"name":"Institute of Cyberspace Security","url":"https://ishbut.github.io"},
+      {"name":"极简主义","url":"https://jaywhj.netlify.app"},
+      {"name":"Jiwac’s Blog","url":"https://jmk.gv.uy"},
+      {"name":"世界天光的笔记本","url":"https://lastwish.icu"},
+      {"name":"Lenny's Web","url":"https://lennychen.top"},
+      {"name":"郝宇博客(打不开)","url":"https://liis.cc"},
+      {"name":"LineXic","url":"https://linexic.top"},
+      {"name":"巳忆笔记","url":"https://lleft.cn"},
+      {"name":"美兰十三的想疗院","url":"https://lunashu.org"},
+      {"name":"ivyneko","url":"https://lvyovo-wiki.tech"},
+      {"name":"泠泫凝的异次元空间(未加我方友链)","url":"https://lxnchan.cn"},
+      {"name":"Magren's Blog","url":"https://magren.cc"},
+      {"name":"md5解密","url":"https://md5.cc"},
+      {"name":"Meekdai","url":"https://meekdai.com"},
+      {"name":"茗辰原","url":"https://mingcy.cn"},
+      {"name":"米小饭饭布吉岛","url":"https://mixiao.fan/about"},
+      {"name":"萌豚 Moechu","url":"https://moechu.cn"},
+      {"name":"Moraxyc’s Rhapsody","url":"https://moraxyc.com"},
+      {"name":"花开陌上","url":"https://moshanghua.net"},
+      {"name":"广习习的博客","url":"https://mqnu00.github.io/blog"},
+      {"name":"慕迟离","url":"https://muchili-code.github.io"},
+      {"name":"Munger yang's Blog","url":"https://mungeryang.github.io"},
+      {"name":"沐硕(无关内容)","url":"https://mushuo.xyz/index"},
+      {"name":"IsshikiHugh","url":"https://note.isshikih.top"},
+      {"name":"OneClip","url":"https://oneclip.cloud"},
+      {"name":"Qiuyuair的自留地","url":"https://qiuyuair.com"},
+      {"name":"左眼会陪右眼哭の博客","url":"https://qkongtao.cn"},
+      {"name":"吉吉学弟的小站","url":"https://r-z-zhang-ai.github.io"},
+      {"name":"RavelloH's Blog","url":"https://ravelloh.com"},
+      {"name":"SheepChef Blog","url":"https://shef.cc"},
+      {"name":"UsubeniFantasy","url":"https://ssshooter.com"},
+      {"name":"Suffine Hub","url":"https://sufine.top"},
+      {"name":"Temp Mail","url":"https://tempmail100.com"},
+      {"name":"TendCode","url":"https://tendcode.com"},
+      {"name":"天渺studio","url":"https://tianmiao.site"},
+      {"name":"tkqtang’s Web(打不开)","url":"https://tkqtang.github.io"},
+      {"name":"UpXuu's blog","url":"https://upxuu.com"},
+      {"name":"维C博客","url":"https://vcblog.eu.cc"},
+      {"name":"Walker_V's Notebook","url":"https://victorwang712.github.io/Note"},
+      {"name":"XIAOMING'S BLOG","url":"https://vimin.cc"},
+      {"name":"XINGJI(打不开)","url":"https://vite.xingji.fun"},
+      {"name":"YouYou","url":"https://vpnnew.net/blog"},
+      {"name":"小城故事","url":"https://webxc.eu.org"},
+      {"name":"维燕的知识花园","url":"https://weiyan.cc"},
+      {"name":"唯之为之(未加我方友链)","url":"https://weizwz.com"},
+      {"name":"二丫讲梵","url":"https://wiki.eryajf.net"},
+      {"name":"WineRed","url":"https://winered-0v0.com"},
+      {"name":"渡劫博客","url":"https://www.520691.xyz"},
+      {"name":"荒野孤灯","url":"https://www.80srz.com"},
+      {"name":"80后情感哲学交流","url":"https://www.80tz.cn"},
+      {"name":"BIIBII","url":"https://www.biibii.cn"},
+      {"name":"www.bytecho.net","url":"https://www.bytecho.net"},
+      {"name":"JW.DEV🚀","url":"https://www.chujiaweicode.top"},
+      {"name":"麋鹿鲁哟","url":"https://www.cnblogs.com/miluluyo"},
+      {"name":"Crant(打不开)","url":"https://www.crant.cn"},
+      {"name":"耳朵的主人","url":"https://www.edzbe.com"},
+      {"name":"Eilo's Blog(内容不符)","url":"https://www.eilo.uk"},
+      {"name":"Eurekaimer's Digital Garden","url":"https://www.eurekaimer.icu"},
+      {"name":"极客藏源(打开是广告)","url":"https://www.gkcoll.xyz"},
+      {"name":"heStudio","url":"https://www.hestudio.net"},
+      {"name":"随遇而安","url":"https://www.iszy.cc"},
+      {"name":"间窗札记","url":"https://www.jcblog.com.cn"},
+      {"name":"www.langhai.net","url":"https://www.langhai.net"},
+      {"name":"凌云·LinYun","url":"https://www.linyunlink.top"},
+      {"name":"老刘博客","url":"https://www.liublog.cn"},
+      {"name":"旧梦(打不开)","url":"https://www.luckyzh.cn"},
+      {"name":"Nodeloc","url":"https://www.nodeloc.com"},
+      {"name":"NodeSeek","url":"https://www.nodeseek.com"},
+      {"name":"PhilFan's Note","url":"https://www.philfan.cn"},
+      {"name":"如品之茗","url":"https://www.rpzm.com"},
+      {"name":"时光印记","url":"https://www.shiguang.ink"},
+      {"name":"温岭慈善义工石塘服务队","url":"https://www.styg.org.cn"},
+      {"name":"韩小韩","url":"https://www.vvhan.com"},
+      {"name":"万维思维","url":"https://www.wanweishiyi.com"},
+      {"name":"雅故小筑","url":"https://www.yaguwu.com"},
+      {"name":"悦己","url":"https://www.yveji.com"},
+      {"name":"逐水寻源","url":"https://www.zair.top"},
+      {"name":"Zeruo(打不开)","url":"https://www.zeruo.net"},
+      {"name":"琅環书生(打不开)","url":"https://www.zlog.us.kg"},
+      {"name":"xf_blog","url":"https://xfcnl.github.io"},
+      {"name":"𝕩𝕚𝕒𝕠𝕧'𝕤 𝔹𝕝𝕠𝕘","url":"https://xhh.ch"},
+      {"name":"没用的小废鼠的Blog","url":"https://xiaofeishu-boke.netlify.app"},
+      {"name":"Xpm's Robot Lab(打不开)","url":"https://xpmrobot.tech"},
+      {"name":"Jayden's site","url":"https://xxu.do"},
+      {"name":"阿杰的自学之路","url":"https://yanggenjie.cn"},
+      {"name":"张杨的博客","url":"https://yangzhang.site"},
+      {"name":"旧梦与花","url":"https://zhh2001.github.io"},
+      {"name":"obaby","url":"https://zhongxiaojie.cn"},
+      {"name":"材料与逻辑","url":"https://zhyong.site"},
+      {"name":"VnYzm的博客","url":"https://zimingyuan.github.io"},
+      {"name":"子舒的博客","url":"https://zishu.me"},
+      {"name":"Hoshiki","url":"https://blog.hoshiki.moe"},
+      {"name":"律回彼境","url":"https://glowmem.com"},
+      {"name":"Ink_bai","url":"https://inkbai.fun"},
+      {"name":"五红酱自动机","url":"https://s701f.top"},
+      {"name":"shadownoke.cn","url":"https://shadownoke.cn"},
+      {"name":"易姐的博客","url":"https://shakaianee.top"},
+      {"name":"竹猫的Blog","url":"https://takeneko.icu"},
+      {"name":"Alumopper泠雪","url":"https://www.afox.moe"},
+      {"name":"深柠网络","url":"https://www.deeplemon.win"},
+      {"name":"苏阳 Twisuki","url":"https://www.twis.uk"},
+      {"name":"worable's Blog","url":"https://www.worable.top"},
+      {"name":"xiaoyv_404","url":"https://www.xiaoyv404.top"},
+      {"name":"镜像域名","url":"https://www.yuhan2680.net"},
+      {"name":"www.liuyunxianlu.com","url":"https://www.liuyunxianlu.com"},
+      {"name":"blog.twis.uk","url":"http://blog.twis.uk"},
+      {"name":"blog.lwrzgocloud.top","url":"https://blog.lwrzgocloud.top"},
+      {"name":"blog.ranfey.online","url":"https://blog.ranfey.online"},
+      {"name":"g3rling.top","url":"https://g3rling.top"},
+      {"name":"wesley-young.github.io","url":"https://wesley-young.github.io"},
+      {"name":"www.okabe.xin","url":"https://www.okabe.xin"},
+      {"name":"www.sd7935.link","url":"https://www.sd7935.link"},
+      {"name":"43322.cn","url":"https://43322.cn"},
+      {"name":"antfu.me","url":"https://antfu.me"},
+      {"name":"archive.bikari.top","url":"https://archive.bikari.top"},
+      {"name":"ayu.land","url":"https://ayu.land"},
+      {"name":"blog-v3.kemeow.top","url":"https://blog-v3.kemeow.top"},
+      {"name":"唤青映记","url":"https://blog.abloom.site"},
+      {"name":"blog.aevi.top","url":"https://blog.aevi.top"},
+      {"name":"blog.dejavu.moe","url":"https://blog.dejavu.moe"},
+      {"name":"渡劫博客","url":"https://blog.dujie.cc"},
+      {"name":"blog.efu.me","url":"https://blog.efu.me"},
+      {"name":"blog.gxres.net","url":"https://blog.gxres.net"},
+      {"name":"Honesty","url":"https://blog.hehouhui.cn"},
+      {"name":"HeLong","url":"https://blog.helong.online"},
+      {"name":"blog.jiclub.site","url":"https://blog.jiclub.site"},
+      {"name":"blog.kmoon.fun","url":"https://blog.kmoon.fun"},
+      {"name":"blog.lyi.moe","url":"https://blog.lyi.moe"},
+      {"name":"blog.mletter.cn","url":"https://blog.mletter.cn"},
+      {"name":"blog.mugzx.top","url":"https://blog.mugzx.top"},
+      {"name":"blog.navifox.net","url":"https://blog.navifox.net"},
+      {"name":"blog.phom.space","url":"https://blog.phom.space"},
+      {"name":"blog.r-ay.cn","url":"https://blog.r-ay.cn"},
+      {"name":"blog.shenley.cn","url":"https://blog.shenley.cn"},
+      {"name":"blog.sotkg.com","url":"https://blog.sotkg.com"},
+      {"name":"blog.vaaat.com","url":"https://blog.vaaat.com"},
+      {"name":"blog.vacu.top","url":"https://blog.vacu.top"},
+      {"name":"blog.xingchencloud.top","url":"https://blog.xingchencloud.top"},
+      {"name":"blog.xlenco.top","url":"https://blog.xlenco.top"},
+      {"name":"blog.yanxisishi.top","url":"https://blog.yanxisishi.top"},
+      {"name":"chuishen.xyz","url":"https://chuishen.xyz"},
+      {"name":"colsrch.cn","url":"https://colsrch.cn"},
+      {"name":"decglu.top","url":"https://decglu.top"},
+      {"name":"fault.thisis.host","url":"https://fault.thisis.host"},
+      {"name":"fenx.work","url":"https://fenx.work"},
+      {"name":"future.thisis.host","url":"https://future.thisis.host"},
+      {"name":"hanvin.com","url":"https://hanvin.com"},
+      {"name":"hsu.cy","url":"https://hsu.cy"},
+      {"name":"imlonghao.com","url":"https://imlonghao.com"},
+      {"name":"index.naokuo.top","url":"https://index.naokuo.top"},
+      {"name":"itreshub.com","url":"https://itreshub.com"},
+      {"name":"lunarithm.space","url":"https://lunarithm.space"},
+      {"name":"luoyuanxiang.top","url":"https://luoyuanxiang.top"},
+      {"name":"luvgaze.com","url":"https://luvgaze.com"},
+      {"name":"magic.thisis.host","url":"https://magic.thisis.host"},
+      {"name":"markxu.icu","url":"https://markxu.icu"},
+      {"name":"monkeyke.com","url":"https://monkeyke.com"},
+      {"name":"mvread.blog","url":"https://mvread.blog"},
+      {"name":"myth.cx","url":"https://myth.cx"},
+      {"name":"noospic.github.io","url":"https://noospic.github.io"},
+      {"name":"note.noxussj.top","url":"https://note.noxussj.top/?s=y9"},
+      {"name":"notes.fe-mm.com","url":"https://notes.fe-mm.com"},
+      {"name":"ragnote.top","url":"https://ragnote.top"},
+      {"name":"sanduanhuang.dpdns.org","url":"https://sanduanhuang.dpdns.org"},
+      {"name":"shape.kloudy.cn","url":"https://shape.kloudy.cn"},
+      {"name":"shawn.thisis.host","url":"https://shawn.thisis.host"},
+      {"name":"tiny-sky.github.io","url":"https://tiny-sky.github.io"},
+      {"name":"tonoko.moe","url":"https://tonoko.moe"},
+      {"name":"tools.aiqji.com","url":"https://tools.aiqji.com"},
+      {"name":"ttio.cc","url":"https://ttio.cc"},
+      {"name":"vanessawang.framer.website","url":"https://vanessawang.framer.website/zh-cn"},
+      {"name":"GnixAij","url":"https://vluv.space"},
+      {"name":"wiki.cooo.site","url":"https://wiki.cooo.site/blog"},
+      {"name":"www.autora.cn","url":"https://www.autora.cn"},
+      {"name":"www.bandao.ltd","url":"https://www.bandao.ltd"},
+      {"name":"www.fuhao574.cyou","url":"https://www.fuhao574.cyou"},
+      {"name":"www.gmaxh.site","url":"https://www.gmaxh.site"},
+      {"name":"晚夜","url":"https://www.iczrx.cn"},
+      {"name":"www.iflux.art","url":"https://www.iflux.art"},
+      {"name":"www.isyangs.cn","url":"https://www.isyangs.cn"},
+      {"name":"www.itxiaohui.top","url":"https://www.itxiaohui.top"},
+      {"name":"www.luochen.chat","url":"https://www.luochen.chat"},
+      {"name":"www.neomelt.cloud","url":"https://www.neomelt.cloud"},
+      {"name":"www.refact.cc","url":"https://www.refact.cc"},
+      {"name":"www.soft.moe","url":"https://www.soft.moe"},
+      {"name":"www.studyinglover.com","url":"https://www.studyinglover.com"},
+      {"name":"风记星辰","url":"https://www.thyuu.com"},
+      {"name":"www.tnxg.moe","url":"https://www.tnxg.moe"},
+      {"name":"wyjmew.cn","url":"https://wyjmew.cn"},
+      {"name":"xobear.cn","url":"https://xobear.cn"},
+      {"name":"yuanfang.thisis.host","url":"https://yuanfang.thisis.host"},
+      {"name":"yunjianworld.fun","url":"https://yunjianworld.fun"},
+      {"name":"www.twindworld.top","url":"http://www.twindworld.top"},
+      {"name":"blog.g-rinai.cn","url":"https://blog.g-rinai.cn"},
+      {"name":"luckixf的blog","url":"https://blog.luckixf.top"},
+      {"name":"619","url":"https://66619.eu.org"},
+      {"name":"龙","url":"https://DragonBoyL.github.io"},
+      {"name":"瓦匠-Airy","url":"https://airy.ink"},
+      {"name":"卖桃翁小窝","url":"https://ayakasuki.com"},
+      {"name":"影大宝","url":"https://basilosauridae.github.io"},
+      {"name":"发现博客","url":"https://bf.zzxworld.com"},
+      {"name":"TangShiMei","url":"https://blog.224418.xyz"},
+      {"name":"ZeroLatency","url":"https://blog.3ms.run"},
+      {"name":"叶泯希","url":"https://blog.418121.xyz"},
+      {"name":"阿宝","url":"https://blog.430070.xyz"},
+      {"name":"Akvicor","url":"https://blog.akvicor.com"},
+      {"name":"AlenLiu","url":"https://blog.alenliu.space"},
+      {"name":"年华","url":"https://blog.amamo.top"},
+      {"name":"君主阁","url":"https://blog.apigf.cn"},
+      {"name":"东方月初","url":"https://blog.biuxin.com"},
+      {"name":"星の野","url":"https://blog.byer.ink"},
+      {"name":"南方嘉木","url":"https://blog.cancin.cn"},
+      {"name":"琅環书生","url":"https://blog.chn.us.kg"},
+      {"name":"码字·兮","url":"https://blog.demius.tech"},
+      {"name":"彬彬加冰","url":"https://blog.dhao.cc"},
+      {"name":"砂纸の小屋","url":"https://blog.dimeta.top"},
+      {"name":"Dawn","url":"https://blog.eastondawn.top"},
+      {"name":"好烦小窝","url":"https://blog.fanl.cn"},
+      {"name":"Fantasy-ke","url":"https://blog.fantasyke.cn"},
+      {"name":"方寻","url":"https://blog.findingx.cc"},
+      {"name":"龙星划空","url":"https://blog.furryawa.com"},
+      {"name":"枸杞加水","url":"https://blog.gochi.cn"},
+      {"name":"GZZZ","url":"https://blog.gzzz.pro"},
+      {"name":"可执行程序","url":"https://blog.hanta2011.top"},
+      {"name":"一世繁华","url":"https://blog.hantaotao.top"},
+      {"name":"FloatSheep","url":"https://blog.hesiy.cn/posts"},
+      {"name":"RF极客日志","url":"https://blog.itrf.cn"},
+      {"name":"六月墨语","url":"https://blog.june.ink"},
+      {"name":"vegecaiBlog","url":"https://blog.kwicaii.moe"},
+      {"name":"Leonus","url":"https://blog.leonus.cn"},
+      {"name":"凌云","url":"https://blog.linyunlink.top"},
+      {"name":"liuzhen932","url":"https://blog.liuzhen932.top"},
+      {"name":"Ljx","url":"https://blog.ljx.icu"},
+      {"name":"lololowe","url":"https://blog.lololowe.com"},
+      {"name":"辰渊尘","url":"https://blog.mcxiaochen.top"},
+      {"name":"Noah","url":"https://blog.noah0932.top"},
+      {"name":"Onew","url":"https://blog.onew.us.kg"},
+      {"name":"Peter267","url":"https://blog.peter267.com"},
+      {"name":"青桔气球","url":"https://blog.qjqq.cn"},
+      {"name":"RE Blog","url":"https://blog.randench.cn"},
+      {"name":"如形の小站","url":"https://blog.rusin7.com"},
+      {"name":"mccsjs","url":"https://blog.seln.cn"},
+      {"name":"L1nSn0w","url":"https://blog.sn0w.fyi"},
+      {"name":"世上云川","url":"https://blog.ssyc.me"},
+      {"name":"星港Star","url":"https://blog.starsharbor.com"},
+      {"name":"绘星里","url":"https://blog.storia.ren"},
+      {"name":"星辰の笔记","url":"https://blog.strarry.top"},
+      {"name":"浮生半刻","url":"https://blog.study996.cn"},
+      {"name":"Sun's Blog","url":"https://blog.sunhaoyuan.top"},
+      {"name":"M.Talen","url":"https://blog.talen.top"},
+      {"name":"THW","url":"https://blog.tianhw.top"},
+      {"name":"天渺studio","url":"https://blog.tianmiao.site"},
+      {"name":"温柔鱼","url":"https://blog.vrou.cn"},
+      {"name":"维克森","url":"https://blog.wexisliu.com"},
+      {"name":"一刻","url":"https://blog.xanz.xyz"},
+      {"name":"小柒笔记","url":"https://blog.xiaoqilucky.com"},
+      {"name":"Mo的记事簿","url":"https://blog.xiowo.net"},
+      {"name":"新锐博客","url":"https://blog.xrbk.cn"},
+      {"name":"星辰日记","url":"https://blog.xsot.cn"},
+      {"name":"益友网站","url":"https://blog.yiyou.bj.cn"},
+      {"name":"桉南小屋","url":"https://blog.yll14.cn"},
+      {"name":"碧水荡漾","url":"https://blog.yvyang.top"},
+      {"name":"终成博客","url":"https://blog.zc.wiki"},
+      {"name":"Zenghr","url":"https://blog.zenghr.cn"},
+      {"name":"笔墨迹","url":"https://blogscn.fun"},
+      {"name":"博客中心","url":"https://bokehub.com"},
+      {"name":"博客圈","url":"https://bokequan.cn"},
+      {"name":"Chlorine","url":"https://chlo.is"},
+      {"name":"HZH","url":"https://clannad.top"},
+      {"name":"缤纷云","url":"https://console.bitiful.com/buckets"},
+      {"name":"多吉云CDN","url":"https://console.dogecloud.com/home/overview"},
+      {"name":"奇妙的天空小屋","url":"https://cookiesky.cn"},
+      {"name":"CWorld","url":"https://cworld0.com"},
+      {"name":"阿里云域名","url":"https://dc.console.aliyun.com/next/index#/domain-list/all"},
+      {"name":"团子和蛋糕","url":"https://ddbx.org"},
+      {"name":"东评西就","url":"https://dongjunke.cn"},
+      {"name":"阿里云服务器","url":"https://ecs.console.aliyun.com/home"},
+      {"name":"Exyone","url":"https://exyon.ee"},
+      {"name":"Fanzhuo","url":"https://fanzhuo.xyz"},
+      {"name":"Yu Sir","url":"https://gaoyuyu.eu.org"},
+      {"name":"Gitee","url":"https://gitee.com"},
+      {"name":"github","url":"https://github.com"},
+      {"name":"青竹小轩","url":"https://gyhwd.top"},
+      {"name":"星河避难所","url":"https://hejunjie.life"},
+      {"name":"Hexo官网","url":"https://hexo.io/zh-tw"},
+      {"name":"恢恢选股","url":"https://hhxg.top"},
+      {"name":"Rolenx","url":"https://home.yesord.top"},
+      {"name":"Homulilly","url":"https://homulilly.com"},
+      {"name":"幻雪博客","url":"https://huanxueblog.top"},
+      {"name":"Yueming","url":"https://ideaforge.icu"},
+      {"name":"柳神云图床","url":"https://img.liiiu.cn"},
+      {"name":"Inkcodes","url":"https://inkcodes.com"},
+      {"name":"K1tyoo","url":"https://k1tyoo.ink"},
+      {"name":"灵的梦境","url":"https://lemonadorable.github.io"},
+      {"name":"LINUX DO","url":"https://linux.do/?source=blog_liushen_fun"},
+      {"name":"刘郎阁","url":"https://liuz.cn"},
+      {"name":"绯鞠","url":"https://loli.fj.cn"},
+      {"name":"Zephyr","url":"https://lorcas.top"},
+      {"name":"lznauy","url":"https://lznauy.cn"},
+      {"name":"MuXiaoChen","url":"https://miraii.cn"},
+      {"name":"彬红茶日记","url":"https://note.redcha.cn"},
+      {"name":"Penry的秘密小屋","url":"https://penry.asia"},
+      {"name":"皮普","url":"https://pipuwong.com"},
+      {"name":"C+V","url":"https://pku-cs-cjw.top"},
+      {"name":"谨言慎行","url":"https://poise.ink"},
+      {"name":"Dawn","url":"https://qwq.sigrika.cc"},
+      {"name":"陵长镜","url":"https://r1n.top"},
+      {"name":"红月","url":"https://rinai.top"},
+      {"name":"santisify","url":"https://santisify.top"},
+      {"name":"谷歌站长","url":"https://search.google.com/search-console/about"},
+      {"name":"Hyde Blog","url":"https://seasir.top"},
+      {"name":"个性商店","url":"https://storeweb.cn"},
+      {"name":"TianLiGPT","url":"https://summary.zhheo.com/admin"},
+      {"name":"蘇SU","url":"https://suus.me"},
+      {"name":"半方池水","url":"https://uuanqin.top"},
+      {"name":"旺东自留地","url":"https://wang618.cn"},
+      {"name":"webfem","url":"https://webfem.com"},
+      {"name":"Revelation","url":"https://www.040426.xyz"},
+      {"name":"多星宇博客","url":"https://www.0731119.xyz"},
+      {"name":"灵码CV","url":"https://www.0cv.com"},
+      {"name":"b23.kim","url":"https://www.b23.kim"},
+      {"name":"必应站长","url":"https://www.bing.com/webmasters/home"},
+      {"name":"Kindem","url":"https://www.flyandnotdown.com"},
+      {"name":"十年之约","url":"https://www.foreverblog.cn"},
+      {"name":"Hitagi","url":"https://www.hitagi.icu"},
+      {"name":"短巷与雨","url":"https://www.hudi.space"},
+      {"name":"寻生纪","url":"https://www.iseeklife.com"},
+      {"name":"JerryLife","url":"https://www.jerrynis.com"},
+      {"name":"钧言极客","url":"https://www.jinjun.top"},
+      {"name":"konoXIN","url":"https://www.konoxin.top"},
+      {"name":"Handsome","url":"https://www.lik.cc"},
+      {"name":"凉心","url":"https://www.lxink.cn"},
+      {"name":"凌霞软件","url":"https://www.lxware.cn"},
+      {"name":"六月是只猫","url":"https://www.lyszm.com"},
+      {"name":"Mofei","url":"https://www.mofei.life"},
+      {"name":"拾星絮语","url":"https://www.owo.cab"},
+      {"name":"奇妙页","url":"https://www.qmye.com"},
+      {"name":"Abyss的小屋","url":"https://www.rsnocsi.cn"},
+      {"name":"阮一峰","url":"https://www.ruanyifeng.com/blog"},
+      {"name":"叁拾玖の小站","url":"https://www.sanshijiu.cn"},
+      {"name":"SeaEpoch","url":"https://www.seaepoch.com"},
+      {"name":"SunBoy","url":"https://www.sunboy.ltd"},
+      {"name":"微生之最","url":"https://www.swszz.cn"},
+      {"name":"神兔二象性","url":"https://www.tiaotiao.hk.cn"},
+      {"name":"开往","url":"https://www.travellings.cn"},
+      {"name":"webjing","url":"https://www.webjing.cn"},
+      {"name":"谢县广","url":"https://www.xiexianguang.com"},
+      {"name":"往日信笺","url":"https://www.xingmail.cn"},
+      {"name":"Mete0r","url":"https://www.xscnet.cn"},
+      {"name":"乙未博客","url":"https://www.yvii.cn"},
+      {"name":"BlackFlies","url":"https://www.yyyzyyyz.cn"},
+      {"name":"集博栈","url":"https://www.zhblogs.net"},
+      {"name":"ZLA小站","url":"https://www.zla.pub"},
+      {"name":"ChrisKim","url":"https://www.zouht.com"},
+      {"name":"临渊羡鱼","url":"https://x1anyu.cn"},
+      {"name":"iTxGo🍃 - xBlog","url":"https://xblog.itxgo.com"},
+      {"name":"湘铭","url":"https://xiangming.site"},
+      {"name":"姓王者","url":"https://xingwangzhe.fun"},
+      {"name":"AirTouch","url":"https://xsl.im"},
+      {"name":"xyx404","url":"https://xyx404.github.io"},
+      {"name":"勇的成长日记","url":"https://ya139.com"},
+      {"name":"拥抱日出","url":"https://ybrc.byside.top"},
+      {"name":"以热爱记生活","url":"https://yrajsh.cn"},
+      {"name":"朝瓜夕拾","url":"https://yuubari.cn"},
+      {"name":"满心记","url":"https://zhoutian.com"},
+      {"name":"百度站长","url":"https://ziyuan.baidu.com/site/index"},
+      {"name":"Lucian","url":"https://1ucian.me"},
+      {"name":"Aliouswe","url":"https://aliouswe.com"},
+      {"name":"Auceptin","url":"https://aucept.in"},
+      {"name":"cry4o4N0tFound","url":"https://cry4fun.com"},
+      {"name":"Erzbir","url":"https://erzbir.com"},
+      {"name":"Kiwi","url":"https://ffaff.fun"},
+      {"name":"l1uyun","url":"https://l1uyun.one"},
+      {"name":"Motues","url":"https://motues.top"},
+      {"name":"Hanyin","url":"https://mundi-xu.github.io"},
+      {"name":"NoobOmega","url":"https://noobomega.github.io"},
+      {"name":"Wiliyaya","url":"https://wiliyaya.github.io"},
+      {"name":"Caiwen","url":"https://www.caiwen.work"},
+      {"name":"梧桐雨","url":"https://www.wutongyu.site"},
+      {"name":"Kurococ Liu","url":"https://blog.lkurococ.top"},
+      {"name":"星の住処","url":"https://blog.lolita.best"},
+      {"name":"MoXiify's Blog / 希记","url":"https://note.moxiify.cn"},
+      {"name":"CtrLife","url":"https://www.ctrlife.cn"},
+      {"name":"数字田园的悠然漫步","url":"https://www.gardenwalk.moe"},
+      {"name":"matto's blog","url":"https://www.matto.top"},
+      {"name":"闻絮语","url":"https://www.wxuyu.top"},
+      {"name":"moonic","url":"http://www.moonic.site"},
+      {"name":"geektutu","url":"https://geektutu.com"},
+      {"name":"lanlance","url":"https://lanlance.cn"},
+      {"name":"markity","url":"https://markity.github.io"},
+      {"name":"ailaart","url":"https://mechabare.art"},
+      {"name":"fengfengzhidao","url":"https://www.fengfengzhidao.com"},
+      {"name":"3ing","url":"https://zhaoz3y.github.io"},
+      {"name":"Xc's Blog","url":"https://blog.6ing.top"},
+      {"name":"CIK","url":"https://blog.cikcc.com"},
+      {"name":"EthanYep","url":"https://blog.ethanyep.cn"},
+      {"name":"Luminous' Home","url":"https://luotianyi.vc"},
+      {"name":"Tianli","url":"https://tianli-blog.club"},
+      {"name":"Efu","url":"https://www.efu.me"},
+      {"name":"GrunRay","url":"https://www.grunray.tech"},
+      {"name":"德二吹风机的博客","url":"https://www.tasaed.top/blog"},
+      {"name":"烏托邦的理想國","url":"https://b.utopias.site"},
+      {"name":"澍上一熊","url":"https://bearintree.com"},
+      {"name":"初然の博客","url":"https://blog.crneko.top"},
+      {"name":"Firgt's Blog","url":"https://blog.firgt.cn"},
+      {"name":"叶子のBlog","url":"https://blog.goshujin.top"},
+      {"name":"未来之境-iMikufans Club","url":"https://blog.imikufans.com"},
+      {"name":"lenmei233's blog","url":"https://blog.lenmei233.top"},
+      {"name":"Mio's Blog","url":"https://blog.mioical.moe"},
+      {"name":"忧郁狐狐の小窝","url":"https://blog.nfox.top"},
+      {"name":"Q3CC 的 个人博客","url":"https://blog.q3cc.top"},
+      {"name":"晓寒の互联网自留之地","url":"https://blog.xiaohan-kaka.top"},
+      {"name":"雾小蒜の小窝","url":"https://ciallovo.top"},
+      {"name":"大熊","url":"https://halo.aizaibao.cn"},
+      {"name":"Linmeng'blog","url":"https://kslinmeng.cn"},
+      {"name":"mei的网络日志","url":"https://mei.lv"},
+      {"name":"PYM博客","url":"https://pym.plus"},
+      {"name":"Shameの小窝","url":"https://scoutttus.top"},
+      {"name":"silvaire_qwq","url":"https://silvaire.top"},
+      {"name":"tntxxd's blog","url":"https://tntxxd.top/index.html"},
+      {"name":"Unname's Blog","url":"https://unname-bj7.pages.dev"},
+      {"name":"worable’s Blog","url":"https://worable.top"},
+      {"name":"雪球Bqiu的小破站","url":"https://www.bqiu.net"},
+      {"name":"程星博客","url":"https://www.cxbk.cc"},
+      {"name":"Frederick's Blog","url":"https://www.ooowl.net"},
+      {"name":"语景小站","url":"https://www.rainview.net"},
+      {"name":"网笙久久的博客","url":"https://www.wsjj.top"},
+      {"name":"Ytrox","url":"https://ysone.top"},
+      {"name":"翟十光's 博客","url":"https://zhaishis.com"},
+      {"name":"光匿","url":"http://rayhide.fun"},
+      {"name":"Marcus","url":"https://blog.marcus233.top"},
+      {"name":"鹊楠的小窝","url":"https://blog.quenan.love"},
+      {"name":"Coldin04","url":"https://cold04.com"},
+      {"name":"L1nSn0w's Log","url":"https://log.vaaat.com"},
+      {"name":"Shenley","url":"https://shenley.cn"},
+      {"name":"Falling42 Blog","url":"https://falling42.net"},
+      {"name":"HZX","url":"https://blog.evilsp4.ltd"},
+      {"name":"明海","url":"https://hardews.cn"},
+      {"name":"镕诚","url":"https://madfrey.top"},
+      {"name":"mao_sir 的妙妙屋","url":"https://blog.maoyulong.club"},
+      {"name":"Victor’s Blog","url":"https://blog.qwq.ren"},
+      {"name":"Sunsun","url":"https://re-sunsun.github.io"},
+      {"name":"Nirvana Shoka","url":"https://www.nirvana.cool"},
+      {"name":"blog.takina.moe","url":"https://blog.takina.moe"},
+      {"name":"北原花羽栖息地","url":"https://kihanahare.github.io/HanahareHeaven"},
+      {"name":"残云的学习笔记","url":"https://www.rescld.cn"},
+      {"name":"shaoshaossm.github.io","url":"http://shaoshaossm.github.io"},
+      {"name":"blog.anosu.top","url":"https://blog.anosu.top"},
+      {"name":"blog.laoda.de","url":"https://blog.laoda.de"},
+      {"name":"kutinana.com","url":"https://kutinana.com"},
+      {"name":"lonelyenderman.top","url":"https://lonelyenderman.top"},
+      {"name":"nightola.bearblog.dev","url":"https://nightola.bearblog.dev"},
+      {"name":"nyacl.shimakaze.org","url":"https://nyacl.shimakaze.org"},
+      {"name":"rainchan.win","url":"https://rainchan.win"},
+      {"name":"space.bilibili.com","url":"https://space.bilibili.com/85474351"},
+      {"name":"GitHub","url":"https://github.com/Kafka2006"},
+      {"name":"阿叶Ayeez 记录学习历程, 记录美好生活","url":"https://blog.Ayeez.cn"},
+      {"name":"blog.edmc.cn","url":"https://blog.edmc.cn"},
+      {"name":"Tasuku Hachisuka 天高任鸟飞，海阔任鱼跃","url":"https://blog.tasukuwang.com"},
+      {"name":"github.com/BFladderbean","url":"https://github.com/BFladderbean"},
+      {"name":"ChenXu233 沐浴晨煦 Description !!","url":"https://github.com/ChenXu233"},
+      {"name":"Dinganzhi Dinganzhi · he/him","url":"https://github.com/Dinganzhi"},
+      {"name":"Dislink Sforza 断联 Undefined","url":"https://github.com/Dislink"},
+      {"name":"luolaihy 不知道怎么写awa","url":"https://luolai.pages.dev"},
+      {"name":"洛柠Naloveyuki 杯中柠汁","url":"https://naloveyuki.top"},
+      {"name":"青 犯其至难而图其至远者，发之以勇，守之以专，达之以强。","url":"https://persona.yuris.top"}
+    ]
+  </script>
+  <script>
+    const $ = (s) => document.querySelector(s),
+      canvas = $('canvas'),
+      c = canvas.getContext('2d'),
+      data = JSON.parse($('#data').textContent)
+    const groups = new Set(['朋友']),
+      reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const nodes = data.map((d, id) => ({ ...d, id, adj: new Set(), vx: 0, vy: 0 }))
+    let visible = [],
+      edges = [],
+      depth = 2,
+      w,
+      h,
+      k,
+      x,
+      y,
+      fit,
+      hover,
+      selected,
+      drag,
+      frame,
+      lastTick = null
+    const gold = '#ffce89',
+      cyan = '#77dfef',
+      violet = '#b4adff'
+    function reset() {
+      k = fit = Math.min((w - 24) / 1280, (h - (w < 761 ? 174 : 140)) / 740)
+      x = w / 2
+      y = h / 2 + (w < 761 ? 30 : 8)
+      if (w < 761) k = fit = Math.min((w - 22) / 740, (h - 180) / 1280)
+      if (!visible.some((n) => n.hop === 2)) k = fit = fit * 1.32
+      focusNode(null)
+      schedule()
+    }
+    function resize() {
+      w = innerWidth
+      h = innerHeight
+      const ratio = Math.min(devicePixelRatio, 2)
+      canvas.style.width = w + 'px'
+      canvas.style.height = h + 'px'
+      canvas.width = w * ratio
+      canvas.height = h * ratio
+      c.scale(ratio, ratio)
+      reset()
+    }
+    // 只展开选中分组的一跳。回边和共享节点保留，绘制时合并双向边。
+    function build() {
+      const direct = nodes.filter((n) => groups.has(n.group)),
+        root = nodes[0]
+      const set = new Set([root, ...direct])
+      nodes.forEach((n) => n.adj.clear())
+      edges = []
+      function link(a, b) {
+        if (a === b || a.adj.has(b)) return
+        a.adj.add(b)
+        b.adj.add(a)
+        edges.push({ a, b })
+      }
+      for (const n of direct) link(root, n)
+      if (depth === 2)
+        for (const n of direct)
+          for (const id of n.links || []) {
+            const b = nodes[id]
+            set.add(b)
+            link(n, b)
+          }
+      visible = [...set]
+      const hubs = direct.filter((n) => n.links).sort((a, b) => b.links.length - a.links.length),
+        rest = direct.filter((n) => !n.links)
+      function place(n, a, r) {
+        n.ax = n.x = 610 * Math.cos(a) * r
+        n.ay = n.y = 350 * Math.sin(a) * r
+        n.vx = n.vy = 0
+        n.angle = a % (2 * Math.PI)
+        n.hop = n === root ? 0 : groups.has(n.group) ? 1 : 2
+        n.color = [gold, cyan, violet][n.hop]
+        n.r = [
+          40,
+          n.links ? 21 + Math.sqrt(n.links.length) * 0.92 : 16 + Math.sqrt(n.adj.size) * 2,
+          2.5 + Math.sqrt(n.adj.size) * 1.5,
+        ][n.hop]
+      }
+      place(root, 0, 0)
+      // 头像沿椭圆均匀排布，避开已经占用的空间。
+      const placed = [
+        root,
+        { x: 0, y: 57, r: 43 },
+        { x: -52, y: 57, r: 19 },
+        { x: 52, y: 57, r: 19 },
+      ]
+      for (const n of [...hubs, ...rest]) {
+        let best = 0,
+          angle,
+          radius
+        for (let j = 1; j <= 420; j++) {
+          const a = j * 2.399963,
+            r = 0.68 * Math.sqrt(j / 420)
+          const dist = Math.min(
+            ...placed.map((b) => Math.hypot(610 * Math.cos(a) * r - b.x, 350 * Math.sin(a) * r - b.y) - b.r),
+          )
+          if (dist > best) {
+            best = dist
+            angle = a
+            radius = r
+          }
+        }
+        place(n, angle, radius)
+        placed.push(n)
+      }
+      const outer = visible.slice(1 + direct.length)
+      outer.sort((a, b) => [...a.adj][0].angle - [...b.adj][0].angle)
+      // 交错的外圈使同一来源的星点聚集，位置可复现。
+      outer.forEach((n, i) =>
+        place(
+          n,
+          (2 * Math.PI * (i + 0.27 * Math.sin(i * 13))) / outer.length,
+          0.76 + 0.25 * ((i * 0.618034) % 1),
+        ),
+      )
+      // 归一化圆面积，缩放画布不会改变质量。
+      for (const n of visible) n.mass = (n.r / 18) ** 2
+      for (const edge of edges) {
+        const { a, b } = edge
+        edge.rest = Math.hypot(a.x - b.x, a.y - b.y)
+        // 分摊高连接数节点的负载，避免数百根绳子同时拉死一个头像。
+        edge.stiffness = (52 * Math.min(a.mass, b.mass)) / Math.max(1, Math.max(a.adj.size, b.adj.size) / 65)
+      }
+      lastTick = null
+      $('#stats').textContent =
+        visible.length + ' 个站点  ·  ' + edges.length + ' 条连线  ·  ' + hubs.length + ' 站有出链数据'
+      $('#one').ariaPressed = String(depth === 1)
+      $('#two').ariaPressed = String(depth === 2)
+      $('summary').textContent = (groups.size === 1 ? [...groups][0] : '分组 ' + groups.size) + ' ⌄'
+      hover = drag = null
+      $('#tip').hidden = true
+      $('#results').hidden = true
+      reset()
+    }
+    function schedule() {
+      if (!frame) frame = requestAnimationFrame(draw)
+    }
+    // 固定步长积分。鼠标抓住的节点只传力，不积分自身运动。
+    const dt = 1 / 120
+    function step() {
+      const held = drag?.node
+      // 让布局锚点随质心偏移，保留整体摆动，同时缓慢回到画布中心。
+      let mx = 0, my = 0, mass = 0
+      for (const n of visible) {
+        mx += (n.x - n.ax) * n.mass
+        my += (n.y - n.ay) * n.mass
+        mass += n.mass
+      }
+      mx *= 0.68 / mass
+      my *= 0.68 / mass
+      for (const n of visible) {
+        const spring = 30 * n.mass ** 0.72
+        const damping = 0.7 * Math.sqrt(spring * n.mass)
+        n.fx = (n.ax + mx - n.x) * spring - n.vx * damping
+        n.fy = (n.ay + my - n.y) * spring - n.vy * damping
+      }
+      for (const { a, b, rest, stiffness } of edges) {
+        const dx = b.x - a.x,
+          dy = b.y - a.y
+        const length = Math.hypot(dx, dy)
+        if (length <= rest) continue
+        const speed = ((b.vx - a.vx) * dx + (b.vy - a.vy) * dy) / length
+        const force = (stiffness * Math.max(0, length - rest + speed * 0.035)) / length
+        a.fx += dx * force
+        a.fy += dy * force
+        b.fx -= dx * force
+        b.fy -= dy * force
+      }
+      let moving = false
+      for (const n of visible) {
+        if (n === held) continue
+        n.vx += (dt * n.fx) / n.mass
+        n.vy += (dt * n.fy) / n.mass
+        const limit = Math.max(1, Math.hypot(n.vx, n.vy) / 1700)
+        n.vx /= limit
+        n.vy /= limit
+        n.x += dt * n.vx
+        n.y += dt * n.vy
+        if (Math.hypot(n.vx, n.vy) > 0.45 || (!held && Math.hypot(n.x - n.ax, n.y - n.ay) > 0.1))
+          moving = true
+      }
+      return moving
+    }
+    function tick(now) {
+      lastTick = Math.max(lastTick, now - 50)
+      let moving = true
+      while (now - lastTick >= dt * 1000) {
+        moving = step()
+        lastTick += dt * 1000
+      }
+      if (moving) schedule()
+      else {
+        lastTick = null
+        if (!drag?.node)
+          for (const n of visible) {
+            n.x = n.ax
+            n.y = n.ay
+            n.vx = n.vy = 0
+          }
+      }
+    }
+    function circle(a, b, r) {
+      c.beginPath()
+      c.arc(a, b, r, 0, Math.PI * 2)
+    }
+    function draw(now) {
+      frame = 0
+      if (lastTick !== null) tick(now)
+      c.clearRect(0, 0, w, h)
+      const active = drag?.node || hover || selected
+      $('#scale').textContent = Math.round((k / fit) * 100) + '%'
+      c.save()
+      c.translate(x, y)
+      c.scale(k, k)
+      if (w < 761) c.rotate(Math.PI / 2)
+      for (const n of visible) {
+        n.sx = x + k * (w < 761 ? -n.y : n.x)
+        n.sy = y + k * (w < 761 ? n.x : n.y)
+        n.size = n.hop === 2 ? Math.min(14, n.r * k) : Math.max(n.id ? 7 : 17, n.r * Math.pow(k, 0.74))
+      }
+      for (const r of [0.74, 1.05]) {
+        c.beginPath()
+        c.ellipse(0, 0, 610 * r, 350 * r, 0, 0, Math.PI * 2)
+        c.strokeStyle = '#98bfff22'
+        c.setLineDash([2, 7])
+        c.stroke()
+      }
+      c.restore()
+      for (const { a, b, rest } of edges) {
+        const hot = active === a || active === b
+        c.strokeStyle = hot ? '#8fe8ffae' : active ? '#6586bd12' : a.id ? '#a9afff19' : '#75ccfa55'
+        c.lineWidth = hot ? 1.35 : 0.85
+        c.beginPath()
+        c.moveTo(a.sx, a.sy)
+        // 松绳下垂，拉紧时绷直。横向运动让绳腹稍滞后于两端。
+        const slack = rest - Math.hypot(b.x - a.x, b.y - a.y)
+        if (slack > 0.1) {
+          const bend = Math.min(62, slack * 0.85) * k
+          const vx = w < 761 ? -a.vy - b.vy : a.vx + b.vx
+          const vy = w < 761 ? a.vx + b.vx : a.vy + b.vy
+          c.quadraticCurveTo(
+            (a.sx + b.sx) / 2 - bend * Math.tanh(vx / 600),
+            (a.sy + b.sy) / 2 + bend * (0.75 - Math.tanh(vy / 600)),
+            b.sx,
+            b.sy,
+          )
+        } else c.lineTo(b.sx, b.sy)
+        c.stroke()
+      }
+      const labels = []
+      for (const n of [...visible].reverse()) {
+        const a = n.sx,
+          b = n.sy,
+          r = n.size + (active === n ? 3 : 0)
+        if (a < -r || a > w + r || b < -r || b > h + r) continue
+        const bright = !active || active === n || active.adj.has(n)
+        c.globalAlpha = bright ? 1 : 0.23
+        if (n === active || !n.id || n.links?.length >= 60) {
+          const g = c.createRadialGradient(a, b, r, a, b, r * 1.85)
+          g.addColorStop(0, n.color + '44')
+          g.addColorStop(1, n.color + '00')
+          c.fillStyle = g
+          circle(a, b, r * 1.85)
+          c.fill()
+        }
+        c.fillStyle = n.color
+        circle(a, b, r)
+        c.fill()
+        if (n.hop !== 2 || r >= 10) {
+          circle(a, b, r - 1.5)
+          c.fillStyle = '#213655'
+          c.fill()
+          if (n.image?.naturalWidth) {
+            c.save()
+            c.clip()
+            c.drawImage(n.image, a - r, b - r, r * 2, r * 2)
+            c.restore()
+          } else {
+            c.fillStyle = '#eef5ff'
+            c.font = '600 ' + r + 'px system-ui'
+            c.textAlign = 'center'
+            c.textBaseline = 'middle'
+            c.fillText([...n.name][0], a, b)
+          }
+        }
+        if (bright && (!n.id || n.links?.length >= 60 || n === active || k > 1.45 || (active && n.hop === 1)))
+          labels.unshift(n)
+      }
+      c.globalAlpha = 1
+      const used = []
+      for (const n of labels) {
+        const name = n.name.length > 18 ? n.name.slice(0, 17) + '…' : n.name
+        c.font = (n.id ? '12' : 'bold 14') + 'px system-ui'
+        const a = n.sx,
+          l = c.measureText(name).width / 2 + 6
+        let b = n.sy + n.size + 15
+        const overlaps = () =>
+          visible.some(
+            (m) =>
+              m !== n && m.hop !== 2 && Math.abs(m.sx - a) < l + m.size && Math.abs(m.sy - b) < 10 + m.size,
+          )
+        if (overlaps()) b = n.sy - n.size - 15
+        if (overlaps() && n.id && n !== active) continue
+        if (used.some(([u, v, t]) => Math.abs(a - u) < t + l && Math.abs(b - v) < 22)) continue
+        used.push([a, b, l])
+        c.fillStyle = '#091428e8'
+        c.beginPath()
+        c.roundRect(a - l, b - 10, l * 2, 21, 6)
+        c.fill()
+        c.fillStyle = n.id ? '#e4eeff' : gold
+        c.textAlign = 'center'
+        c.textBaseline = 'middle'
+        c.fillText(name, a, b)
+      }
+    }
+    function hit(e) {
+      let best,
+        dist = Infinity
+      for (const n of visible) {
+        const d = Math.hypot(n.sx - e.clientX, n.sy - e.clientY)
+        if (d < Math.max(n.size + 3, 9) && d < dist) {
+          best = n
+          dist = d
+        }
+      }
+      return best
+    }
+    function focusNode(n) {
+      selected = n
+      $('aside').hidden = !n
+      $('#tip').hidden = true
+      hover = null
+      schedule()
+      if (!n) return
+      $('h2').textContent = n.name
+      $('#domain').textContent = new URL(n.url).hostname
+      $('aside p').textContent =
+        '当前相邻 ' +
+        n.adj.size +
+        ' 站。' +
+        (n.links
+          ? (n.status === '部分提取' ? '仅提取到部分链接，共 ' : '友链页提取到 ') + n.links.length + ' 个候选地址' + (n.links.includes(0) ? '，含本站。' : '。')
+          : n.id
+            ? n.source
+              ? '已找到候选页面，未提取到有效列表。'
+              : n.status ? '未确定友链入口，出链数未知。' : '未采样该站的友链页，出链数未知。'
+            : '仅展开所选分组。二跳来自公开页面的自动提取结果，可能包含项目和工具站。') +
+        (n.hop === 2 ? ' 来源为 ' + [...n.adj].map((a) => a.name).join('、') + '。' : '')
+      $('aside a').href = n.url
+      $('aside a+a').hidden = !n.source
+      $('aside a+a').href = n.source || ''
+    }
+    function zoom(f, a = w / 2, b = h / 2) {
+      const next = Math.min(6, Math.max(fit * 0.5, k * f))
+      x = a + ((x - a) * next) / k
+      y = b + ((y - b) * next) / k
+      k = next
+      schedule()
+    }
+    canvas.onwheel = (e) => {
+      e.preventDefault()
+      zoom(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY)
+      hover = null
+      $('#tip').hidden = true
+    }
+    canvas.onpointerdown = (e) => {
+      if (drag) return
+      canvas.setPointerCapture(e.pointerId)
+      drag = { id: e.pointerId, node: hit(e), a: e.clientX, b: e.clientY, moved: false, distance: 0 }
+      if (drag.node) drag.node.vx = drag.node.vy = 0
+      hover = null
+      $('#tip').hidden = true
+      canvas.style.cursor = 'grabbing'
+    }
+    canvas.onpointermove = (e) => {
+      const a = e.clientX,
+        b = e.clientY
+      if (!drag) {
+        if (e.pointerType === 'touch') return
+        const n = hit(e)
+        if (n !== hover) {
+          hover = n
+          schedule()
+        }
+        canvas.style.cursor = n ? 'pointer' : 'grab'
+        const t = $('#tip')
+        t.hidden = !n
+        if (n) {
+          t.textContent = n.name + ' · ' + n.adj.size + ' 个邻站'
+          t.style.left = Math.min(w - t.offsetWidth - 8, a + 15) + 'px'
+          t.style.top = Math.min(h - t.offsetHeight - 8, b + 16) + 'px'
+        }
+        return
+      }
+      if (e.pointerId !== drag.id) return
+      const dx = a - drag.a,
+        dy = b - drag.b,
+        n = drag.node
+      if (!drag.moved && !n && Math.hypot(dx, dy) < 4) return
+      drag.distance += Math.hypot(dx, dy)
+      drag.moved = drag.distance >= 4
+      drag.a = a
+      drag.b = b
+      if (n) {
+        n.x += (w < 761 ? dy : dx) / k
+        n.y += (w < 761 ? -dx : dy) / k
+        if (!reduced) lastTick ??= performance.now() - dt * 1000
+      } else {
+        x += dx
+        y += dy
+      }
+      schedule()
+    }
+    canvas.onpointerleave = () => {
+      hover = null
+      $('#tip').hidden = true
+      schedule()
+    }
+    canvas.onpointerup = canvas.onpointercancel = (e) => {
+      if (e.pointerId !== drag?.id) return
+      const n = drag.node
+      if (!drag.moved && e.type === 'pointerup') focusNode(n === selected ? null : n)
+      if (n && reduced) {
+        n.x = n.ax
+        n.y = n.ay
+      }
+      if (n && !reduced) lastTick = performance.now()
+      drag = null
+      canvas.style.cursor = 'grab'
+      schedule()
+    }
+    for (const group of new Set(
+      nodes
+        .slice(1)
+        .map((n) => n.group)
+        .filter(Boolean),
+    )) {
+      const label = document.createElement('label'),
+        box = document.createElement('input')
+      box.type = 'checkbox'
+      box.checked = groups.has(group)
+      box.onchange = () => {
+        if (!box.checked && groups.size === 1) {
+          box.checked = true
+          return
+        }
+        if (box.checked) groups.add(group)
+        else groups.delete(group)
+        build()
+      }
+      label.append(box, group)
+      $('details div').append(label)
+    }
+    const input = $('input[type=search]'),
+      results = $('#results')
+    input.onfocus = input.oninput = () => {
+      const q = input.value.trim().toLowerCase()
+      results.hidden = !q
+      results.replaceChildren()
+      if (!q) return
+      for (const n of visible.filter((n) => (n.name + ' ' + n.url).toLowerCase().includes(q)).slice(0, 10)) {
+        const btn = document.createElement('button')
+        btn.textContent = n.name
+        btn.onclick = () => {
+          focusNode(n)
+          k = Math.max(1.6, fit)
+          x = w / 2 - k * (w < 761 ? -n.y : n.x)
+          y = h / 2 - k * (w < 761 ? n.x : n.y)
+          results.hidden = true
+          input.value = ''
+          input.blur()
+        }
+        results.append(btn)
+      }
+      if (!results.children.length) results.textContent = '当前星图中未找到'
+    }
+    input.onkeydown = (e) => {
+      if (e.key === 'Enter') results.firstElementChild?.click()
+    }
+    document.addEventListener('pointerdown', (e) => {
+      if (!e.target.closest('details')) $('details').open = false
+      if (!e.target.closest('.search')) results.hidden = true
+    })
+    onkeydown = (e) => {
+      if (e.key === 'Escape') {
+        focusNode(null)
+        results.hidden = true
+        $('details').open = false
+      }
+    }
+    $('#close').onclick = () => focusNode(null)
+    $('#one').onclick = () => {
+      depth = 1
+      build()
+    }
+    $('#two').onclick = () => {
+      depth = 2
+      build()
+    }
+    $('#home').onclick = reset
+    $('#plus').onclick = () => zoom(1.35)
+    $('#minus').onclick = () => zoom(1 / 1.35)
+    onresize = resize
+    resize()
+    build()
+    for (const n of nodes)
+      if (n.img) {
+        n.image = new Image()
+        n.image.onload = schedule
+        n.image.src = n.img
+      }
+  </script>
+</html>
