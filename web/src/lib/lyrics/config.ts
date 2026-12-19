@@ -209,9 +209,9 @@ export const LYRIC_SCROLL_INACTIVE_ALPHA_LINE_TIMED = 0.4
 export const LYRIC_FOOTER_ALPHA = 0.2
 export const LYRIC_FOOTER_FOCUSED_ALPHA = 0.85
 
-// 非对称行距模糊：已唱行统一温和模糊 3px；待唱行按 1 + 距离（px）递增，上限 4px；窄视口（≤ 1024px）乘以 0.8
-export const LYRIC_BLUR_PAST_PX = 3
-export const LYRIC_BLUR_MAX_PX = 4
+// 按距焦点行数柔化，窄视口进一步降低模糊。
+export const LYRIC_BLUR_PAST_PX = 2.4
+export const LYRIC_BLUR_MAX_PX = 2.4
 export const LYRIC_BLUR_NARROW_FACTOR = 0.8
 
 // 逐字擦除的羽化宽度（主字号的倍数，不得为 0）

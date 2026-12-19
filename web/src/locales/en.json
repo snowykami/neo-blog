@@ -5507,6 +5507,12 @@
     "card_scan": "Scan to read the post"
   },
   "MusicPage": {
+    "waiting_audio": "Buffering…",
+    "line_play": "Play from this line",
+    "line_copy": "Copy line",
+    "line_bilingual": "Copy line with translation",
+    "line_copied": "Copied",
+    "line_failed": "Copy failed",
     "back": "Back",
     "show_lyrics": "Lyrics",
     "show_cover": "Cover",

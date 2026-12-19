@@ -113,6 +113,9 @@ final class IslandStore {
     var webVisible: Bool = false
     var showPlaying: Bool = false
     var isPlaying: Bool = false
+    private var webBuffering = false
+    var playbackBuffering: Bool { isPlaying && (isAutonomousMode ? isAutonomousBuffering : webBuffering) }
+    private var clockAdvancing: Bool { isPlaying && !playbackBuffering }
     var pendingStep: Int? = nil
     var playMode: PlayMode = .repeatAll
     var volume: Double = 0.85
@@ -127,7 +130,7 @@ final class IslandStore {
     private var pausedClockRevision: UInt64 = 0
     @ObservationIgnored var anchorPositionMs: Double = 0 {
         didSet {
-            let clockFrozen = !isPlaying || (isAutonomousMode && isAutonomousBuffering)
+            let clockFrozen = !clockAdvancing
             if clockFrozen && abs(anchorPositionMs - oldValue) > 0.5 {
                 pausedClockRevision &+= 1
             }
@@ -338,7 +341,6 @@ final class IslandStore {
     }
 
     func currentPositionMs(at date: Date = Date()) -> Double {
-        let clockAdvancing = isPlaying && (!isAutonomousMode || !isAutonomousBuffering)
         if !clockAdvancing {
             _ = pausedClockRevision
         }
@@ -1446,6 +1448,7 @@ final class IslandStore {
             withAnimation(.spring(duration: 0.36, bounce: 0.22)) {
                 webVisible = st.visible
                 showPlaying = st.showPlaying
+                webBuffering = st.buffering ?? false
                 isPlaying = st.isPlaying
                 config = st.config
                 if !st.config.expandable && isExpanded {
@@ -1471,11 +1474,11 @@ final class IslandStore {
 
             if updateClock {
                 if let peerLivePosMs {
-                    anchorPositionMs = st.isPlaying ? (peerLivePosMs + peerService.oneWayLatencyMs) : peerLivePosMs
+                    anchorPositionMs = clockAdvancing ? (peerLivePosMs + peerService.oneWayLatencyMs) : peerLivePosMs
                     anchorLocalDate = Date()
                 } else {
                     let transitMs = max(0, Date().timeIntervalSince1970 * 1000.0 - st.anchorMs)
-                    anchorPositionMs = st.isPlaying ? (st.positionMs + min(transitMs, 200)) : st.positionMs
+                    anchorPositionMs = clockAdvancing ? (st.positionMs + min(transitMs, 200)) : st.positionMs
                     anchorLocalDate = Date()
                 }
             }

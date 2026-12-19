@@ -6,6 +6,7 @@ import { Progress } from '@/components/ui/progress'
 interface Props {
   value: number // 0..100
   onChange: (v: number) => void // 实时变化（拖动/点击）
+  onCancel?: () => void
   onChangeEnd?: (v: number) => void // 释放时回调
   disabled?: boolean
   step?: number // 键盘步进（百分比）
@@ -20,6 +21,7 @@ interface Props {
 export function ProgressControl({
   value,
   onChange,
+  onCancel,
   onChangeEnd,
   disabled = false,
   step = 1,
@@ -55,103 +57,85 @@ export function ProgressControl({
     return Math.max(0, Math.min(1, p))
   }, [])
 
-  const scheduleUpdate = useCallback((v: number) => {
-    rafIdRef.current ??= requestAnimationFrame(() => {
-      setLocal(v)
-      onChange(v)
-      rafIdRef.current = null
-    })
-  }, [onChange])
-
-  // 把这些改成函数声明，避免 eslint no-use-before-define
-  function onWindowPointerMove(ev: PointerEvent) {
-    if (pointerIdRef.current != null && ev.pointerId !== pointerIdRef.current)
-      return
-    const clientX = ev.clientX
-    const startX = startXRef.current
-    if (startX == null)
-      return
-    const dx = Math.abs(clientX - startX)
-
-    // 未到拖动阈值：当超过阈值才进入 dragging 状态
-    if (!draggingRef.current) {
-      if (dx >= THRESHOLD_PX) {
-        draggingRef.current = true
-        setIsDragging(true)
-      }
-      else {
-        return
-      }
-    }
-
-    // 已为拖动状态，持续更新
-    const pct = clientXToPercent(clientX)
-    const v = Math.round(pct * 10000) / 100
-    scheduleUpdate(v)
-  }
-
-  function onWindowPointerUp(ev: PointerEvent) {
-    if (pointerIdRef.current != null && ev.pointerId !== pointerIdRef.current)
-      return
-    const clientX = ev.clientX
-    const pct = clientXToPercent(clientX)
-    const v = Math.round(pct * 10000) / 100
-
-    // 如果是拖动结束，或者只是点击（未进入 dragging）都要触发结束回调
-    setLocal(null)
-    // 只有当真正拖动过或点击结束时才把最终值提交给父
-    onChange(v)
-    onChangeEnd?.(v)
-
-    // reset
+  const pending = useRef(0)
+  const reset = useCallback(() => {
+    if (rafIdRef.current != null)
+      cancelAnimationFrame(rafIdRef.current)
+    rafIdRef.current = null
     draggingRef.current = false
-    setIsDragging(false)
     startXRef.current = null
     pointerIdRef.current = null
-    if (rafIdRef.current != null) {
-      cancelAnimationFrame(rafIdRef.current)
-      rafIdRef.current = null
-    }
-    cleanupPointerListeners()
-  }
+    setLocal(null)
+    setIsDragging(false)
+  }, [])
 
-  // 使用函数声明，避免 "used before defined" 的 eslint 报错
-  function cleanupPointerListeners() {
-    window.removeEventListener('pointermove', onWindowPointerMove)
-    window.removeEventListener('pointerup', onWindowPointerUp)
-  }
-
-  const handlePointerDown = (e: React.PointerEvent) => {
-    if (disabled)
+  const cancel = useCallback(() => {
+    if (pointerIdRef.current == null)
       return
-    const el = e.currentTarget
-    el.setPointerCapture?.(e.pointerId)
-    pointerIdRef.current = e.pointerId
-    startXRef.current = e.clientX
-    // 这里把当前点击位置作为一次瞬时显示更新，但不立即把值强制传给父（避免受控闪烁）
-    const pct = clientXToPercent(e.clientX)
-    const v = Math.round(pct * 10000) / 100
-    setLocal(v)
-    // 不直接调用 onChange，等待真正的拖动或 pointerup 调用
-    // 监听全局 move/up，实际是否进入 dragging 由 move 判定
-    window.addEventListener('pointermove', onWindowPointerMove)
-    window.addEventListener('pointerup', onWindowPointerUp)
-  }
+    reset()
+    onCancel?.()
+  }, [reset, onCancel])
 
   useEffect(() => {
-    return () => {
-      // 清理全局监听与 rAF
-      cleanupPointerListeners()
-      if (rafIdRef.current != null) {
-        cancelAnimationFrame(rafIdRef.current)
-        rafIdRef.current = null
-      }
+    if (disabled)
+      cancel()
+    window.addEventListener('blur', cancel)
+    return () => window.removeEventListener('blur', cancel)
+  }, [cancel, disabled])
+
+  useEffect(() => () => {
+    if (rafIdRef.current != null)
+      cancelAnimationFrame(rafIdRef.current)
+  }, [])
+
+  function position(e: React.PointerEvent) {
+    return Math.round(clientXToPercent(e.clientX) * 10000) / 100
+  }
+
+  function handlePointerDown(e: React.PointerEvent) {
+    if (disabled || pointerIdRef.current != null || e.button !== 0)
+      return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    pointerIdRef.current = e.pointerId
+    startXRef.current = e.clientX
+    setLocal(position(e))
+  }
+
+  function move(e: React.PointerEvent) {
+    if (e.pointerId !== pointerIdRef.current || startXRef.current == null)
+      return
+    if (!draggingRef.current && Math.abs(e.clientX - startXRef.current) < THRESHOLD_PX)
+      return
+    draggingRef.current = true
+    setIsDragging(true)
+    pending.current = position(e)
+    rafIdRef.current ??= requestAnimationFrame(() => {
+      rafIdRef.current = null
+      setLocal(pending.current)
+      onChange(pending.current)
+    })
+  }
+
+  function finish(e: React.PointerEvent) {
+    if (e.pointerId !== pointerIdRef.current)
+      return
+    if (e.type !== 'pointerup') {
+      cancel()
+      return
     }
-  }, []) // 仅在卸载时执行
+    const v = position(e)
+    reset()
+    onChange(v)
+    onChangeEnd?.(v)
+  }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (disabled)
       return
+    if (e.key === 'Escape') {
+      cancel()
+      return
+    }
     let next = value
     if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
       next = Math.max(0, value - step)
@@ -191,6 +175,11 @@ export function ProgressControl({
         aria-label={ariaLabel}
         aria-valuetext={ariaValueText}
         onPointerDown={handlePointerDown}
+        onPointerMove={move}
+        onPointerUp={finish}
+        onLostPointerCapture={finish}
+        onPointerCancel={finish}
+        aria-disabled={disabled}
         onKeyDown={handleKeyDown}
         // 轨道只有 8px 高：用透明伪元素把按下区域上下各扩 8px（共 24px，WCAG 2.2 最小目标尺寸），视觉不变；
         // 位置换算只用横坐标（clientXToPercent），不受影响。不再扩大：再大会盖住紧挨着的时间与按钮

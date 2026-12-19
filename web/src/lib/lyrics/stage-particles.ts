@@ -997,6 +997,7 @@ export class StageParticles {
   private ctx: CanvasRenderingContext2D | null
   private scale: number
   private maxParticles: number
+  emissionScale = 1
   private particles: Particle[] = []
   private density = 0
   private scene: StageScene | null = null
@@ -1092,7 +1093,7 @@ export class StageParticles {
 
     const spec = current ? specOf(current) : null
     if (current && spec && this.density > 0) {
-      const area = Math.min(2, Math.max(0.3, (this.width * this.height) / BASE_AREA))
+      const area = this.emissionScale * Math.min(2, Math.max(0.3, (this.width * this.height) / BASE_AREA))
       const spawn = (onBeat: boolean) => {
         if (spec.max != null) {
           let sameCount = 0

@@ -353,6 +353,8 @@ enum RomanizationAligner {
     /// 判断相邻两个词元是否同属一个未断开的外语多音节单词内部（1:1 对齐 lyric-player.ts `isIntraWordJoin`）
     static func isIntraWordJoin(prevText: String, curText: String) -> Bool {
         guard !prevText.isEmpty, !curText.isEmpty else { return false }
+        // 句末标点随前一个音节换行，与网页歌词分组保持一致。
+        if let first = curText.first, "，。！？、：；…）》」』】〕〉”’!?.,:;%)]".contains(first) { return true }
         if let prevLast = prevText.unicodeScalars.last, prevLast.properties.isWhitespace { return false }
         if let curFirst = curText.unicodeScalars.first, curFirst.properties.isWhitespace { return false }
         return !containsCJK(prevText) && !containsCJK(curText)

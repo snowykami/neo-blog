@@ -1,9 +1,30 @@
 import { describe, expect, it } from 'vitest'
-import { placeRuby, rubyGroups, rubyText } from './ruby-layout'
+import { placeRuby, romanJoins, rubyGroups, rubyText } from './ruby-layout'
 
 const part = (text: string, word: number) => ({ text, start: 0, end: 0, word })
 
 describe('注音行', () => {
+  it('日文词内逐字连排，保留空白及非日语边界', () => {
+    const parts = [part('se', 0), part('kai', 1), part('he', 2)]
+    expect([...romanJoins(['世', '界', 'へ'], parts)]).toEqual([1])
+    expect(romanJoins(['世 ', '界', 'へ'], parts).size).toBe(0)
+    expect(romanJoins(['世', '界'], parts).size).toBe(0)
+  })
+
+  it('词组读音在防碰撞后的区间中连排，保留相邻词间距', () => {
+    const metrics = [0, 30, 60].map(left => ({
+      left,
+      top: 0,
+      charWidth: 30,
+      rubyWidth: 12,
+      firstWidth: 12,
+      joined: left === 30,
+    }))
+    const [a, b, c] = placeRuby(metrics, 3)
+    expect(a.offset + 12).toBe(30 + b.offset)
+    expect(30 + b.offset + 12).toBeLessThan(60 + c.offset)
+  })
+
   it('显示时去掉音译首尾的空白与标点', () => {
     expect(rubyText('i  、')).toBe('i')
     expect(rubyText('u  。')).toBe('u')

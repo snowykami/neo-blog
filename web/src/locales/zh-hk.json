@@ -5507,6 +5507,12 @@
     "card_scan": "掃碼閱讀全文"
   },
   "MusicPage": {
+    "waiting_audio": "緩衝中…",
+    "line_play": "從這句播放",
+    "line_copy": "複製原文",
+    "line_bilingual": "複製原文和譯文",
+    "line_copied": "已複製",
+    "line_failed": "複製失敗",
     "back": "返回",
     "show_lyrics": "歌詞",
     "show_cover": "封面",

@@ -41,7 +41,7 @@ import { LyricDebris } from './lyric-debris'
 import { evaluateMarqueeKnots, getLyricMarqueeOffset, getWordMarqueeKnots } from './marquee'
 import { PACE } from './pace'
 import { dissolveFadeMs, envelopeScale, glowLevel, heartbeatLevel, nearestFixedPace, rhythmContext, shakeCarrierMs, shakeLevel, shimmerCenter, swellAccent, waveLevels } from './rhythm/effects'
-import { placeRuby, rubyGroups, rubyText } from './ruby-layout'
+import { placeRuby, romanJoins, rubyGroups, rubyText } from './ruby-layout'
 import { Spring } from './spring'
 import { spotlightAt } from './stage-effects'
 import { placeStripLines } from './strip-slots'
@@ -100,6 +100,7 @@ interface WordView {
 
 /** 注音单元（底字上方可选振假名、下方可选逐字音译）：排版见 layoutRubyUnits 与 ruby-layout.ts 的 placeRuby */
 interface RubyUnitView {
+  joined: boolean
   el: HTMLElement
   wordIndex: number
   furigana: HTMLElement | null
@@ -158,6 +159,7 @@ interface EmphasisView {
 }
 
 interface ItemView {
+  parked?: DocumentFragment
   item: TimelineItem
   el: HTMLElement
   main: HTMLElement | null
@@ -426,7 +428,7 @@ function buildSingerPill(
 /**
  * 一行歌词的不透明度与模糊（px）：
  * - 焦点行、正在唱的行与鼠标悬停行清晰（0px）
- * - 非对称模糊：已唱行统一温和模糊 3px，待唱行按距焦点的行距递增（1 + 距离，上限 4px）
+ * - 前后行按距离柔化，邻行保留可读性，不随剩余演唱时间提前解模糊
  * - 聚光灯亮起时（spot 为强度 0 ~ 1，spotted 为点题句本身）其余行变淡、变虚，但正在唱与焦点行保持原样（见 spec 7.2k）
  * - noBlur（减少动态效果、手动滚动）时不模糊；blurFactor 为窄视口与紧凑模式的模糊系数
  */
@@ -445,7 +447,7 @@ export function lineAppearance({ active, distance, past = false, hovered = false
   const clear = active || distance === 0
   // 聚光灯只压低不在唱的其余行
   const dimmed = spot > 0 && !spotted && !clear
-  const baseBlur = past ? LYRIC_BLUR_PAST_PX : Math.min(LYRIC_BLUR_MAX_PX, 1 + distance)
+  const baseBlur = Math.min(past ? LYRIC_BLUR_PAST_PX : LYRIC_BLUR_MAX_PX, 0.25 + 0.6 * distance)
   return {
     alpha: dimmed ? alpha + (Math.min(alpha, SPOTLIGHT_OTHERS_ALPHA) - alpha) * spot : alpha,
     blur: noBlur || clear || hovered ? 0 : Math.max(baseBlur, dimmed ? SPOTLIGHT_BLUR_PX * spot : 0) * blurFactor,
@@ -510,6 +512,9 @@ const CJK_SYLLABLE_RE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p
 function isIntraWordJoin(prevText: string, curText: string): boolean {
   if (!prevText || !curText)
     return false
+  // 逐字节点是独立盒子，浏览器无法自动对它们执行行首禁则。
+  if (/^[，。！？、：；…）》」』】〕〉”’!?.,:;%)\]]/u.test(curText))
+    return true
   if (/\s$/.test(prevText) || /^\s/.test(curText))
     return false
   return !CJK_SYLLABLE_RE.test(prevText) && !CJK_SYLLABLE_RE.test(curText)
@@ -522,7 +527,7 @@ function isIntraWordJoin(prevText: string, curText: string): boolean {
  * - 逐字音译可见时，调用 placeRuby（整段居中 + 左右边界钳制 + 双向借位优先不推正文）；
  * - 若写完 marginLeft 后有单元被挤到下一行（L1 折行缩进），清零新行行首外边距后再重排一轮
  */
-function layoutRubyUnits(units: RubyUnitView[], showRomanization: boolean, mainEl?: HTMLElement | null) {
+function resetRubyUnits(units: RubyUnitView[]) {
   for (const unit of units) {
     unit.el.style.marginLeft = ''
     unit.el.style.marginRight = ''
@@ -531,6 +536,10 @@ function layoutRubyUnits(units: RubyUnitView[], showRomanization: boolean, mainE
     if (unit.ruby)
       unit.ruby.style.marginLeft = ''
   }
+}
+
+// 第一轮读写按整首批处理，只有确实发生折行的单元才单独复测。
+function layoutRubyUnits(units: RubyUnitView[], showRomanization: boolean, mainEl?: HTMLElement | null) {
   if (units.length === 0)
     return
   const furiPads = units.map((unit) => {
@@ -572,7 +581,7 @@ function layoutRubyUnits(units: RubyUnitView[], showRomanization: boolean, mainE
     }
   }
 
-  const runPass = (fromIndex: number): RubyMetrics[] => {
+  const readMetrics = (fromIndex: number): RubyMetrics[] => {
     const slice = romanItems.slice(fromIndex)
     const metrics: RubyMetrics[] = slice.map(({ unit }, localIdx) => {
       const k = fromIndex + localIdx
@@ -580,7 +589,7 @@ function layoutRubyUnits(units: RubyUnitView[], showRomanization: boolean, mainE
       const prevUnit = k > 0 ? romanItems[k - 1].unit : null
       const intraWord = prevUnit != null
         && unit.wordIndex === prevUnit.wordIndex + 1
-        && isIntraWordJoin(prevUnit.wordText, unit.wordText)
+        && (unit.joined || isIntraWordJoin(prevUnit.wordText, unit.wordText))
       return {
         left: unit.el.offsetLeft,
         top: unit.el.offsetTop,
@@ -588,46 +597,57 @@ function layoutRubyUnits(units: RubyUnitView[], showRomanization: boolean, mainE
         firstWidth,
         rubyWidth: unit.parts.reduce((sum, part, i) => sum + (i === 0 ? firstWidth : textWidth(part.el, part.text, false) ?? 0), 0),
         intraWord,
+        joined: unit.joined,
         rowLeft: contentLeft,
         maxRight: contentRight,
       }
     })
+    return metrics
+  }
+  const applyMetrics = (metrics: RubyMetrics[], fromIndex: number) => {
     placeRuby(metrics, gap).forEach(({ shift, offset }, localIdx) => {
-      const { unit, index } = slice[localIdx]
+      const { unit, index } = romanItems[fromIndex + localIdx]
       const totalLeft = furiPads[index] + shift
       unit.el.style.marginLeft = totalLeft > 0 ? `${totalLeft.toFixed(1)}px` : ''
       unit.ruby.style.marginLeft = `${offset.toFixed(1)}px`
     })
-    return metrics
+  }
+  const initial = readMetrics(0)
+  return {
+    apply: () => applyMetrics(initial, 0),
+    verify,
   }
 
-  // L1 折行有界多轮校验：若某轮写入 marginLeft 后有单元被挤到新行，清除该单元及后续的额外 shift；
-  // 若清零后该单元因自身 shift 消失又弹回上一行，则通过给前邻单元补 marginRight 将其无缩进推至新行行首再重排
-  let startIndex = 0
-  let prevMetrics = runPass(0)
-  for (let round = 0; round < 4; round++) {
-    let firstWrapped = -1
-    for (let k = startIndex; k < romanItems.length; k++) {
-      if (romanItems[k].unit.el.offsetTop > prevMetrics[k - startIndex].top + 2) {
-        firstWrapped = k
-        break
+  function verify() {
+    // L1 折行有界多轮校验：若某轮写入 marginLeft 后有单元被挤到新行，清除该单元及后续的额外 shift；
+    // 若清零后该单元因自身 shift 消失又弹回上一行，则通过给前邻单元补 marginRight 将其无缩进推至新行行首再重排
+    let startIndex = 0
+    let prevMetrics = initial
+    for (let round = 0; round < 4; round++) {
+      let firstWrapped = -1
+      for (let k = startIndex; k < romanItems.length; k++) {
+        if (romanItems[k].unit.el.offsetTop > prevMetrics[k - startIndex].top + 2) {
+          firstWrapped = k
+          break
+        }
       }
+      if (firstWrapped < 0)
+        break
+      const prevTop = prevMetrics[firstWrapped - startIndex].top
+      for (let k = firstWrapped; k < romanItems.length; k++) {
+        const { unit, index } = romanItems[k]
+        unit.el.style.marginLeft = furiPads[index] > 0 ? `${furiPads[index].toFixed(1)}px` : ''
+      }
+      if (firstWrapped > 0 && romanItems[firstWrapped].unit.el.offsetTop <= prevTop + 2 && contentRight != null) {
+        const prevEl = romanItems[firstWrapped - 1].unit.el
+        const filler = Math.max(0, contentRight - (prevEl.offsetLeft + prevEl.offsetWidth) + 1)
+        const prevPad = furiPads[romanItems[firstWrapped - 1].index]
+        prevEl.style.marginRight = `${(prevPad + filler).toFixed(1)}px`
+      }
+      startIndex = firstWrapped
+      prevMetrics = readMetrics(startIndex)
+      applyMetrics(prevMetrics, startIndex)
     }
-    if (firstWrapped < 0)
-      break
-    const prevTop = prevMetrics[firstWrapped - startIndex].top
-    for (let k = firstWrapped; k < romanItems.length; k++) {
-      const { unit, index } = romanItems[k]
-      unit.el.style.marginLeft = furiPads[index] > 0 ? `${furiPads[index].toFixed(1)}px` : ''
-    }
-    if (firstWrapped > 0 && romanItems[firstWrapped].unit.el.offsetTop <= prevTop + 2 && contentRight != null) {
-      const prevEl = romanItems[firstWrapped - 1].unit.el
-      const filler = Math.max(0, contentRight - (prevEl.offsetLeft + prevEl.offsetWidth) + 1)
-      const prevPad = furiPads[romanItems[firstWrapped - 1].index]
-      prevEl.style.marginRight = `${(prevPad + filler).toFixed(1)}px`
-    }
-    startIndex = firstWrapped
-    prevMetrics = runPass(startIndex)
   }
 }
 
@@ -694,7 +714,7 @@ function sameSpotlights(a?: readonly number[], b?: readonly number[]): boolean {
   return true
 }
 
-function sameAgents(a?: Record<string, LyricAgent>, b?: Record<string, LyricAgent>): boolean {
+function sameAgentLayout(a?: Record<string, LyricAgent>, b?: Record<string, LyricAgent>): boolean {
   if (a === b)
     return true
   const keysA = a ? Object.keys(a) : []
@@ -704,7 +724,7 @@ function sameAgents(a?: Record<string, LyricAgent>, b?: Record<string, LyricAgen
   for (const key of keysA) {
     const va = a![key]
     const vb = b?.[key]
-    if (!vb || va.id !== vb.id || va.name !== vb.name || va.color !== vb.color || va.colorHex !== vb.colorHex || Boolean(va.isGroup) !== Boolean(vb.isGroup) || !sameStringArray(va.members, vb.members))
+    if (!vb || va.id !== vb.id || Boolean(va.name) !== Boolean(vb.name) || va.color !== vb.color || va.colorHex !== vb.colorHex || Boolean(va.isGroup) !== Boolean(vb.isGroup) || !sameStringArray(va.members, vb.members))
       return false
   }
   return true
@@ -841,6 +861,7 @@ export class LyricPlayer {
   private narrow = false
   private fontSize = 16
   private layoutDirty = true
+  private heightsDirty = false
   private teleport = true
   private reducedMotion = prefersReducedMotion()
 
@@ -966,13 +987,14 @@ export class LyricPlayer {
     if (this.views.length === 0)
       return false
     if (
-      prev.source !== next.source
+      prev.lang !== next.lang
+      || prev.source !== next.source
       || prev.wordTimed !== next.wordTimed
       || prev.instrumental !== next.instrumental
       || prev.font !== next.font
       || prev.lines.length !== next.lines.length
       || !sameSpotlights(prev.spotlights, next.spotlights)
-      || !sameAgents(prev.agents, next.agents)
+      || !sameAgentLayout(prev.agents, next.agents)
     ) {
       return false
     }
@@ -1016,6 +1038,16 @@ export class LyricPlayer {
       const nextLine = next.lines[view.item.line]
       if (view.marquee)
         view.marquee.line = nextLine
+      // 切换译名只修改现有标签，避免重建整首歌的逐字节点。
+      if (prev.agents !== next.agents && nextLine.agent && next.agents && view.singerPill) {
+        const agent = next.agents[nextLine.agent]
+        const label = view.singerPill.querySelector<HTMLElement>('.lyric-singer__label:not([data-together])')
+        const name = agent?.name || agent?.members?.map(id => next.agents?.[id]?.name).join(' · ')
+        if (label && name && label.textContent !== name) {
+          label.textContent = name
+          changed = true
+        }
+      }
       if (prevLine === nextLine)
         continue
 
@@ -1027,6 +1059,8 @@ export class LyricPlayer {
         view.emphasis.length = baseEmphasisCount
         const rubyEmphasis: EmphasisView[] = isNarrow ? [] : (nextLine.emphasis ?? []).map(group => ({ group, chars: [], isRuby: true }))
         const groupOf = (index: number) => nextLine.emphasis?.findIndex(group => index >= group.from && index < group.to) ?? -1
+        this.layoutDirty = true
+        view.parked = undefined
         view.main.replaceChildren()
         view.rubyUnits = []
         const extraWords = this.buildWords(view.main, nextLine, mainWords, view.rubyUnits, (index) => {
@@ -1112,7 +1146,7 @@ export class LyricPlayer {
     }
 
     if (changed) {
-      this.layoutDirty = true
+      this.heightsDirty = true
       this.lastDetail = Number.NEGATIVE_INFINITY
       this.wake()
     }
@@ -1158,7 +1192,14 @@ export class LyricPlayer {
         el.hidden = isTranslationExtraKind(el.dataset.kind) ? !display.showTranslation : !display.showRomanization
       }))
     }
-    this.layoutDirty = true
+    // 译文在正文之外，只影响行高。保留正文和逐字注音的测量结果。
+    if (display.showRomanization === showRomanization
+      && display.hdr === hdr && display.footerText === footerText && display.togetherLabel === togetherLabel) {
+      this.heightsDirty = true
+    }
+    else {
+      this.layoutDirty = true
+    }
     this.wake()
   }
 
@@ -1290,6 +1331,7 @@ export class LyricPlayer {
           }
         }
         el.dataset.start = String(line.start)
+        el.dataset.lineIndex = String(item.line)
         const main = doc.createElement('span')
         main.className = 'lyric-main'
         view.main = main
@@ -1340,7 +1382,7 @@ export class LyricPlayer {
           edge.className = 'lyric-edge'
           edge.setAttribute('aria-hidden', 'true')
           view.edge = edge
-          // 灵动岛单行条（strip）仅展示左侧歌手颜色指示条，不展示歌手名称胶囊（双端同步维护约定：与 Swift CompactIslandView 一致）
+          // 灵动岛单行条（strip）仅展示歌手颜色指示条，不展示歌手名称胶囊（双端同步维护约定：与 Swift CompactIslandView 一致）
           if (!this.options.strip && !line.isBackground) {
             const pill = buildSingerPill(doc, agent, agents, soloAgents, soloCount, this.display.togetherLabel)
             if (pill) {
@@ -1451,12 +1493,12 @@ export class LyricPlayer {
    * 组成注音单元（单元记入 units，测量时排版，见 layoutRubyUnits），振假名各假名与音译各分段均作为可擦除的词返回，按各自时间逐段擦除。
    * emphasisOf 返回某个音节所在强调组的音译部分（不强调时为 null），注在强调音节下的音译段拆成单字放入其中，并带上该组的字体与字形
    */
-  private appendGroupedWordNodes(main: HTMLElement, nodes: HTMLElement[], wordTexts: string[]) {
+  private appendGroupedWordNodes(main: HTMLElement, nodes: HTMLElement[], wordTexts: string[], joins?: Set<number>) {
     const doc = this.container.ownerDocument
     let i = 0
     while (i < nodes.length) {
       let end = i + 1
-      while (end < nodes.length && isIntraWordJoin(wordTexts[end - 1], wordTexts[end]))
+      while (end < nodes.length && (joins?.has(end) || isIntraWordJoin(wordTexts[end - 1], wordTexts[end])))
         end++
       if (end - i >= 2) {
         const groupEl = doc.createElement('span')
@@ -1481,6 +1523,7 @@ export class LyricPlayer {
       return []
     }
     // 每个字一个注音单元：上方可选振假名、下方可选逐字音译（音译显示时去掉标点与空白，见 ruby-layout.ts）
+    const joins = romanJoins(wordTexts, parts, this.lyrics.lang)
     const groups = new Map(rubyGroups(parts).map(group => [group.word, group.parts]))
     const extraWords: WordView[] = []
     const topLevelNodes: HTMLElement[] = []
@@ -1537,9 +1580,9 @@ export class LyricPlayer {
         unitEl.append(ruby)
       }
       topLevelNodes.push(unitEl)
-      units.push({ el: unitEl, wordIndex: index, furigana: furiganaEl, furiganaParts, ruby, word: mainWord.el, wordText: mainWord.word.text, parts: unitParts })
+      units.push({ joined: joins.has(index), el: unitEl, wordIndex: index, furigana: furiganaEl, furiganaParts, ruby, word: mainWord.el, wordText: mainWord.word.text, parts: unitParts })
     })
-    this.appendGroupedWordNodes(main, topLevelNodes, wordTexts)
+    this.appendGroupedWordNodes(main, topLevelNodes, wordTexts, joins)
     return extraWords
   }
 
@@ -1560,6 +1603,31 @@ export class LyricPlayer {
     }
   }
 
+  private restoreWords(view: ItemView) {
+    if (view.parked && view.main) {
+      view.main.append(view.parked)
+      view.parked = undefined
+    }
+  }
+
+  private measureHeights() {
+    const centered: [HTMLElement, boolean][] = []
+    for (const view of this.views) {
+      view.height = view.item.kind === 'interlude' ? this.interludeHeight : view.el.offsetHeight
+      if (view.singerPill) {
+        const rawPillH = view.singerPill.offsetHeight
+        view.pillHeight = rawPillH > 0 ? rawPillH + (this.options.compact ? 4 : 6) : 0
+        const vocalW = view.vocal?.offsetWidth ?? 0
+        const pillW = view.singerPill.offsetWidth
+        const widerThanText = vocalW > 0 && pillW > vocalW
+        if (view.el.classList.contains('lyric-line--center'))
+          centered.push([view.singerPill, widerThanText])
+      }
+    }
+    for (const [pill, clamp] of centered)
+      pill.classList.toggle('lyric-singer--clamp-center', clamp)
+  }
+
   private measure() {
     this.containerWidth = this.container.clientWidth
     this.containerHeight = this.container.clientHeight
@@ -1572,26 +1640,33 @@ export class LyricPlayer {
       this.fontSize = Number.parseFloat(getComputedStyle(firstMain).fontSize) || 16
     // 注音单元的排版会改变行宽与换行，先于测量高度
     for (const view of this.views)
-      layoutRubyUnits(view.rubyUnits, this.display.showRomanization, view.main)
+      resetRubyUnits(view.rubyUnits)
+    const layouts = this.views.map(view => layoutRubyUnits(view.rubyUnits, this.display.showRomanization, view.main))
+    for (const layout of layouts)
+      layout?.apply()
+    for (const layout of layouts)
+      layout?.verify()
+    // 先统一读取可用宽度，再批量写入，避免每个胶囊都强制重新布局。
+    const widths = this.views.map(({ el, singerPill }) => {
+      if (!singerPill || !el.clientWidth)
+        return ''
+      const style = getComputedStyle(el)
+      const pad = (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.paddingRight) || 0)
+      return `${Math.max(0, el.clientWidth - pad)}px`
+    })
+    this.views.forEach(({ singerPill }, i) => {
+      if (singerPill)
+        singerPill.style.maxWidth = widths[i]
+    })
+    this.measureHeights()
     for (const view of this.views) {
-      // 缩放不影响 offsetHeight / offsetWidth
-      view.height = view.item.kind === 'interlude' ? this.interludeHeight : view.el.offsetHeight
-      if (view.singerPill) {
-        if (view.el.clientWidth > 0) {
-          const style = getComputedStyle(view.el)
-          const pad = (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.paddingRight) || 0)
-          view.singerPill.style.maxWidth = `${Math.max(0, view.el.clientWidth - pad)}px`
-        }
-        else {
-          view.singerPill.style.maxWidth = ''
-        }
-        const rawPillH = view.singerPill.offsetHeight
-        view.pillHeight = rawPillH > 0 ? rawPillH + (this.options.compact ? 4 : 6) : 0
-        const vocalW = view.vocal?.offsetWidth ?? 0
-        const pillW = view.singerPill.offsetWidth
-        const widerThanText = vocalW > 0 && pillW > vocalW
-        view.singerPill.classList.toggle('lyric-singer--clamp-end', widerThanText && view.el.classList.contains('lyric-line--duet'))
-        view.singerPill.classList.toggle('lyric-singer--clamp-center', widerThanText && view.el.classList.contains('lyric-line--center'))
+      // 上方振假名会把正文往下推，首字的排版中心不受逐字动画或整行缩放影响。
+      if (view.edge && view.vocal && view.rubyUnits.length > 0) {
+        const first = view.rubyUnits[0].word
+        let center = first.offsetTop + first.offsetHeight / 2
+        for (let parent = first.offsetParent; parent instanceof HTMLElement && parent !== view.vocal; parent = parent.offsetParent)
+          center += parent.offsetTop
+        view.edge.style.setProperty('--lyric-edge-center', `${center}px`)
       }
       for (const word of view.words) {
         word.width = word.el.offsetWidth
@@ -1632,8 +1707,15 @@ export class LyricPlayer {
     this.rafId = 0
     const dt = Math.min(LYRIC_MAX_FRAME_S, Math.max(0, (now - this.lastFrame) / 1000))
     this.lastFrame = now
-    if (this.layoutDirty)
-      this.measure()
+    if (this.layoutDirty || this.heightsDirty) {
+      for (const view of this.views)
+        this.restoreWords(view)
+      if (this.layoutDirty)
+        this.measure()
+      else
+        this.measureHeights()
+      this.heightsDirty = false
+    }
     if (this.containerHeight <= 0 || this.views.length === 0)
       return
 
@@ -2177,6 +2259,15 @@ export class LyricPlayer {
       const view = this.views[i]
       const y = view.y.position
       const visible = y + view.height > -LYRIC_OVERSCAN_PX && y < this.containerHeight + LYRIC_OVERSCAN_PX
+      // 保留已测高度、时间轴与节点身份，长曲仅挂载视口及预滚区的逐字内容。
+      if (visible) {
+        this.restoreWords(view)
+      }
+      else if (!view.parked && this.views.length > 40 && view.main && view.words.length && view.height > 0 && this.containerWidth > 0) {
+        view.parked = view.el.ownerDocument.createDocumentFragment()
+        while (view.main.firstChild)
+          view.parked.append(view.main.firstChild)
+      }
       if (visible !== view.visible) {
         view.visible = visible
         view.el.style.visibility = visible ? '' : 'hidden'

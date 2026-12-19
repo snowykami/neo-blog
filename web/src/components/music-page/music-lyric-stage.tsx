@@ -2,11 +2,14 @@
 
 import { RotateCwIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useMusic, useMusicClockStore } from '@/contexts/music-context'
 import { useHdrEnabled } from '@/hooks/use-hdr-highlight'
 // 歌词字体的网页字体回退（只声明 @font-face，用到时才下载）
+import { getLyricLineText } from '@/lib/lyrics/line-utils'
 import { loadLyricFonts } from '@/lib/lyrics/lyric-fonts'
 import { LyricPlayer } from '@/lib/lyrics/lyric-player'
 import { rhythmModelFor } from '@/lib/lyrics/rhythm/source'
@@ -28,12 +31,31 @@ export function MusicLyricStage({ className, compact = false, strip = false, the
   const t = useTranslations('MusicPlayer')
   const pageT = useTranslations('MusicPage')
   const hdr = useHdrEnabled() && !themed
-  const { lyrics, lyricStatus, showTranslation, showRomaji, showLyricEffects, isPlaying, getAudio, seek, play, refreshLyrics, lyricSourcesPending, currentTrack } = useMusic()
+  const { lyrics, lyricStatus, showTranslation, showRomaji, showLyricEffects, isPlaying, buffering, getAudio, seek, play, refreshLyrics, lyricSourcesPending, currentTrack } = useMusic()
+  const [selected, setSelected] = useState<(typeof lyrics.lines)[number]>()
+  const selectLine = (target: EventTarget | null) => {
+    const index = target instanceof Element ? target.closest<HTMLElement>('[data-line-index]')?.dataset.lineIndex : undefined
+    const line = index == null ? undefined : lyrics.lines[Number(index)]
+    setSelected(line)
+    return line
+  }
+  const copyLine = async (withTranslation: boolean) => {
+    if (!selected)
+      return
+    const original = getLyricLineText(selected)
+    try {
+      await navigator.clipboard.writeText([original, ...(withTranslation ? [selected.translation, selected.secondaryTranslation] : [])].filter(Boolean).join('\n'))
+      toast.success(pageT('line_copied'))
+    }
+    catch {
+      toast.error(pageT('line_failed'))
+    }
+  }
   const clock = useMusicClockStore()
   const containerRef = useRef<HTMLDivElement>(null)
   const playerRef = useRef<LyricPlayer | null>(null)
   // 引擎每帧通过回调读取，不随渲染重建
-  const isPlayingRef = useRef(isPlaying)
+  const isPlayingRef = useRef(isPlaying && !buffering)
   const pausedRef = useRef(paused)
   const trackIdRef = useRef(currentTrack?.id ?? null)
   useEffect(() => {
@@ -47,9 +69,9 @@ export function MusicLyricStage({ className, compact = false, strip = false, the
   }, [])
 
   useEffect(() => {
-    isPlayingRef.current = isPlaying
+    isPlayingRef.current = isPlaying && !buffering
     playerRef.current?.wake()
-  }, [isPlaying])
+  }, [buffering, isPlaying])
 
   useEffect(() => {
     const container = containerRef.current
@@ -137,7 +159,7 @@ export function MusicLyricStage({ className, compact = false, strip = false, the
     )
   }
 
-  return (
+  const stage = (
     // 外层负责布局（className 会随页面状态变化，如移动端的封面 / 歌词切换）与上下渐隐遮罩；
     // 引擎挂在类名固定的内层上：引擎会给容器加 lyric-player 等类，若容器的 className 由 React 管理，
     // 重新渲染时会被覆盖，容器失去定位与裁切，歌词行铺满整页（两侧截断、盖住按钮导致点击穿透）
@@ -167,5 +189,47 @@ export function MusicLyricStage({ className, compact = false, strip = false, the
             <div ref={containerRef} className="size-full" />
           )}
     </div>
+  )
+  if (strip)
+    return stage
+  return (
+    <ContextMenu
+      key={currentTrack?.id}
+      onOpenChange={(open) => {
+        if (!open)
+          setSelected(undefined)
+      }}
+    >
+      <ContextMenuTrigger
+        asChild
+        onPointerDownCapture={(event) => {
+          if (event.pointerType !== 'mouse')
+            selectLine(event.target)
+        }}
+        onPointerDown={(event) => {
+          if (!(event.target as Element).closest('[data-line-index]'))
+            event.preventDefault()
+        }}
+        onContextMenu={(event) => {
+          if (!selectLine(event.target))
+            event.preventDefault()
+        }}
+      >
+        {stage}
+      </ContextMenuTrigger>
+      {selected && (
+        <ContextMenuContent className="min-w-44 [&_[role=menuitem]]:min-h-11">
+          <ContextMenuItem onSelect={() => {
+            seek(selected.start / 1000)
+            play()
+          }}
+          >
+            {pageT('line_play')}
+          </ContextMenuItem>
+          <ContextMenuItem onSelect={() => void copyLine(false)}>{pageT('line_copy')}</ContextMenuItem>
+          {selected.translation && <ContextMenuItem onSelect={() => void copyLine(true)}>{pageT('line_bilingual')}</ContextMenuItem>}
+        </ContextMenuContent>
+      )}
+    </ContextMenu>
   )
 }

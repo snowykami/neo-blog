@@ -137,6 +137,7 @@ function MusicCardProgressRow({ active, currentTime, duration, onSeek }: MusicCa
         step={2}
         ariaLabel={t('progress')}
         ariaValueText={`${shownTime} / ${totalTime}`}
+        onCancel={() => setDragPercent(null)}
         onChange={setDragPercent}
         onChangeEnd={(value) => {
           setDragPercent(null)

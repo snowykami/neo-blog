@@ -545,15 +545,20 @@ private struct MarqueeScrollingTrackView<Content: View>: View {
 
 // MARK: - 歌手颜色指示竖条（1:1 对应 lyric-player.css .lyric-edge：独唱为单色胶囊竖条，多人合唱为边界分明的纵向等分纯色块，避免过渡渐变发灰）
 
+extension VerticalAlignment {
+    private enum LyricBodyCenter: AlignmentID {
+        static func defaultValue(in d: ViewDimensions) -> CGFloat { d.height / 2 }
+    }
+
+    static let lyricBodyCenter = VerticalAlignment(LyricBodyCenter.self)
+}
+
 struct SingerEdgeBarView: View {
     let edgeHexes: [String]
     let fontSize: CGFloat
-    let isBackground: Bool
     let opacity: Double
-    var stretchesHeight: Bool = false
 
     var body: some View {
-        let barWidth: CGFloat = isBackground ? 2.25 : 3.0
         Group {
             if edgeHexes.count <= 1 {
                 Capsule(style: .continuous)
@@ -567,9 +572,7 @@ struct SingerEdgeBarView: View {
                 .clipShape(Capsule(style: .continuous))
             }
         }
-        .frame(width: barWidth)
-        .frame(maxHeight: stretchesHeight ? .infinity : nil)
-        .frame(height: stretchesHeight ? nil : fontSize * 1.0)
+        .frame(width: 3, height: fontSize * 0.85)
         .opacity(opacity)
     }
 }
@@ -663,7 +666,7 @@ struct BeatBarsView: View {
 
 enum LyricWordSlotRole: Equatable {
     case auto
-    case main(unitIndex: Int, intraWord: Bool = false)
+    case main(unitIndex: Int, intraWord: Bool = false, joined: Bool = false)
     case furigana(unitIndex: Int)
     case ruby(unitIndex: Int, firstPartRatio: CGFloat)
 }
@@ -691,6 +694,13 @@ struct WrappingWordFlowLayout: Layout {
             acc + pair.element.height + (pair.offset > 0 ? lineSpacing : 0)
         }
         return CGSize(width: width, height: totalHeight)
+    }
+
+    // 只把首行底字的中心传给外层色条，上方振假名占位，音译与后续行不参与。
+    func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGFloat? {
+        guard guide == .lyricBodyCenter,
+              let first = Self.computeRows(maxWidth: max(1, bounds.width), rubyGap: rubyGap, subviews: subviews).first else { return nil }
+        return first.topBand + first.mainBand / 2
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -739,6 +749,7 @@ struct WrappingWordFlowLayout: Layout {
         var mainSubIdx: Int = -1
         var mainSize: CGSize = .zero
         var intraWord: Bool = false
+        var joined: Bool = false
         var furiSubIdx: Int? = nil
         var furiSize: CGSize? = nil
         var rubySubIdx: Int? = nil
@@ -755,7 +766,7 @@ struct WrappingWordFlowLayout: Layout {
         let furiX: CGFloat
         let rubySubIdx: Int?
         let rubySize: CGSize?
-        let rubyX: CGFloat
+        var rubyX: CGFloat
     }
 
     private struct Row {
@@ -784,7 +795,7 @@ struct WrappingWordFlowLayout: Layout {
                 orderedUnitIds.append(uid)
                 unitMap[uid] = MeasuredUnit(mainSubIdx: sIdx, mainSize: sz)
 
-            case .main(let uid, let intra):
+            case .main(let uid, let intra, let joined):
                 if unitMap[uid] == nil {
                     orderedUnitIds.append(uid)
                     unitMap[uid] = MeasuredUnit()
@@ -792,6 +803,7 @@ struct WrappingWordFlowLayout: Layout {
                 unitMap[uid]?.mainSubIdx = sIdx
                 unitMap[uid]?.mainSize = sz
                 unitMap[uid]?.intraWord = intra
+                unitMap[uid]?.joined = joined
 
             case .furigana(let uid):
                 if unitMap[uid] == nil {
@@ -902,6 +914,23 @@ struct WrappingWordFlowLayout: Layout {
                 curX = cand.nextCursorX
                 prevRuby = cand.nextRubyEnd
                 maxExt = max(maxExt, cand.rightExtent)
+            }
+            // 同 Web 端，在已避让相邻词的范围内居中连排日语读音。
+            var first = 0
+            while first < run.count {
+                var end = first + 1
+                while end < run.count && run[end].joined { end += 1 }
+                if end > first + 1, let lastSize = list[end - 1].rubySize {
+                    let left = list[first].rubyX
+                    let right = list[end - 1].rubyX + lastSize.width
+                    let width = list[first..<end].reduce(CGFloat.zero) { $0 + ($1.rubySize?.width ?? 0) }
+                    var x = left + max(0, right - left - width) / 2
+                    for i in first..<end {
+                        list[i].rubyX = x
+                        x += list[i].rubySize?.width ?? 0
+                    }
+                }
+                first = end
             }
             return (list, curX, prevRuby, maxExt)
         }
@@ -1112,6 +1141,7 @@ struct StaticStageLyricLineView: View {
             let textAlign: TextAlignment = wrapAlignment == .trailing ? .trailing : (wrapAlignment == .center ? .center : .leading)
             Text(line.plainText)
                 .font(defaultFont)
+                .alignmentGuide(.lyricBodyCenter) { $0[.firstTextBaseline] - fontSize * 0.35 }
                 .foregroundStyle(.white.opacity(baseAlpha))
                 .lineLimit(4)
                 .multilineTextAlignment(textAlign)
@@ -1133,10 +1163,10 @@ struct StaticStageLyricLineView: View {
                     let baseWordText = Text(word.text).font(wordFont)
                     let styledWordText = wordItalic ? baseWordText.italic() : baseWordText
 
-                    let isIntra = wIdx > 0 && RomanizationAligner.isIntraWordJoin(prevText: line.words[wIdx - 1].text, curText: word.text)
+                    let isIntra = wIdx > 0 && (line.romanJoins.contains(wIdx) || RomanizationAligner.isIntraWordJoin(prevText: line.words[wIdx - 1].text, curText: word.text))
                     styledWordText
                         .foregroundStyle(.white.opacity(baseAlpha))
-                        .lyricWordSlotRole(.main(unitIndex: wIdx, intraWord: isIntra))
+                        .lyricWordSlotRole(.main(unitIndex: wIdx, intraWord: isIntra, joined: line.romanJoins.contains(wIdx)))
 
                     if let furiList = word.ruby, !furiList.isEmpty {
                         Text(furiList.map(\.text).joined())
@@ -1202,6 +1232,7 @@ struct LyricLineSweepView: View {
             let textAlign: TextAlignment = wrapAlignment == .trailing ? .trailing : (wrapAlignment == .center ? .center : .leading)
             Text(line.plainText)
                 .font(defaultFont)
+                .alignmentGuide(.lyricBodyCenter) { $0[.firstTextBaseline] - fontSize * 0.35 }
                 .foregroundStyle(Color.edrCss("#ffffff", tint: 0, gain: gain, opacity: lineOpacity))
                 .lineLimit(allowsWrapping ? 4 : 1)
                 .multilineTextAlignment(textAlign)
@@ -1238,7 +1269,7 @@ struct LyricLineSweepView: View {
                             debrisEngine: debrisEngine,
                             nowMs: nowMs
                         )
-                        .lyricWordSlotRole(.main(unitIndex: unit.wordIndex, intraWord: unit.intraWord))
+                        .lyricWordSlotRole(.main(unitIndex: unit.wordIndex, intraWord: unit.intraWord, joined: line.romanJoins.contains(unit.wordIndex)))
 
                         if !unit.furigana.isEmpty {
                             FuriganaGroupSweepView(
@@ -1384,7 +1415,7 @@ struct LyricLineSweepView: View {
                 return WordUnit(
                     id: "\(prefix)-p-\(idx)",
                     wordIndex: idx,
-                    intraWord: idx > 0 && RomanizationAligner.isIntraWordJoin(prevText: line.words[idx - 1].text, curText: w.text),
+                    intraWord: idx > 0 && (line.romanJoins.contains(idx) || RomanizationAligner.isIntraWordJoin(prevText: line.words[idx - 1].text, curText: w.text)),
                     kind: .plain(w),
                     furigana: makeFurigana(for: idx, word: w),
                     romanParts: romanUnits,
@@ -1464,7 +1495,7 @@ struct LyricLineSweepView: View {
                         WordUnit(
                             id: "\(prefix)-e\(gIdx)-w\(wIdx)",
                             wordIndex: wIdx,
-                            intraWord: wIdx > 0 && RomanizationAligner.isIntraWordJoin(prevText: line.words[wIdx - 1].text, curText: w.text),
+                            intraWord: wIdx > 0 && (line.romanJoins.contains(wIdx) || RomanizationAligner.isIntraWordJoin(prevText: line.words[wIdx - 1].text, curText: w.text)),
                             kind: .emphasized(group, w, max(1, totalChars), slices),
                             furigana: makeFurigana(for: wIdx, word: w),
                             romanParts: romanUnits,
@@ -1486,7 +1517,7 @@ struct LyricLineSweepView: View {
                     WordUnit(
                         id: "\(prefix)-p-\(i)",
                         wordIndex: i,
-                        intraWord: i > 0 && RomanizationAligner.isIntraWordJoin(prevText: line.words[i - 1].text, curText: w.text),
+                        intraWord: i > 0 && (line.romanJoins.contains(i) || RomanizationAligner.isIntraWordJoin(prevText: line.words[i - 1].text, curText: w.text)),
                         kind: .plain(w),
                         furigana: makeFurigana(for: i, word: w),
                         romanParts: romanUnits,

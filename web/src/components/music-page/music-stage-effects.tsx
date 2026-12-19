@@ -88,7 +88,8 @@ export function MusicStageEffects({
   maxParticles?: number
   onFrame?: (timeMs: number | null, model: RhythmModel | null) => void
 }) {
-  const { lyrics, isPlaying, getAudio, showLyricEffects, currentTrack } = useMusic()
+  const { lyrics, isPlaying: playing, buffering, getAudio, showLyricEffects, currentTrack } = useMusic()
+  const isPlaying = playing && !buffering
   const clock = useMusicClockStore()
   const reducedMotion = useSyncExternalStore(subscribeReducedMotion, () => window.matchMedia(REDUCED_MOTION_QUERY).matches, () => true)
   const enabled = showLyricEffects && !reducedMotion
@@ -173,6 +174,8 @@ export function MusicStageEffects({
     let frame = 0
     let last = performance.now()
     let lastRender = Number.NEGATIVE_INFINITY
+    let slowMs = 0
+    let stableMs = 0
     let lastTimeMs: number | null = null
     let prevSettledTimeMs: number | null = null
     let wasSettled = false
@@ -211,6 +214,19 @@ export function MusicStageEffects({
       if (now - lastRender < 11.5) {
         frame = requestAnimationFrame(tick)
         return
+      }
+      // 持续掉帧时只降低装饰粒子发射量，恢复需稳定数秒，切后台的长间隔不计。
+      const elapsed = now - lastRender
+      if (stateRef.current.isPlaying && elapsed < 250) {
+        slowMs = elapsed > 27 ? slowMs + elapsed : Math.max(0, slowMs - elapsed)
+        stableMs = elapsed < 22 ? stableMs + elapsed : 0
+        if (slowMs >= 650)
+          particles.emissionScale = 0.35
+        else if (stableMs >= 4500)
+          particles.emissionScale = 1
+      }
+      else {
+        slowMs = stableMs = 0
       }
       lastRender = now
       // 切到后台再回来时不一次推进太久

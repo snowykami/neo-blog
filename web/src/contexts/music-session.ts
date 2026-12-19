@@ -72,6 +72,7 @@ export interface MusicPlaybackValue {
   currentIndex: number | null
   currentTrack: MusicTrack | null
   isPlaying: boolean
+  buffering?: boolean
   /** 本次浏览器会话内是否已经实际开始播放过（跨路由组与 [locale] 软跳转保留） */
   hasPlayed: boolean
   playMode: PlayMode

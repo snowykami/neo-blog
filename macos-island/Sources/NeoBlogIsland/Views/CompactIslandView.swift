@@ -70,7 +70,8 @@ private struct StripLineCellView: View {
         let innerWidth = max(20, Double(cellWidth - horizontalPad * 2))
 
         let edgeHexes = (line.edgeColors?.isEmpty == false) ? line.edgeColors! : nil
-        let edgeLeadPx: Double = edgeHexes != nil ? (Double(line.isBackground ? 2.2 : 3.0) + 4.5) : 0
+        let isDuetRight = line.isDuet || line.align == "right"
+        let edgeSpace: Double = edgeHexes != nil ? 7.5 : 0
 
         let (rawBoxes, estimatedTextWidth) = LyricFontResolver.measureLineWords(
             line: line,
@@ -78,7 +79,7 @@ private struct StripLineCellView: View {
             fontSize: renderFontSize,
             showEffects: store.preferences.showLyricEffects
         )
-        let estimatedTotalWidth = estimatedTextWidth + edgeLeadPx
+        let estimatedTotalWidth = estimatedTextWidth + edgeSpace
         let contentWidth = actualContentWidth > 1 ? Double(actualContentWidth) : estimatedTotalWidth
         let overflow = contentWidth - innerWidth
         let isOverflowing = overflow > 1.0
@@ -86,10 +87,10 @@ private struct StripLineCellView: View {
         let offsetPx: Double = {
             guard isOverflowing else { return 0 }
             if store.lyrics.wordSynced && !line.words.isEmpty && line.words.contains(where: { $0.end > $0.start }) {
-                let textWidth = max(1, contentWidth - edgeLeadPx)
+                let textWidth = max(1, contentWidth - edgeSpace)
                 let widthScale = estimatedTextWidth > 1 ? (textWidth / estimatedTextWidth) : 1.0
                 let scaledBoxes = rawBoxes.map {
-                    MarqueeWordBox(left: edgeLeadPx + $0.left * widthScale, width: $0.width * widthScale)
+                    MarqueeWordBox(left: (isDuetRight ? 0 : edgeSpace) + $0.left * widthScale, width: $0.width * widthScale)
                 }
                 let knots = MarqueeSolver.computeWordKnots(
                     words: line.words,
@@ -109,7 +110,6 @@ private struct StripLineCellView: View {
             }
         }()
 
-        let isDuetRight = line.isDuet || line.align == "right"
         let scaleAnchor: UnitPoint = {
             if isDuetRight { return .trailing }
             if line.align == "center" { return .center }
@@ -128,35 +128,30 @@ private struct StripLineCellView: View {
         let spot = store.spotlightState(at: nowMs)
         let rowSpotLevel = (spot?.line == item.lineIndex) ? (spot?.level ?? 0) : 0
 
-        HStack(alignment: .center, spacing: 4.5) {
-            // 仅在有歌手标注时展示句首左侧歌手颜色指示条，不展示歌手名称胶囊（与网页端 strip 模式 1:1 一致）
+        LyricLineSweepView(
+            line: line,
+            lineKeyPrefix: "strip-\(item.id)",
+            songFont: store.lyrics.font,
+            songMotion: store.lyrics.motion,
+            wordSynced: store.lyrics.wordSynced,
+            showEffects: store.preferences.showLyricEffects,
+            hdrEnabled: store.config.hdr,
+            rhythm: store.rhythm,
+            seekAtMs: store.seekAtMs,
+            debrisEngine: store.debrisEngine,
+            nowMs: nowMs,
+            fontSize: renderFontSize,
+            isBackground: line.isBackground,
+            allowsWrapping: false,
+            wrapAlignment: .leading,
+            spotlightLevel: rowSpotLevel
+        )
+        .padding(isDuetRight ? .trailing : .leading, edgeSpace)
+        .overlay(alignment: isDuetRight ? .trailing : .leading) {
             if let edgeHexes {
-                SingerEdgeBarView(
-                    edgeHexes: edgeHexes,
-                    fontSize: renderFontSize,
-                    isBackground: line.isBackground,
-                    opacity: 0.96
-                )
+                SingerEdgeBarView(edgeHexes: edgeHexes, fontSize: renderFontSize, opacity: 0.96)
+                    .allowsHitTesting(false)
             }
-
-            LyricLineSweepView(
-                line: line,
-                lineKeyPrefix: "strip-\(item.id)",
-                songFont: store.lyrics.font,
-                songMotion: store.lyrics.motion,
-                wordSynced: store.lyrics.wordSynced,
-                showEffects: store.preferences.showLyricEffects,
-                hdrEnabled: store.config.hdr,
-                rhythm: store.rhythm,
-                seekAtMs: store.seekAtMs,
-                debrisEngine: store.debrisEngine,
-                nowMs: nowMs,
-                fontSize: renderFontSize,
-                isBackground: line.isBackground,
-                allowsWrapping: false,
-                wrapAlignment: .leading,
-                spotlightLevel: rowSpotLevel
-            )
         }
         .fixedSize(horizontal: true, vertical: false)
         .onGeometryChange(for: CGFloat.self) { proxy in

@@ -271,6 +271,7 @@ export function MusicRuntimeController({
 }: MusicRuntimeControllerProps) {
   const [playlist, setPlaylist] = useState<MusicTrack[]>(() => playlistRef.current)
   const [currentIndex, setCurrentIndex] = useState<number | null>(() => currentIndexRef.current)
+  const [buffering, setBuffering] = useState(false)
   const [isPlaying, setIsPlaying] = useState(() => (audioRef.current ? !audioRef.current.paused && !audioRef.current.ended : false))
   const [hasPlayed, setHasPlayed] = useState(() => hasPlayedRef.current)
   const [playMode, setPlayModeState] = useState<PlayMode>(() => playModeRef.current)
@@ -823,14 +824,26 @@ export function MusicRuntimeController({
       setHasPlayed(true)
       setIsPlaying(true)
     }
+    let waitTimer: number | undefined
+    const clearWait = () => {
+      window.clearTimeout(waitTimer)
+      setBuffering(false)
+    }
     const onPlaying = () => {
+      clearWait()
       playingSinceRef.current ??= performance.now()
     }
     const onPause = () => {
+      clearWait()
       flushTrackPlayTimer()
       setIsPlaying(false)
     }
     const onWaiting = () => {
+      window.clearTimeout(waitTimer)
+      waitTimer = window.setTimeout(() => {
+        if (!audio.paused && audio.readyState < HTMLMediaElement.HAVE_FUTURE_DATA)
+          setBuffering(true)
+      }, 300)
       flushTrackPlayTimer()
     }
 
@@ -854,6 +867,7 @@ export function MusicRuntimeController({
         resetCircuitBreaker()
     }
     const onError = () => {
+      clearWait()
       const error = audio.error
       if (!error || error.code === MEDIA_ERR_ABORTED)
         return
@@ -867,6 +881,7 @@ export function MusicRuntimeController({
         toast.error(tRef.current('playback_failed'), { id: PLAYBACK_FAILED_TOAST_ID })
     }
     const onEnded = () => {
+      clearWait()
       const playedMs = flushTrackPlayTimer()
       const track = playlistRef.current[currentIndexRef.current ?? -1]
       const expectedMs = track?.duration && track.duration > 0 ? track.duration : 0
@@ -893,6 +908,7 @@ export function MusicRuntimeController({
     audio.addEventListener('play', onPlay)
     audio.addEventListener('playing', onPlaying)
     audio.addEventListener('pause', onPause)
+    audio.addEventListener('emptied', clearWait)
     audio.addEventListener('waiting', onWaiting)
     audio.addEventListener('loadedmetadata', onLoaded)
     audio.addEventListener('timeupdate', onTimeUpdate)
@@ -922,6 +938,8 @@ export function MusicRuntimeController({
       audio.removeEventListener('play', onPlay)
       audio.removeEventListener('playing', onPlaying)
       audio.removeEventListener('pause', onPause)
+      window.clearTimeout(waitTimer)
+      audio.removeEventListener('emptied', clearWait)
       audio.removeEventListener('waiting', onWaiting)
       audio.removeEventListener('loadedmetadata', onLoaded)
       audio.removeEventListener('timeupdate', onTimeUpdate)
@@ -1488,6 +1506,7 @@ export function MusicRuntimeController({
     currentIndex,
     currentTrack,
     isPlaying,
+    buffering,
     hasPlayed,
     playMode,
     duration,
@@ -1501,6 +1520,7 @@ export function MusicRuntimeController({
     currentIndex,
     currentTrack,
     isPlaying,
+    buffering,
     hasPlayed,
     playMode,
     duration,

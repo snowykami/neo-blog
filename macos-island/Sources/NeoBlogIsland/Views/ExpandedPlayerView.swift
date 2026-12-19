@@ -597,7 +597,7 @@ private struct LyricStageRow: View {
         // 1:1 对齐 lyric-player.ts lineAppearance + 连续模糊阻尼过渡：焦点/激活/悬停/手动滚动及 HDR 退场余晖期完全清晰（0px），避免离屏模糊截断 EDR 高光
         let blurRadius: CGFloat = {
             if isActive || dist == 0 || isHovered || isUserScrolling || (store.config.hdr && useSweepRenderer) { return 0 }
-            let baseBlur = placed.isPast ? 3.0 : min(4.0, 1.0 + Double(dist))
+            let baseBlur = min(2.4, 0.25 + 0.6 * Double(dist))
             let spotBlur = spotDimmed ? (2.5 * globalSpot) : 0
             return CGFloat(max(baseBlur, spotBlur) * LyricSpecs.compactBlurFactor * placed.blurProgress)
         }()
@@ -651,18 +651,15 @@ private struct LyricStageRow: View {
                     )
                 }
             }
-            .padding(.leading, hasEdgeBar ? 7 : 0)
-            .overlay(alignment: .leading) {
+            .padding(line.align == "right" ? .trailing : .leading, hasEdgeBar ? 7 : 0)
+            .overlay(alignment: Alignment(horizontal: line.align == "right" ? .trailing : .leading, vertical: .lyricBodyCenter)) {
                 if let edgeHexes = line.edgeColors, !edgeHexes.isEmpty {
                     let activeEdgeOpacity = (1.0 - 0.5 * rowSpotLevel) * 0.96
                     SingerEdgeBarView(
                         edgeHexes: edgeHexes,
                         fontSize: mainFontSize,
-                        isBackground: line.isBackground,
-                        opacity: 0.55 + (activeEdgeOpacity - 0.55) * activeBlend,
-                        stretchesHeight: true
+                        opacity: 0.55 + (activeEdgeOpacity - 0.55) * activeBlend
                     )
-                    .padding(.vertical, mainFontSize * 0.12)
                     .allowsHitTesting(false)
                 }
             }
@@ -738,12 +735,27 @@ private struct LyricStageRow: View {
             }
         }
         .onTapGesture(perform: onSelect)
+        .contextMenu {
+            Button("从这句播放", action: onSelect)
+            Button("复制原文") { copyLine(line, translated: false) }
+            if line.translation?.isEmpty == false {
+                Button("复制原文和译文") { copyLine(line, translated: true) }
+            }
+        }
         .allowsHitTesting(
             placed.y + max(20, measuredRowHeight) > 4
                 && placed.y < stageHeight - 4
                 && (!line.isBackground || placed.expand > 0.35)
         )
         .offset(x: abs(placed.x) < 0.02 ? 0 : placed.x, y: placed.y)
+    }
+
+    private func copyLine(_ line: LyricLinePayload, translated: Bool) {
+        let text = translated
+            ? [line.plainText, line.translation, line.secondaryTranslation].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n")
+            : line.plainText
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
     }
 }
 
@@ -828,7 +840,13 @@ private struct ExpandedControlsSection: View {
                 Button {
                     store.togglePlay()
                 } label: {
-                    Image(systemName: store.isPlaying ? "pause.fill" : "play.fill")
+                    Group {
+                        if store.playbackBuffering {
+                            ProgressView().controlSize(.small).tint(.black)
+                        } else {
+                            Image(systemName: store.isPlaying ? "pause.fill" : "play.fill")
+                        }
+                    }
                         .font(.system(size: 18, weight: .bold))
                         .foregroundStyle(Color(white: 0.10))
                         .offset(x: store.isPlaying ? 0 : 1)
@@ -941,7 +959,7 @@ private struct ChorusMarkSegment: Identifiable {
 
 private struct PlaybackScrubberBar: View {
     let store: IslandStore
-    @State private var dragMs: Double? = nil
+    @GestureState private var dragMs: Double? = nil
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 0.1, paused: !store.isPlaying && dragMs == nil)) { context in
@@ -986,15 +1004,14 @@ private struct PlaybackScrubberBar: View {
                     .contentShape(Rectangle())
                     .gesture(
                         DragGesture(minimumDistance: 0)
-                            .onChanged { val in
+                            .updating($dragMs) { val, preview, _ in
                                 guard totalMs > 0 else { return }
                                 let p = max(0, min(1, val.location.x / w))
-                                dragMs = p * totalMs
+                                preview = p * totalMs
                             }
                             .onEnded { val in
                                 guard totalMs > 0 else { return }
                                 let p = max(0, min(1, val.location.x / w))
-                                dragMs = nil
                                 store.seek(toMs: p * totalMs)
                             }
                     )
@@ -1012,6 +1029,14 @@ private struct PlaybackScrubberBar: View {
                 HStack {
                     Text(Self.formatDurationMMSS(ms: currentMs))
                     Spacer()
+                    if let dragMs, let line = store.lyrics.lines.last(where: {
+                        !$0.isBackground && $0.start <= dragMs && dragMs < $0.end
+                    }) {
+                        Text(line.plainText)
+                            .lineLimit(1)
+                            .foregroundStyle(.white)
+                        Spacer()
+                    }
                     Text(totalMs > 0 ? Self.formatDurationMMSS(ms: totalMs) : "--:--")
                 }
                 .font(.system(size: 12, weight: .medium).monospacedDigit())

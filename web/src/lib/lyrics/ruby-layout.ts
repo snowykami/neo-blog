@@ -17,6 +17,31 @@ export function rubyText(text: string): string {
   return text.replace(EDGE_RE, '')
 }
 
+let japaneseWords: Intl.Segmenter | undefined
+
+/** 只连接落在短日语词内部的逐字边界，尊重原有空白、时间片和非日文注音。 */
+export function romanJoins(texts: string[], parts: LyricRomanWord[], lang?: string): Set<number> {
+  const joins = new Set<number>()
+  if (!parts.length || typeof Intl.Segmenter !== 'function')
+    return joins
+  const text = texts.join('')
+  if ((!lang?.toLowerCase().startsWith('ja') && !/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)) || !parts.some(p => /[a-z]/i.test(p.text)))
+    return joins
+  japaneseWords ??= new Intl.Segmenter('ja', { granularity: 'word' })
+  const aligned = new Set(parts.filter(p => rubyText(p.text)).map(p => p.word))
+  let offset = 0
+  const segments = japaneseWords.segment(text)
+  for (let i = 1; i < texts.length; i++) {
+    offset += texts[i - 1].length
+    if (!aligned.has(i - 1) || !aligned.has(i) || /\s$/u.test(texts[i - 1]))
+      continue
+    const token = segments.containing(offset)
+    if (token && token.isWordLike && token.index < offset && token.segment.length <= 6)
+      joins.add(i)
+  }
+  return joins
+}
+
 export interface RubyGroup<T extends LyricRomanWord = LyricRomanWord> {
   // 原文的字（音节）下标
   word: number
@@ -48,6 +73,7 @@ export interface RubyMetrics {
   rubyWidth: number
   // 是否与前一个注音单元同属一个未断开的外语多音节单词内部（词内采用紧凑防撞间距，避免把单词撑裂）
   intraWord?: boolean
+  joined?: boolean
   // 本行正文基准左缘（px，同一 offsetParent 坐标系）；缺省取本排首单元 left，防止首字宽音译向左越界裁切
   rowLeft?: number
   // 本行容器右边界（px，同一 offsetParent 坐标系）；提供时对行尾溢出音译向左钳制防裁切
@@ -192,5 +218,26 @@ export function placeRuby(units: RubyMetrics[], gap: number): RubyPlacement[] {
   })
 
   flushRow()
+  // 在已预留的注音区间内把词内音拍收拢，保持每个音拍的擦除时间不变。
+  for (let first = 0; first < units.length;) {
+    let end = first + 1
+    while (end < units.length && units[end].joined && units[end].top === units[first].top)
+      end++
+    if (end > first + 1) {
+      const left = units[first].left + results[first].offset
+      const last = end - 1
+      let extra = units[last].left + results[last].offset + units[last].rubyWidth - left
+      for (let i = first; i < end; i++)
+        extra += (i === first ? 0 : results[i].shift) - units[i].rubyWidth
+      let x = left + Math.max(0, extra) / 2
+      for (let i = first; i < end; i++) {
+        if (i !== first)
+          x -= results[i].shift
+        results[i].offset = x - units[i].left
+        x += units[i].rubyWidth
+      }
+    }
+    first = end
+  }
   return results
 }

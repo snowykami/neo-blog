@@ -120,6 +120,7 @@
 }
 
 .lyric-line--duet .lyric-vocal {
+  padding-inline: 0 0.36em;
   margin-inline: auto 0;
 }
 
@@ -158,8 +159,8 @@
   backdrop-filter: blur(8px);
 }
 
-/* 极短右对齐/居中单字句宽小于胶囊时，收回到可安全放下的对齐端点避免溢出裁切 */
-.lyric-singer--clamp-end {
+/* 对唱胶囊随色条镜像到右侧 */
+.lyric-line--duet .lyric-singer {
   inset-inline-start: auto;
   inset-inline-end: 0;
   transform-origin: right bottom;
@@ -201,10 +202,12 @@
   white-space: nowrap;
 }
 
-/* 歌手提示竖条（参考 StarryPlayer）：统一定位在每句正文紧左侧，实心圆角，多人合唱为边界分明的纵向等分纯色段（聚光灯下由引擎让路淡出） */
+/* 歌手提示竖条（参考 StarryPlayer）：仅跟随正文首行，对唱镜像到右侧，实心圆角，多人合唱为边界分明的纵向等分纯色段（聚光灯下由引擎让路淡出） */
 .lyric-edge {
   position: absolute;
-  inset-block: 0.14em;
+  top: var(--lyric-edge-center, 0.5lh);
+  height: 0.85em;
+  transform: translateY(-50%);
   inset-inline-start: 0;
   width: 3px;
   border-radius: 999px;
@@ -214,18 +217,9 @@
   transition: opacity 0.35s ease-out;
 }
 
-.lyric-line--bg .lyric-edge {
-  width: 2.5px;
-}
-
-@media (min-width: 1024px) {
-  .lyric-edge {
-    width: 3.5px;
-  }
-
-  .lyric-line--bg .lyric-edge {
-    width: 2.75px;
-  }
+.lyric-line--duet .lyric-edge {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
 }
 
 .lyric-line--active .lyric-edge {
@@ -624,15 +618,6 @@
   max-width: 9rem;
 }
 
-.lyric-player--compact .lyric-edge {
-  inset-block: 0.12em;
-  width: 3px;
-}
-
-.lyric-player--compact .lyric-line--bg .lyric-edge {
-  width: 2.25px;
-}
-
 .lyric-player--compact .lyric-extra {
   margin-top: 0.125rem;
 }
@@ -719,15 +704,6 @@
 .lyric-player--strip .lyric-vocal {
   flex: none;
   max-width: none;
-}
-
-.lyric-player--strip .lyric-edge {
-  width: 2.5px;
-  inset-block: 0.16em;
-}
-
-.lyric-player--strip .lyric-line--bg .lyric-edge {
-  width: 2px;
 }
 
 .lyric-player--strip .lyric-main {

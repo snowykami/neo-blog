@@ -36,7 +36,7 @@ import { detectClientSongDisplayLang, toggleLyricTranslationSelection } from '@/
 import { trainOf } from '@/lib/lyrics/rhythm/model'
 import { basePeriodOf, getRhythmParams } from '@/lib/lyrics/rhythm/params'
 import { rhythmModelFor, subscribeRhythm } from '@/lib/lyrics/rhythm/source'
-import { rubyText } from '@/lib/lyrics/ruby-layout'
+import { romanJoins, rubyText } from '@/lib/lyrics/ruby-layout'
 import { formatDisplayArtists, formatInlineSongTitle, formatTitleAliases } from '@/lib/lyrics/song-meta-format'
 import { buildTimeline, getLineTextAt } from '@/lib/lyrics/timeline'
 import { formatMusicCoverUrl } from '@/utils/common/image'
@@ -234,6 +234,7 @@ function serializeLyrics(lyrics: ResolvedLyrics) {
       secondary_translation: line.secondaryTranslation ?? null,
       romanization: line.romanization ?? null,
       romanization_words: romanizationWords,
+      roman_joins: [...romanJoins(line.words.map(w => w.text), romanizationWords, lyrics.lang)],
       mood_hex: line.mood ? MOOD_GLOW[line.mood] : null,
       scene: !line.isBackground ? (line.scene ?? null) : null,
       scene_color_hex: !line.isBackground && line.sceneColor ? LYRIC_COLORS[line.sceneColor] : null,
@@ -428,6 +429,7 @@ export function DesktopIslandBridge() {
     currentIndex,
     currentTrack,
     isPlaying,
+    buffering,
     playMode,
     duration: playbackDurationSec,
     playlistComplete,
@@ -1414,7 +1416,7 @@ export function DesktopIslandBridge() {
     extraPositionMs?: number,
   ) => {
     const audio = actions.getAudio()
-    const audioPlayingConfirmed = Boolean(audio && !audio.paused && !audio.ended && audio.readyState >= 2)
+    const audioPlayingConfirmed = Boolean(!buffering && audio && !audio.paused && !audio.ended && audio.readyState >= 2)
     if (audioPlayingConfirmed && adoptedPosFallbackSecRef.current)
       adoptedPosFallbackSecRef.current = null
     const audioDurationSec = audio && Number.isFinite(audio.duration) && audio.duration > 0
@@ -1444,6 +1446,7 @@ export function DesktopIslandBridge() {
       show_playing: showPlaying,
       is_playing: isPlaying,
       audio_playing: audioPlayingConfirmed,
+      buffering: Boolean(buffering),
       pending_step: pendingStep ?? null,
       track_id: currentTrack?.id ?? null,
       lyric_status: lyricStatus,
@@ -1496,6 +1499,7 @@ export function DesktopIslandBridge() {
     hasPlayed,
     isMuted,
     isPlaying,
+    buffering,
     lyricPronunciationsGenerating,
     lyricSourcesPending,
     lyricStatus,

@@ -52,6 +52,15 @@ export function MusicBackground({ cover, contained = false, imageClassName, morp
               />
             )
       )}
+      {compactBlurBuffer && cover && (
+        <div
+          key={cover}
+          className="absolute inset-0 animate-in duration-1000 fade-in"
+          style={{
+            background: 'radial-gradient(ellipse at 78% 24%, color-mix(in srgb, var(--lyric-accent, transparent) 32%, transparent), transparent 65%), linear-gradient(155deg, #39588144, transparent 48%, #10132599)',
+          }}
+        />
+      )}
       <div className="absolute inset-0 bg-black/50" />
     </div>
   )

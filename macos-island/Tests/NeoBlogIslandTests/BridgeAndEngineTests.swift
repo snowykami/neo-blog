@@ -2948,6 +2948,8 @@ struct BridgeAndEngineTests {
 
         #expect(RomanizationAligner.isIntraWordJoin(prevText: "whi", curText: "s") == true)
         #expect(RomanizationAligner.isIntraWordJoin(prevText: "The ", curText: "whi") == false)
+        #expect(RomanizationAligner.isIntraWordJoin(prevText: "か", curText: "？"))
+        #expect(RomanizationAligner.isIntraWordJoin(prevText: "？", curText: "」"))
         #expect(RomanizationAligner.isIntraWordJoin(prevText: "五", curText: "陵") == false)
     }
 

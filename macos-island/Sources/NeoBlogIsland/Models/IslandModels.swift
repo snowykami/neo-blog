@@ -487,6 +487,7 @@ struct LyricLinePayload: Codable, Equatable, Sendable {
     let secondaryTranslation: String?
     let romanization: String?
     let romanizationWords: [LyricRomanWordPayload]
+    let romanJoins: Set<Int>
     let moodHex: String?
     let scene: String?
     let sceneColorHex: String?
@@ -502,6 +503,7 @@ struct LyricLinePayload: Codable, Equatable, Sendable {
         case start, end, align, owner, translation, romanization, words, emphasis, scene
         case secondaryTranslation = "secondary_translation"
         case romanizationWords = "romanization_words"
+        case romanJoins = "roman_joins"
         case isDuet = "is_duet"
         case isBackground = "is_background"
         case paragraphStart = "paragraph_start"
@@ -558,6 +560,7 @@ struct LyricLinePayload: Codable, Equatable, Sendable {
         self.secondaryTranslation = secondaryTranslation
         self.romanization = romanization
         self.romanizationWords = romanizationWords
+        self.romanJoins = []
         self.moodHex = moodHex
         self.scene = scene
         self.sceneColorHex = sceneColorHex
@@ -586,6 +589,7 @@ struct LyricLinePayload: Codable, Equatable, Sendable {
         translation = try c.decodeIfPresent(String.self, forKey: .translation)
         secondaryTranslation = try c.decodeIfPresent(String.self, forKey: .secondaryTranslation)
         romanization = try c.decodeIfPresent(String.self, forKey: .romanization)
+        romanJoins = try c.decodeIfPresent(Set<Int>.self, forKey: .romanJoins) ?? []
         romanizationWords = try c.decodeIfPresent([LyricRomanWordPayload].self, forKey: .romanizationWords) ?? []
         moodHex = try c.decodeIfPresent(String.self, forKey: .moodHex)
         scene = try c.decodeIfPresent(String.self, forKey: .scene)
@@ -1020,6 +1024,7 @@ struct WebStateMessage: Codable {
     let showPlaying: Bool
     let isPlaying: Bool
     let audioPlaying: Bool?
+    let buffering: Bool?
     let pendingStep: Int?
     let trackId: Int?
     let lyricStatus: String
@@ -1044,6 +1049,7 @@ struct WebStateMessage: Codable {
         case showPlaying = "show_playing"
         case isPlaying = "is_playing"
         case audioPlaying = "audio_playing"
+        case buffering
         case pendingStep = "pending_step"
         case trackId = "track_id"
         case lyricStatus = "lyric_status"
@@ -1066,6 +1072,7 @@ struct WebStateMessage: Codable {
         showPlaying = try c.decode(Bool.self, forKey: .showPlaying)
         isPlaying = try c.decode(Bool.self, forKey: .isPlaying)
         audioPlaying = try c.decodeIfPresent(Bool.self, forKey: .audioPlaying)
+        buffering = try c.decodeIfPresent(Bool.self, forKey: .buffering)
         pendingStep = try c.decodeIfPresent(Int.self, forKey: .pendingStep)
         trackId = try c.decodeIfPresent(Int.self, forKey: .trackId)
         lyricStatus = try c.decodeIfPresent(String.self, forKey: .lyricStatus) ?? "ready"

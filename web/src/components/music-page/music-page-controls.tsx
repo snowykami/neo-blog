@@ -118,12 +118,17 @@ function ProgressRow() {
   const t = useTranslations('MusicPage')
   const { duration, currentTrack } = useMusicPlayback()
   const { seek } = useMusicActions()
+  const { lyrics } = useMusicLyrics()
   const chorus = useSongChorus(currentTrack?.id ?? null)
   const currentTime = useMusicClock()
   const [dragPercent, setDragPercent] = useState<number | null>(null)
   const total = duration && Number.isFinite(duration) ? duration : 0
   const shownSeconds = total > 0 && dragPercent != null ? (dragPercent / 100) * total : currentTime
   const value = dragPercent ?? (total > 0 ? Math.min(100, (currentTime / total) * 100) : 0)
+  const preview = dragPercent == null
+    ? null
+    : lyrics.lines.findLast(line =>
+        !line.isBackground && line.start <= shownSeconds * 1000 && line.end > shownSeconds * 1000)
   const shownTime = formatDurationMMSS(Math.floor(shownSeconds))
   const totalTime = total > 0 ? formatDurationMMSS(Math.floor(total)) : '--:--'
   const marks = useMemo(() => total > 0
@@ -131,8 +136,15 @@ function ProgressRow() {
     : [], [chorus, total])
 
   return (
-    <div className="grid gap-1.5">
+    <div className="relative grid gap-1.5">
+      {dragPercent != null && (
+        <div className="pointer-events-none absolute bottom-full z-30 mb-4 w-fit max-w-[min(80%,24rem)] rounded-xl border border-white/15 bg-neutral-950/90 px-4 py-2 text-center text-sm text-white shadow-lg" style={{ left: `${dragPercent}%`, transform: `translateX(-${dragPercent}%)` }}>
+          <div className="line-clamp-2 break-words">{preview && getLyricLineText(preview)}</div>
+          <div className="text-xs text-white/75 tabular-nums">{shownTime}</div>
+        </div>
+      )}
       <ProgressControl
+        onCancel={() => setDragPercent(null)}
         value={value}
         disabled={total <= 0}
         step={2}
@@ -1415,7 +1427,7 @@ export function MusicPageControls({ onOpenPlaylist, playlistSlot, compact = fals
   const { user } = useAuth()
   const { siteInfo } = useSiteInfo()
   const admin = user ? checkIsAdmin({ user }) : false
-  const { isPlaying, pendingStep, playMode, currentTrack } = useMusicPlayback()
+  const { buffering, isPlaying, pendingStep, playMode, currentTrack } = useMusicPlayback()
   const {
     canToggleTranslation,
     lyricTranslationsGenerating,
@@ -1447,23 +1459,26 @@ export function MusicPageControls({ onOpenPlaylist, playlistSlot, compact = fals
 
   return (
     <div className={cn('grid', compact ? 'gap-2' : 'gap-4', className)}>
-      <ProgressRow />
+      <ProgressRow key={currentTrack?.id} />
       <div className={cn('flex items-center', compact ? 'justify-between' : 'justify-center gap-3 sm:gap-5')}>
         <IconButton icon={PLAY_MODE_ICONS[playMode]} label={playerT(`play_mode_${playMode}`)} onClick={() => setPlayMode(getNextPlayMode(playMode))} />
         <IconButton icon={SkipBackIcon} label={playerT('previous')} onClick={prev} busy={pendingStep === -1} iconClassName={cn(compact ? 'size-5' : 'size-7', 'fill-current')} />
         <button
           type="button"
           aria-label={playerT(isPlaying ? 'pause' : 'play')}
-          title={playerT(isPlaying ? 'pause' : 'play')}
+          aria-busy={buffering}
+          title={buffering ? t('waiting_audio') : playerT(isPlaying ? 'pause' : 'play')}
           onClick={togglePlay}
           className={cn(
             'inline-flex items-center justify-center rounded-full bg-white text-neutral-900 shadow-lg transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent focus-visible:outline-none active:scale-95',
             compact ? 'size-11' : 'size-16',
           )}
         >
-          {isPlaying
-            ? <PauseIcon aria-hidden className={cn(compact ? 'size-5' : 'size-7', 'fill-current')} />
-            : <PlayIcon aria-hidden className={cn(compact ? 'size-5' : 'size-7', 'translate-x-0.5 fill-current')} />}
+          {buffering
+            ? <Loader2Icon aria-label={t('waiting_audio')} className="size-6 motion-safe:animate-spin" />
+            : isPlaying
+              ? <PauseIcon aria-hidden className={cn(compact ? 'size-5' : 'size-7', 'fill-current')} />
+              : <PlayIcon aria-hidden className={cn(compact ? 'size-5' : 'size-7', 'translate-x-0.5 fill-current')} />}
         </button>
         <IconButton icon={SkipForwardIcon} label={playerT('next')} onClick={next} busy={pendingStep === 1} iconClassName={cn(compact ? 'size-5' : 'size-7', 'fill-current')} />
         {playlistSlot ?? <IconButton icon={ListMusicIcon} label={t('open_playlist')} onClick={() => onOpenPlaylist?.()} />}

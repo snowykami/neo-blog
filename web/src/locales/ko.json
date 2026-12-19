@@ -5507,6 +5507,12 @@
     "card_scan": "QR 코드로 전체 글 읽기"
   },
   "MusicPage": {
+    "waiting_audio": "버퍼링 중…",
+    "line_play": "이 가사부터 재생",
+    "line_copy": "원문 복사",
+    "line_bilingual": "원문과 번역 복사",
+    "line_copied": "복사했습니다",
+    "line_failed": "복사 실패",
     "back": "뒤로",
     "show_lyrics": "가사",
     "show_cover": "커버",

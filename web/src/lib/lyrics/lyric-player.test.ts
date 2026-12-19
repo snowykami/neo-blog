@@ -9,19 +9,19 @@ import { mainLineStepIntervalMs } from './timeline'
 const base = { inactiveAlpha: 0.35, blurFactor: 1, noBlur: false, spot: 0, spotted: false }
 
 describe('歌词行的不透明度与模糊（8.5、7.2k）', () => {
-  it('按非对称行距模糊：焦点与在唱行清晰，已唱行 3px，待唱行递增上限 4px，悬停解除模糊', () => {
+  it('按行距柔化，前后邻行保持相同模糊，悬停解除模糊', () => {
     expect(lineAppearance({ ...base, active: true, distance: 0 })).toEqual({ alpha: 1, blur: 0 })
     // 重叠的对唱、背景和声：不是焦点但正在唱
     expect(lineAppearance({ ...base, active: true, distance: 1 })).toEqual({ alpha: 1, blur: 0 })
-    // 待唱行递增（上限 4px）
-    expect(lineAppearance({ ...base, active: false, distance: 1 })).toEqual({ alpha: 0.35, blur: 2 })
-    expect(lineAppearance({ ...base, active: false, distance: 2 })).toEqual({ alpha: 0.35, blur: 3 })
-    expect(lineAppearance({ ...base, active: false, distance: 9 }).blur).toBe(4)
-    expect(lineAppearance({ ...base, active: false, distance: 2, blurFactor: 0.5 }).blur).toBe(1.5)
-    // 已唱行统一温和模糊 3px（窄视口或紧凑模式按 blurFactor 缩放）
-    expect(lineAppearance({ ...base, active: false, past: true, distance: 1 })).toEqual({ alpha: 0.35, blur: 3 })
-    expect(lineAppearance({ ...base, active: false, past: true, distance: 8 })).toEqual({ alpha: 0.35, blur: 3 })
-    expect(lineAppearance({ ...base, active: false, past: true, distance: 1, blurFactor: 0.5 }).blur).toBe(1.5)
+    // 待唱行递增（上限 2.4px）
+    expect(lineAppearance({ ...base, active: false, distance: 1 })).toEqual({ alpha: 0.35, blur: 0.85 })
+    expect(lineAppearance({ ...base, active: false, distance: 2 })).toEqual({ alpha: 0.35, blur: 1.45 })
+    expect(lineAppearance({ ...base, active: false, distance: 9 }).blur).toBe(2.4)
+    expect(lineAppearance({ ...base, active: false, distance: 2, blurFactor: 0.5 }).blur).toBe(0.725)
+    // 已唱行按相同距离柔化（窄视口或紧凑模式按 blurFactor 缩放）
+    expect(lineAppearance({ ...base, active: false, past: true, distance: 1 })).toEqual({ alpha: 0.35, blur: 0.85 })
+    expect(lineAppearance({ ...base, active: false, past: true, distance: 8 })).toEqual({ alpha: 0.35, blur: 2.4 })
+    expect(lineAppearance({ ...base, active: false, past: true, distance: 1, blurFactor: 0.5 }).blur).toBe(0.425)
     // 鼠标悬停行解除模糊
     expect(lineAppearance({ ...base, active: false, hovered: true, distance: 3 }).blur).toBe(0)
   })
@@ -34,11 +34,11 @@ describe('歌词行的不透明度与模糊（8.5、7.2k）', () => {
     expect(lineAppearance({ ...spot, active: false, distance: 0 })).toEqual({ alpha: 0.35, blur: 0 })
     // 不在唱的行：变淡到 0.24，模糊至少 2.5px
     expect(lineAppearance({ ...spot, active: false, distance: 1 })).toEqual({ alpha: 0.24, blur: 2.5 })
-    expect(lineAppearance({ ...spot, active: false, distance: 4 })).toEqual({ alpha: 0.24, blur: 4 })
+    expect(lineAppearance({ ...spot, active: false, distance: 4 })).toEqual({ alpha: 0.24, blur: 2.5 })
     // 强度一半时按比例过渡
     const half = lineAppearance({ ...base, spot: 0.5, active: false, distance: 1 })
     expect(half.alpha).toBeCloseTo(0.295)
-    expect(half.blur).toBe(2)
+    expect(half.blur).toBe(1.25)
   })
 
   it('减少动态效果或手动滚动时不模糊', () => {
@@ -372,7 +372,7 @@ describe('振假名渲染与 HDR 跨行平滑退场', () => {
     ctx.cleanup()
   })
 
-  it('多演唱者（对齐 StarryPlayer）：待唱起手预标、演唱中胶囊逐行跟随当前行、全左置实心竖条及聚光灯让路', () => {
+  it('多演唱者（对齐 StarryPlayer）：待唱起手预标、演唱中胶囊逐行跟随当前行、对唱镜像实心竖条及聚光灯让路', () => {
     const namedMulti: ResolvedLyrics = {
       source: 'ttml-amll',
       wordTimed: true,
@@ -533,7 +533,58 @@ describe('振假名渲染与 HDR 跨行平滑退场', () => {
     quartetCtx.cleanup()
   })
 
-  it('cSS 级联与纵向滚动对齐：.lyric-line 保持绝对定位（不叠加文档流高度），竖条紧贴文字左侧、胶囊激活态保持中性样式且留白平滑不偏心', () => {
+  it('长曲切换译名、拖至末尾再返回时复用原来的逐字节点', () => {
+    const lyrics: ResolvedLyrics = {
+      source: 'ttml-amll',
+      wordTimed: true,
+      instrumental: false,
+      agents: { a: { id: 'a', name: '甲', color: 'sky' } },
+      lines: Array.from({ length: 100 }, (_, i) => ({
+        start: i * 1000,
+        end: i * 1000 + 900,
+        isDuet: false,
+        isBackground: false,
+        agent: 'a',
+        words: [{ text: String(i), start: i * 1000, end: i * 1000 + 900 }],
+      })),
+    }
+    const ctx = mountPlayer(lyrics, { itemHeight: 60 })
+    try {
+      const lines = ctx.container.querySelectorAll('.lyric-line')
+      const first = lines[0].querySelector('.lyric-word')
+      ctx.step(0.1, 16)
+      expect(lines[99].querySelector('.lyric-word')).toBeNull()
+      ctx.player.setLyrics({ ...lyrics, agents: { a: { id: 'a', name: '甲 (A)', color: 'sky' } } })
+      ctx.step(99.1, 16)
+      expect(lines[99].querySelector('.lyric-word')?.textContent).toBe('99')
+      expect(lines[99].querySelector('.lyric-singer__label')?.textContent).toBe('甲 (A)')
+      ctx.step(0.1, 16)
+      expect(lines[0].querySelector('.lyric-word')).toBe(first)
+      expect(first?.isConnected).toBe(true)
+    }
+    finally {
+      ctx.cleanup()
+    }
+  })
+
+  it('独立的问号和闭引号跟随前一个字换行', () => {
+    const ctx = mountPlayer({
+      source: 'ttml-amll',
+      wordTimed: true,
+      instrumental: false,
+      lines: [{
+        start: 0,
+        end: 1000,
+        isDuet: false,
+        isBackground: false,
+        words: ['す', 'か', '？', '」'].map((text, i) => ({ text, start: i * 250, end: (i + 1) * 250 })),
+      }],
+    })
+    expect(ctx.container.querySelector('.lyric-word-group')?.textContent).toBe('か？」')
+    ctx.cleanup()
+  })
+
+  it('cSS 级联与纵向滚动对齐：.lyric-line 保持绝对定位（不叠加文档流高度），竖条紧贴正文首行、胶囊激活态保持中性样式且留白平滑不偏心', () => {
     const cssText = readFileSync(resolve(__dirname, 'lyric-player.css'), 'utf8')
     expect(cssText).not.toMatch(/\.lyric-line--active\s+\.lyric-singer/)
     const styleEl = document.createElement('style')
@@ -580,15 +631,18 @@ describe('振假名渲染与 HDR 跨行平滑退场', () => {
       expect(getComputedStyle(lineEls[2]).width).toBe('85%')
       expect(getComputedStyle(lineEls[2]).boxSizing).toBe('border-box')
 
-      // 所有声部竖条统一放在紧贴正文左侧；默认胶囊水平原点统一对齐竖条起点 (left bottom)
+      expect(cssText).toMatch(/\.lyric-edge\s*\{[^}]*height: 0\.85em/)
+      // 对唱行镜像竖条与胶囊，其余行在左侧
       for (const lineEl of [lineEls[0], lineEls[1], lineEls[2]]) {
         const edgeCs = getComputedStyle(lineEl.querySelector<HTMLElement>('.lyric-edge')!)
-        expect(['0', '0px']).toContain(edgeCs.insetInlineStart)
+        const right = lineEl.classList.contains('lyric-line--duet')
+        expect(['0', '0px']).toContain(right ? edgeCs.insetInlineEnd : edgeCs.insetInlineStart)
+        expect(edgeCs.width).toBe('3px')
         const pill = lineEl.querySelector<HTMLElement>('.lyric-singer')!
         Object.defineProperty(pill, 'offsetHeight', { value: 20, configurable: true })
         expect(getComputedStyle(pill).display).toBe('flex')
         expect(getComputedStyle(pill).position).toBe('absolute')
-        expect(getComputedStyle(pill).transformOrigin).toBe('left bottom')
+        expect(getComputedStyle(pill).transformOrigin).toBe(right ? 'right bottom' : 'left bottom')
       }
       for (const lineEl of lineEls.slice(3))
         Object.defineProperty(lineEl.querySelector<HTMLElement>('.lyric-singer')!, 'offsetHeight', { value: 20, configurable: true })
@@ -604,7 +658,7 @@ describe('振假名渲染与 HDR 跨行平滑退场', () => {
       expect(yOf(lineEls[5]) - yOf(lineEls[4])).toBeCloseTo(52 + 26, 1)
       expect(yOf(lineEls[6]) - yOf(lineEls[5])).toBeCloseTo(52, 1)
 
-      // 极短对唱/合唱句（胶囊宽 > 文字包裹宽）自动切入防溢出钳制类，长句解除钳制并重新对齐竖条起点
+      // 极短合唱句的胶囊宽于正文时居中，避免裁切
       Object.defineProperty(lineEls[1].querySelector<HTMLElement>('.lyric-vocal')!, 'offsetWidth', { value: 40, configurable: true })
       Object.defineProperty(lineEls[1].querySelector<HTMLElement>('.lyric-singer')!, 'offsetWidth', { value: 110, configurable: true })
       Object.defineProperty(lineEls[2].querySelector<HTMLElement>('.lyric-vocal')!, 'offsetWidth', { value: 48, configurable: true })
@@ -613,8 +667,6 @@ describe('振假名渲染与 HDR 跨行平滑退场', () => {
       Object.defineProperty(lineEls[0].querySelector<HTMLElement>('.lyric-singer')!, 'offsetWidth', { value: 110, configurable: true })
       ctx.player.setDisplay({ showTranslation: false, showRomanization: false, footerText: '', togetherLabel: '合唱', effects: true, hdr: false })
       ctx.step(5.2, 32)
-      expect(lineEls[0].querySelector('.lyric-singer')!.classList.contains('lyric-singer--clamp-end')).toBe(false)
-      expect(lineEls[1].querySelector('.lyric-singer')!.classList.contains('lyric-singer--clamp-end')).toBe(true)
       expect(lineEls[2].querySelector('.lyric-singer')!.classList.contains('lyric-singer--clamp-center')).toBe(true)
     }
     finally {

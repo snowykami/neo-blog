@@ -5507,6 +5507,12 @@
     "card_scan": "QR コードで全文を読む"
   },
   "MusicPage": {
+    "waiting_audio": "読み込み中…",
+    "line_play": "この行から再生",
+    "line_copy": "原文をコピー",
+    "line_bilingual": "原文と翻訳をコピー",
+    "line_copied": "コピーしました",
+    "line_failed": "コピーできませんでした",
     "back": "戻る",
     "show_lyrics": "歌詞",
     "show_cover": "ジャケット",
