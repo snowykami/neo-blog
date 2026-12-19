@@ -229,9 +229,10 @@ describe('musicIsland 按需加载', () => {
       flushSync(() => {
         audio!.dispatchEvent(new Event('play'))
       })
-      await new Promise(resolve => setTimeout(resolve, 60))
-      expect(compactFactory).toHaveBeenCalledTimes(1)
-      expect(miniPlayerFactory).toHaveBeenCalledTimes(1)
+      await vi.waitFor(() => {
+        expect(compactFactory).toHaveBeenCalledTimes(1)
+        expect(miniPlayerFactory).toHaveBeenCalledTimes(1)
+      })
     }
     finally {
       flushSync(() => root.unmount())

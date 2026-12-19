@@ -322,7 +322,7 @@ describe('friend-card 技术栈展示与双端悬浮窗', () => {
     // 正文流内不渲染第 3 行日期，避免不同卡片行高不一致或污染外部爬虫节点
     expect(linkEl.querySelector('time')).toBeNull()
     // 默认模式下提供悬停渐显的紧凑日期微胶囊
-    expect(container.querySelector('.friend-card-hover-date')?.textContent).toBe('更新 2025-03')
+    expect(container.querySelector('.friend-card-hover-date')?.textContent).toBe('2025-03 更新')
 
     // 即使 techStack 为空，只要存在 lastPostAt 也会渲染 ⓘ 按钮以供桌面/移动端查看完整日期
     const infoBtn = container.querySelector('button[aria-label*="Alice 博客"]') as HTMLButtonElement
@@ -357,7 +357,7 @@ describe('friend-card 技术栈展示与双端悬浮窗', () => {
     })
     expect(container.querySelector('.friend-card-adaptive')?.className).toContain('h-[80px]')
     expect(container.querySelector('.friend-card-hover-date')).toBeNull()
-    expect(container.querySelector('.friend-card-meta time')?.textContent).toBe('更新 2025-03')
+    expect(container.querySelector('.friend-card-meta time')?.textContent).toBe('2025-03 更新')
 
     await act(async () => {
       root.unmount()
