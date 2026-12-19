@@ -17,6 +17,15 @@ import { cn } from '@/lib/utils'
 import { lyricSourceLabel } from './lyric-source-badge'
 import '@/lib/lyrics/lyric-player.css'
 
+interface MusicLyricStageProps {
+  className?: string
+  compact?: boolean
+  strip?: boolean
+  themed?: boolean
+  stagePush?: number
+  paused?: boolean
+}
+
 /**
  * 播放器页的歌词舞台：歌词引擎（lib/lyrics/lyric-player.ts）的 React 包装。
  * 只负责创建 / 销毁引擎，并在歌词、显示选项、播放状态与进度变化时通知它；逐帧动画全部在引擎内完成，不触发 React 渲染。
@@ -27,11 +36,18 @@ import '@/lib/lyrics/lyric-player.css'
  * 读者开着 HDR 高光且屏幕支持 HDR 时，正在唱的歌词亮过 SDR 白（themed 时不启用，见 LyricPlayerDisplay.hdr）；
  * paused 时引擎停在此刻的画面、不再逐帧运行，恢复时直接跳到此刻的进度（见 LyricPlayer.setPaused）
  */
-export function MusicLyricStage({ className, compact = false, strip = false, themed = false, stagePush, paused = false }: { className?: string, compact?: boolean, strip?: boolean, themed?: boolean, stagePush?: number, paused?: boolean }) {
+export function MusicLyricStage(props: MusicLyricStageProps) {
+  const music = useMusic()
+  // 切歌时菜单和引擎一起重挂。命中预取缓存时 hasLines 一直为 true，单独重挂菜单会让引擎留在旧容器上。
+  // 单行条没有菜单，可以继续复用引擎。
+  return <TrackLyricStage key={props.strip ? 'strip' : music.currentTrack?.id} {...props} music={music} />
+}
+
+function TrackLyricStage({ music, className, compact = false, strip = false, themed = false, stagePush, paused = false }: MusicLyricStageProps & { music: ReturnType<typeof useMusic> }) {
   const t = useTranslations('MusicPlayer')
   const pageT = useTranslations('MusicPage')
   const hdr = useHdrEnabled() && !themed
-  const { lyrics, lyricStatus, showTranslation, showRomaji, showLyricEffects, isPlaying, buffering, getAudio, seek, play, refreshLyrics, lyricSourcesPending, currentTrack } = useMusic()
+  const { lyrics, lyricStatus, showTranslation, showRomaji, showLyricEffects, isPlaying, buffering, getAudio, seek, play, refreshLyrics, lyricSourcesPending, currentTrack } = music
   const [selected, setSelected] = useState<(typeof lyrics.lines)[number]>()
   const selectLine = (target: EventTarget | null) => {
     const index = target instanceof Element ? target.closest<HTMLElement>('[data-line-index]')?.dataset.lineIndex : undefined
@@ -194,7 +210,6 @@ export function MusicLyricStage({ className, compact = false, strip = false, the
     return stage
   return (
     <ContextMenu
-      key={currentTrack?.id}
       onOpenChange={(open) => {
         if (!open)
           setSelected(undefined)
