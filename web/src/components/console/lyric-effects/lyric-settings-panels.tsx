@@ -1,6 +1,6 @@
 'use client'
 
-import type { AnnotationForm, UniqueLine } from '@/lib/lyrics/annotation-edit'
+import type { AnnotationForm, LyricRow } from '@/lib/lyrics/annotation-edit'
 import type { LyricSprite } from '@/lib/lyrics/types'
 import { Trash2Icon, XIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -43,7 +43,7 @@ function Swatch({ color }: { color: string }) {
 const ACCENT_PATTERN = /^#[0-9a-f]{6}$/i
 
 /** 全曲设置：字体、前奏导语、主题色与聚光灯的句子 */
-export function SongSettingsPanel({ unique }: { unique: UniqueLine[] }) {
+export function SongSettingsPanel({ rows }: { rows: LyricRow[] }) {
   const t = useTranslations('Console.lyric_effects')
   const optionT = useTranslations('LyricOptions')
   const { control, setValue, getValues } = useFormContext<AnnotationForm>()
@@ -135,7 +135,7 @@ export function SongSettingsPanel({ unique }: { unique: UniqueLine[] }) {
         <span className="text-sm font-medium">{t('spotlights', { count: spotlights.length, max: MAX_SPOTLIGHT_LINES })}</span>
         {spotlights.length === 0 && <p className="text-sm text-muted-foreground">{t('spotlight_empty')}</p>}
         {spotlights.map((lineIndex) => {
-          const text = unique.find(item => item.indices.includes(lineIndex))?.text ?? ''
+          const text = rows[lineIndex]?.text ?? ''
           return (
             <div key={lineIndex} className="flex items-center gap-2 text-sm">
               <span className="min-w-0 flex-1 truncate">{t('spotlight_item', { line: lineIndex + 1, text })}</span>
@@ -158,7 +158,7 @@ export function SongSettingsPanel({ unique }: { unique: UniqueLine[] }) {
 }
 
 /** 当前行的设置：情绪、副歌、副歌起点、粒子场景（含这首歌的自定义粒子）与颜色、聚光灯，以及这一行的特效列表 */
-export function LineSettingsPanel({ index, line, lyricLines, sprites = [] }: { index: number, line?: UniqueLine, lyricLines: string[], sprites?: LyricSprite[] }) {
+export function LineSettingsPanel({ index, line, lyricLines, sprites = [] }: { index: number, line?: LyricRow, lyricLines: string[], sprites?: LyricSprite[] }) {
   const t = useTranslations('Console.lyric_effects')
   const optionT = useTranslations('LyricOptions')
   const { control, setValue, getValues } = useFormContext<AnnotationForm>()
@@ -168,12 +168,12 @@ export function LineSettingsPanel({ index, line, lyricLines, sprites = [] }: { i
     return <Panel title={t('line_settings')}><p className="text-sm text-muted-foreground">{t('line_hint')}</p></Panel>
 
   // 这一句重复时每次出现单独选择（同一句不一定每次都放大）
-  const spotlightFull = line.indices.some(i => !spotlights.includes(i) && !canAddSpotlight(lyricLines, spotlights, i))
+  const spotlightFull = !spotlights.includes(index) && !canAddSpotlight(lyricLines, spotlights, index)
   return (
-    <Panel title={t('line_title', { index: line.indices[0] + 1 })}>
+    <Panel title={t('line_title', { index: index + 1 })}>
       <div className="grid gap-1">
         <p className="text-sm break-words">{line.text}</p>
-        {line.indices.length > 1 && <p className="text-xs text-muted-foreground">{t('line_repeat', { count: line.indices.length })}</p>}
+        {line.count > 1 && <p className="text-xs text-muted-foreground">{t('line_repeat', { occurrence: line.occurrence + 1, count: line.count })}</p>}
       </div>
       <FormField
         control={control}
@@ -205,19 +205,17 @@ export function LineSettingsPanel({ index, line, lyricLines, sprites = [] }: { i
             <span className="text-sm text-muted-foreground">{spotlightFull ? t('spotlight_full', { texts: MAX_SPOTLIGHTS, max: MAX_SPOTLIGHT_LINES }) : t('spotlight_hint')}</span>
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
-            {line.indices.map((lineIndex, occurrence) => (
-              <Label key={lineIndex} className="flex items-center gap-2 text-sm font-normal">
-                <Checkbox
-                  checked={spotlights.includes(lineIndex)}
-                  disabled={!canAddSpotlight(lyricLines, spotlights, lineIndex)}
-                  onCheckedChange={(checked) => {
-                    const current = getValues('spotlights').filter(item => item !== lineIndex)
-                    setValue('spotlights', checked === true ? [...current, lineIndex].sort((a, b) => a - b) : current, { shouldDirty: true })
-                  }}
-                />
-                {line.indices.length > 1 ? t('spotlight_occurrence', { occurrence: occurrence + 1, line: lineIndex + 1 }) : t('spotlight_single', { line: lineIndex + 1 })}
-              </Label>
-            ))}
+            <Label className="flex items-center gap-2 text-sm font-normal">
+              <Checkbox
+                checked={spotlights.includes(index)}
+                disabled={!canAddSpotlight(lyricLines, spotlights, index)}
+                onCheckedChange={(checked) => {
+                  const current = getValues('spotlights').filter(item => item !== index)
+                  setValue('spotlights', checked === true ? [...current, index].sort((a, b) => a - b) : current, { shouldDirty: true })
+                }}
+              />
+              {line.count > 1 ? t('spotlight_occurrence', { occurrence: line.occurrence + 1, line: index + 1 }) : t('spotlight_single', { line: index + 1 })}
+            </Label>
           </div>
         </div>
         <FormField

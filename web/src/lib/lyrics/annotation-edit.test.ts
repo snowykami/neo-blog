@@ -1,14 +1,14 @@
 import type { PhraseForm } from './annotation-edit'
 import type { ResolvedLyrics } from './types'
 import { describe, expect, it } from 'vitest'
-import { addPhrase, canAddSpotlight, fromAnnotationForm, lineSegments, phraseRanges, toAnnotationForm, trimSelection, uniqueLyricLines } from './annotation-edit'
+import { addPhrase, canAddSpotlight, fromAnnotationForm, lineSegments, lyricRows, phraseRanges, toAnnotationForm, trimSelection } from './annotation-edit'
 import { formatLyricOffset, shiftLyrics } from './offset'
 
 const swell: Omit<PhraseForm, 'text'> = { effect: 'swell', color: '', font: '', styles: [] }
 
 describe('歌词特效编辑器', () => {
-  it('按文本去重，记下每行在完整歌词中的行号', () => {
-    expect(uniqueLyricLines(['副歌', '主歌', '副歌'])).toEqual([{ text: '副歌', indices: [0, 2] }, { text: '主歌', indices: [1] }])
+  it('重复行保留原顺序，分别计数', () => {
+    expect(lyricRows(['副歌', '主歌', '副歌'])).toEqual([{ text: '副歌', occurrence: 0, count: 2 }, { text: '主歌', occurrence: 0, count: 1 }, { text: '副歌', occurrence: 1, count: 2 }])
   })
 
   it('短语在行内每次出现都演出；重叠时先出现的短语优先', () => {
@@ -28,6 +28,15 @@ describe('歌词特效编辑器', () => {
     expect(addPhrase(line, phrases, 5, 7, { ...swell, effect: 'shatter' }).map(p => [p.text, p.effect])).toEqual([['樱花', 'swell'], ['季节', 'shatter']])
   })
 
+  it('仅编辑第二次副歌，过滤空行后仍能按出现次序读回', () => {
+    const lines = ['回家吧', '回家吧']
+    const form = toAnnotationForm(lines, null)
+    form.lines[1].scene = 'rain'
+    const saved = fromAnnotationForm(lines, form)
+    expect(saved.lines).toEqual([{ text: '回家吧', occurrence: 1, scene: 'rain', phrases: [] }])
+    expect(toAnnotationForm(lines, saved).lines).toEqual(form.lines)
+  })
+
   it('表单与后端格式互转：聚光灯换算成行号（只选中的那几次），空字段与没有标注的行不保存', () => {
     const lines = ['樱花', '再见', '樱花']
     const form = toAnnotationForm(lines, {
@@ -41,14 +50,19 @@ describe('歌词特效编辑器', () => {
     // 只选了「樱花」的第 2 次出现（第 2 行），找不到的丢弃
     expect(form.spotlights).toEqual([2])
     expect(form.accent).toBe('#ffb37a')
-    expect(form.lines).toHaveLength(2)
+    expect(form.lines).toHaveLength(3)
+    expect(form.lines[2].scene).toBe('petals')
+    form.lines[2].scene = 'rain'
     expect(form.lines[0]).toMatchObject({ chorus: true, chorusStart: true, phrases: [{ text: '樱花', effect: 'glow', color: 'cherry-blossom', font: '', styles: [] }] })
     expect(fromAnnotationForm(lines, { ...form, intro: '  春天  ' })).toEqual({
       font: 'kai',
       intro: '春天',
       accent: '#ffb37a',
       spotlights: [{ text: '樱花', occurrence: 1 }],
-      lines: [{ text: '樱花', chorus: true, chorusStart: true, scene: 'petals', sceneLines: 4, phrases: [{ text: '樱花', effect: 'glow', color: 'cherry-blossom' }] }],
+      lines: [
+        { text: '樱花', occurrence: 0, chorus: true, chorusStart: true, scene: 'petals', sceneLines: 4, phrases: [{ text: '樱花', effect: 'glow', color: 'cherry-blossom' }] },
+        { text: '樱花', occurrence: 1, chorus: true, chorusStart: true, scene: 'rain', sceneLines: 4, phrases: [{ text: '樱花', effect: 'glow', color: 'cherry-blossom' }] },
+      ],
     })
     expect(fromAnnotationForm(lines, { ...form, accent: '', spotlights: [2, 0, 2, 9] })).toMatchObject({ accent: undefined, spotlights: [{ text: '樱花', occurrence: 0 }, { text: '樱花', occurrence: 1 }] })
   })

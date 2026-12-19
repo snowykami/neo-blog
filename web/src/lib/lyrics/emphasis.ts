@@ -21,6 +21,8 @@ export interface LyricAnnotationPhrase {
 
 export interface LyricAnnotationLine {
   text: string
+  /** 从 0 开始，旧版缺省时整首歌共用 */
+  occurrence?: number
   mood?: LyricMood
   chorus?: boolean
   chorusStart?: boolean
@@ -261,16 +263,41 @@ function mergeLyricAgents(
   return merged
 }
 
-/** 给逐字歌词加上全曲字体，并给每一行加上强调分组、情绪基调、副歌起点与粒子场景（含颜色主题）；标注按行文本（归一化后）匹配，同一文本的行共用一条标注 */
+/** 精确匹配原文与出现次序，旧版没有次序的标注沿用整句共享。 */
+export function annotationLookup(lines: LyricAnnotationLine[]) {
+  const byText = new Map<string, Map<number | undefined, LyricAnnotationLine>>()
+  for (const line of lines) {
+    const entries = byText.get(line.text) ?? new Map<number | undefined, LyricAnnotationLine>()
+    entries.set(line.occurrence, line)
+    byText.set(line.text, entries)
+  }
+  return (text: string, occurrence: number) => {
+    const entries = byText.get(text)
+    return entries?.get(occurrence) ?? entries?.get(undefined)
+  }
+}
+
+/** 逐字歌词按主唱行计数，背景人声不占用副歌的出现次序。 */
 export function applyEmphasis(lyrics: ResolvedLyrics, annotations?: LyricAnnotations | null): ResolvedLyrics {
   if (!lyrics.wordTimed || lyrics.lines.length === 0)
     return lyrics
   const agents = mergeLyricAgents(lyrics.agents, annotations?.singers)
-  const byText = new Map<string, LyricAnnotationLine>()
-  for (const line of annotations?.lines ?? []) {
-    const key = normalizeForMatch(line.text)
-    if (key && !byText.has(key))
-      byText.set(key, line)
+  const annotationsByLine = annotations?.lines ?? []
+  const lookup = annotationLookup(annotationsByLine)
+  const counts = new Map<string, number>()
+  // 时间轴和标注的标点、空白可能不同。优先对齐原文，避免归一化后串到另一句。
+  const texts = lyrics.lines.map(line => line.words.map(word => word.text).join('').trim())
+  const originals = new Set(texts)
+  const annotatedTexts = new Set(annotationsByLine.map(line => line.text))
+  const aliases = new Map<string, string>()
+  const legacy = new Map<string, LyricAnnotationLine>()
+  for (const line of annotationsByLine) {
+    const { text } = line
+    const key = normalizeForMatch(text)
+    if (line.occurrence == null && key && !legacy.has(key))
+      legacy.set(key, line)
+    if (key && !aliases.has(key))
+      aliases.set(key, text)
   }
   // 全曲节奏不再随标注变化：动效的快慢只由节拍决定（见 rhythm/effects.ts 的 rhythmContext）
   return {
@@ -284,8 +311,15 @@ export function applyEmphasis(lyrics: ResolvedLyrics, annotations?: LyricAnnotat
     accent: annotations?.accent,
     sprites: annotations?.sprites?.length ? Object.fromEntries(annotations.sprites.map(sprite => [sprite.name, sprite])) : undefined,
     ...(agents ? { agents } : {}),
-    lines: lyrics.lines.map((line) => {
-      const annotation = byText.get(normalizeForMatch(line.words.map(word => word.text).join(''))) ?? null
+    lines: lyrics.lines.map((line, index) => {
+      const text = texts[index]
+      const key = normalizeForMatch(text)
+      const alias = aliases.get(key)
+      const source = alias && !originals.has(alias) && !annotatedTexts.has(text) ? alias : text
+      const occurrence = counts.get(source) ?? 0
+      if (!line.isBackground)
+        counts.set(source, occurrence + 1)
+      const annotation = lookup(source, line.isBackground ? -1 : occurrence) ?? legacy.get(key) ?? null
       const emphasis = lineEmphasis(line, annotation)
       return { ...line, emphasis: emphasis.length > 0 ? emphasis : undefined, mood: annotation?.mood, scene: annotation?.scene, sceneColor: annotation?.scene ? annotation.sceneColor : undefined, sceneLines: annotation?.scene ? annotation.sceneLines : undefined, chorusStart: annotation?.chorusStart }
     }),

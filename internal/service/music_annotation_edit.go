@@ -267,7 +267,7 @@ func (a *lyricAnnotationService) running(key string) bool {
 	return running
 }
 
-// sanitizeEditedLyricAnnotations 校验手动编辑的标注：行必须是歌词中的原文（同一文本只能有一条），短语必须是该行的连续片段且不重复，
+// sanitizeEditedLyricAnnotations 校验手动编辑的标注：行必须是歌词中的原文（同一次出现只能有一条，旧版共用标注不能与分次标注混用），短语必须是该行的连续片段且不重复，
 // 情绪、特效、颜色、字体、字形与场景（内置场景或这首歌已有的自定义粒子）只能取允许的值，导语不超过上限，聚光灯必须指向存在的行；不合法时返回 false（不做静默修正，
 // 让管理员看到保存失败）。与模型输出的校验不同，手动编辑不限制特殊特效与场景的数量
 func sanitizeEditedLyricAnnotations(lines []string, req *dto.MusicLyricAnnotationsEditReq, sprites []dto.MusicLyricSprite) (lyricAnnotationData, bool) {
@@ -309,13 +309,25 @@ func sanitizeEditedLyricAnnotations(lines []string, req *dto.MusicLyricAnnotatio
 	if len(spotTexts) > lyricAnnotationMaxSpotlights {
 		return data, false
 	}
-	seen := map[string]bool{}
+	seen := map[string]map[int]bool{}
 	for _, item := range req.Lines {
-		if counts[item.Text] == 0 || seen[item.Text] || len(item.Phrases) > lyricAnnotationEditMaxPerLine {
+		occurrence := -1
+		if item.Occurrence != nil {
+			occurrence = *item.Occurrence
+			if occurrence < 0 || occurrence >= counts[item.Text] {
+				return data, false
+			}
+		}
+		used := seen[item.Text]
+		if counts[item.Text] == 0 || used[-1] || used[occurrence] || (occurrence == -1 && len(used) > 0) || len(item.Phrases) > lyricAnnotationEditMaxPerLine {
 			return data, false
 		}
-		seen[item.Text] = true
-		line := dto.MusicLyricAnnotationLine{Text: item.Text, Chorus: item.Chorus || item.ChorusStart, ChorusStart: item.ChorusStart, Phrases: []dto.MusicLyricAnnotationPhrase{}}
+		if used == nil {
+			used = map[int]bool{}
+			seen[item.Text] = used
+		}
+		used[occurrence] = true
+		line := dto.MusicLyricAnnotationLine{Occurrence: item.Occurrence, Text: item.Text, Chorus: item.Chorus || item.ChorusStart, ChorusStart: item.ChorusStart, Phrases: []dto.MusicLyricAnnotationPhrase{}}
 		if item.Mood != "" && !lyricAnnotationMoods[item.Mood] {
 			return data, false
 		}

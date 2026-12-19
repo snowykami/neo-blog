@@ -233,3 +233,34 @@ func TestSaveLyricAnnotationsPreservesSingers(t *testing.T) {
 		t.Fatalf("singers after edit = %+v, want %+v", saved.Annotation.Singers, singers)
 	}
 }
+
+func TestEditRepeatedLyricOccurrences(t *testing.T) {
+	lines := []string{"回家吧", "回家吧"}
+	check := func(first, second *int, valid bool) {
+		t.Helper()
+		req := &dto.MusicLyricAnnotationsEditReq{Lines: []dto.MusicLyricAnnotationLine{
+			{Text: lines[0], Occurrence: first, Scene: "rain"},
+			{Text: lines[1], Occurrence: second, Scene: "snow"},
+		}}
+		data, ok := sanitizeEditedLyricAnnotations(lines, req, nil)
+		if ok != valid {
+			t.Fatalf("valid = %v, want %v", ok, valid)
+		}
+		if ok {
+			raw, err := json.Marshal(data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := parseLyricAnnotationData(string(raw)).Lines
+			if len(got) != 2 || got[0].Occurrence == nil || *got[0].Occurrence != 0 || got[1].Occurrence == nil || *got[1].Occurrence != 1 || got[1].Scene != "snow" {
+				t.Fatalf("round trip = %+v", got)
+			}
+		}
+	}
+	check(new(0), new(1), true)
+	check(new(0), new(0), false)
+	check(new(-1), new(1), false)
+	check(new(0), new(2), false)
+	check(nil, new(1), false)
+	check(new(0), nil, false)
+}

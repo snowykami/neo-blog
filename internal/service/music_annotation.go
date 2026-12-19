@@ -789,7 +789,7 @@ func (a *lyricAnnotationService) regenerate(ctx context.Context, id int64, lines
 }
 
 // sanitizeLyricAnnotations 校验模型输出：行号必须存在、短语必须是该行原文的连续片段（忽略空白、标点与大小写）、
-// 情绪、特效、颜色与场景只能取允许的值（旧版颜色名映射到新色板，未知颜色与场景丢弃，场景全曲最多 4 处），每行最多 2 个短语，全曲短语总数有上限；同一文本的行合并为一条（前端按文本匹配）
+// 情绪、特效、颜色与场景只能取允许的值（旧版颜色名映射到新色板，未知颜色与场景丢弃，场景全曲最多 4 处），每行最多 2 个短语，全曲短语总数有上限；只合并同一行号的标注
 // lyricAnnotationData 保存到数据库的标注结果（旧版记录只有 lines 数组，读取时兼容）
 type lyricAnnotationData struct {
 	Outro           *dto.MusicLyricAnnotationComment    `json:"outro,omitempty"`
@@ -1014,19 +1014,26 @@ func sanitizeLyricAnnotations(lines []string, comments []lyricAnnotationComment,
 	accentFont := ""
 	phraseFontCount := 0
 	result := []dto.MusicLyricAnnotationLine{}
-	byText := map[string]int{}
+	byIndex := map[int]int{}
+	counts := map[string]int{}
+	occurrences := make([]int, len(lines))
+	for i, text := range lines {
+		occurrences[i] = counts[text]
+		counts[text]++
+	}
 	for _, item := range parsed.Lines {
 		if item.I < 0 || item.I >= len(lines) {
 			continue
 		}
 		text := lines[item.I]
-		index, seen := byText[text]
+		index, seen := byIndex[item.I]
 		if !seen {
 			result = append(result, dto.MusicLyricAnnotationLine{Text: text, Phrases: []dto.MusicLyricAnnotationPhrase{}})
 			index = len(result) - 1
-			byText[text] = index
+			byIndex[item.I] = index
 		}
 		line := &result[index]
+		line.Occurrence = &occurrences[item.I]
 		if line.Mood == "" && lyricAnnotationMoods[item.Mood] {
 			line.Mood = item.Mood
 		}
@@ -1059,7 +1066,8 @@ func sanitizeLyricAnnotations(lines []string, comments []lyricAnnotationComment,
 			if !lyricAnnotationEffects[effect] {
 				effect = "swell"
 			}
-			if style, ok := styles[normalized]; ok {
+			// 重复演唱的行可随编排改变动效，不能被第一次的颜色和动效覆盖。
+			if style, ok := styles[normalized]; ok && counts[text] == 1 {
 				effect, color = style.Effect, style.Color
 			} else {
 				// 消散、破碎、流光、心跳是点睛之笔，全曲每种最多几处，超出的换成相近的常规特效
@@ -1070,7 +1078,9 @@ func sanitizeLyricAnnotations(lines []string, comments []lyricAnnotationComment,
 						specialCount[effect]++
 					}
 				}
-				styles[normalized] = dto.MusicLyricAnnotationPhrase{Effect: effect, Color: color}
+				if counts[text] == 1 {
+					styles[normalized] = dto.MusicLyricAnnotationPhrase{Effect: effect, Color: color}
+				}
 			}
 			annotated := dto.MusicLyricAnnotationPhrase{Text: phraseText, Effect: effect, Color: color}
 			if pf := phrase.Font; lyricAnnotationFonts[pf] && pf != font && (accentFont == "" || pf == accentFont) && phraseFontCount < lyricAnnotationMaxPhraseFonts {

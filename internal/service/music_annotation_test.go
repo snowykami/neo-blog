@@ -45,18 +45,19 @@ func TestSanitizeLyricAnnotations(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := lyricAnnotationData{Font: "song", Lines: []dto.MusicLyricAnnotationLine{
-		// 同一文本的两行合并；不在原文中的短语丢弃；未知特效改为 swell、旧版颜色名映射到新色板、未知颜色丢弃；
+		// 同一文本的两行独立保留；不在原文中的短语丢弃；未知特效改为 swell、旧版颜色名映射到新色板、未知颜色丢弃；
 		// 未知字体与字形丢弃、重复的字形去重；每行最多 3 个短语，重复的短语不再加入
-		{Text: lines[0], Mood: "bright", Chorus: true, Phrases: []dto.MusicLyricAnnotationPhrase{
+		{Occurrence: new(0), Text: lines[0], Mood: "bright", Chorus: true, Phrases: []dto.MusicLyricAnnotationPhrase{
 			{Text: "怦然心动", Effect: "glow", Color: "cherry-blossom"},
 			{Text: "女孩", Effect: "swell", Font: "kai", Styles: []string{"bold"}},
 			{Text: "图书馆", Effect: "wave"},
 		}},
 		// 忽略大小写与标点匹配原文；未知情绪丢弃；副歌起点同时是副歌行；未知场景（第 4 行的 tornado）丢弃，该行没有其他标注而被去掉
-		{Text: lines[1], Chorus: true, ChorusStart: true, Scene: "petals", SceneColor: "cherry-blossom", Phrases: []dto.MusicLyricAnnotationPhrase{
+		{Occurrence: new(0), Text: lines[1], Chorus: true, ChorusStart: true, Scene: "petals", SceneColor: "cherry-blossom", Phrases: []dto.MusicLyricAnnotationPhrase{
 			// 删除线已去掉，旧输出中的 strike 丢弃
 			{Text: "I LOVE you!", Effect: "shake", Color: "starry-blue", Styles: []string{"underline"}},
 		}},
+		{Occurrence: new(1), Text: lines[2], Phrases: []dto.MusicLyricAnnotationPhrase{{Text: "怦然心动", Effect: "swell"}}},
 	}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("annotations = %+v\nwant %+v", got, want)

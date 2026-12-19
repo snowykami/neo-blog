@@ -1,7 +1,7 @@
 'use client'
 
 import type { PhraseStyle } from './phrase-toolbar'
-import type { AnnotationForm, LineForm, UniqueLine } from '@/lib/lyrics/annotation-edit'
+import type { AnnotationForm, LineForm, LyricRow } from '@/lib/lyrics/annotation-edit'
 import { FlagIcon, SparklesIcon, SunIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import * as React from 'react'
@@ -32,15 +32,15 @@ function lineElementOf(node: Node | null): HTMLElement | null {
 }
 
 /**
- * 歌词画布：按去重后的行显示歌词（左侧为行号、重复次数与副歌、情绪、场景、聚光灯标记），已有的特效短语按类别着色，悬停预览动效。
+ * 歌词画布：按时间轴顺序显示歌词（左侧为行号、重复次数与副歌、情绪、场景、聚光灯标记），已有的特效短语按类别着色，悬停预览动效。
  * 选中一行中的文字时弹出气泡工具栏添加特效（替换与之重叠的旧短语），点击已有短语修改或删除；歌词文本本身不能编辑
  */
 export function LyricCanvas({
-  unique,
+  rows,
   activeLine,
   onActiveLineChange,
 }: {
-  unique: UniqueLine[]
+  rows: LyricRow[]
   activeLine: number
   onActiveLineChange: (index: number) => void
 }) {
@@ -79,7 +79,7 @@ export function LyricCanvas({
     if (!lineEl || lineEl !== lineElementOf(range.endContainer))
       return
     const index = Number(lineEl.dataset.lyricLine)
-    const text = unique[index].text
+    const text = rows[index].text
     const trimmed = trimSelection(text, offsetIn(lineEl, range.startContainer, range.startOffset), offsetIn(lineEl, range.endContainer, range.endOffset))
     if (!trimmed)
       return
@@ -117,14 +117,14 @@ export function LyricCanvas({
     <div className="rounded-xl border bg-card p-3 sm:p-4">
       <p className="mb-3 text-xs text-muted-foreground">{t('canvas_hint')}</p>
       <div className="grid gap-0.5" onMouseUp={onSelectionEnd} onKeyUp={onSelectionEnd}>
-        {unique.map((line, index) => (
+        {rows.map((line, index) => (
           <LyricCanvasLine
-            key={line.text}
+            key={index}
             index={index}
             line={line}
             form={lines[index]}
             active={index === activeLine}
-            spotlight={line.indices.some(i => spotlights.includes(i))}
+            spotlight={spotlights.includes(index)}
             activePhrase={bubble?.mode === 'edit' && bubble.line === index ? bubble.phrase : null}
             onActivate={() => onActiveLineChange(index)}
             onPhraseClick={(phrase, rect) => {
@@ -162,7 +162,7 @@ function LyricCanvasLine({
   onPhraseClick,
 }: {
   index: number
-  line: UniqueLine
+  line: LyricRow
   form?: LineForm
   active: boolean
   spotlight: boolean
@@ -177,15 +177,15 @@ function LyricCanvasLine({
   return (
     <div
       className={cn(
-        'grid grid-cols-[3.25rem_minmax(0,1fr)] items-baseline gap-2 rounded-lg border-l-2 border-transparent px-2 py-1 transition-colors',
+        'grid grid-cols-[4.5rem_minmax(0,1fr)] items-baseline gap-2 rounded-lg border-l-2 border-transparent px-2 py-1 transition-colors',
         form?.chorus && 'border-primary/40',
         active ? 'bg-accent/70' : 'hover:bg-accent/30',
       )}
       onClick={onActivate}
     >
-      <div className="flex items-center gap-1 text-[11px] text-muted-foreground tabular-nums">
-        <span>{line.indices[0] + 1}</span>
-        {line.indices.length > 1 && <span title={t('line_repeat', { count: line.indices.length })}>{`×${line.indices.length}`}</span>}
+      <div className="flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground tabular-nums">
+        <span>{index + 1}</span>
+        {line.count > 1 && <span title={t('line_repeat', { occurrence: line.occurrence + 1, count: line.count })}>{`${line.occurrence + 1}/${line.count}`}</span>}
         {form?.chorusStart && <FlagIcon aria-label={t('chorus_start')} className="size-3 text-primary" />}
         {form?.mood && <span aria-label={optionT(`moods.${form.mood}`)} title={optionT(`moods.${form.mood}`)} className="size-2 rounded-full" style={{ background: MOOD_GLOW[form.mood] }} />}
         {form?.scene && <SparklesIcon aria-label={form.scene.startsWith('custom:') ? t('scene_custom', { label: form.scene.slice('custom:'.length) }) : optionT(`scenes.${form.scene}`)} className="size-3" />}

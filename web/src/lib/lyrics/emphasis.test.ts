@@ -26,6 +26,30 @@ const HEARTBEAT = line([
 ])
 
 describe('歌词强调', () => {
+  it('标点不同的行分别计次，旧标注仍按归一化文本匹配', () => {
+    const a = line([['回家吧', 0, 1200]])
+    const b = line([['回家吧！', 1300, 2500]])
+    const lyrics: ResolvedLyrics = { source: 'ttml-amll', wordTimed: true, instrumental: false, lines: [a, b, a] }
+    const result = applyEmphasis(lyrics, { lines: [{ text: '回家吧', occurrence: 1, scene: 'rain', phrases: [] }] })
+    expect(result.lines.map(l => l.scene)).toEqual([undefined, undefined, 'rain'])
+    const legacy = applyEmphasis(lyrics, { lines: [{ text: '回家吧', scene: 'rain', phrases: [] }] })
+    expect(legacy.lines.map(l => l.scene)).toEqual(['rain', 'rain', 'rain'])
+  })
+
+  it('重复主唱行独立演出，背景人声不计次，旧标注仍共用', () => {
+    const chorus = line([['回家吧', 0, 1200]])
+    const lyrics: ResolvedLyrics = { source: 'ttml-amll', wordTimed: true, instrumental: false, lines: [chorus, { ...chorus, isBackground: true }, chorus, chorus] }
+    const result = applyEmphasis(lyrics, { lines: [
+      { text: '回家吧', occurrence: 1, scene: 'petals', phrases: [{ text: '回家吧', effect: 'wave' }] },
+      { text: '回家吧', occurrence: 0, scene: 'dandelion', phrases: [{ text: '回家吧', effect: 'glow' }] },
+    ] })
+    expect(result.lines.map(l => l.scene)).toEqual(['dandelion', undefined, 'petals', undefined])
+    expect(result.lines[0].emphasis?.[0].effect).toBe('glow')
+    expect(result.lines[2].emphasis?.[0].effect).toBe('wave')
+    const legacy = applyEmphasis(lyrics, { lines: [{ text: '回家吧', scene: 'rain', phrases: [] }] })
+    expect(legacy.lines.map(l => l.scene)).toEqual(['rain', 'rain', 'rain', 'rain'])
+  })
+
   it('规则：词唱满 1 秒才强调，强度随时长增加，行尾加强', () => {
     const groups = lineEmphasis(line([['见', 0, 1499], ['你', 1500, 1700]]))
     expect(groups).toHaveLength(1)

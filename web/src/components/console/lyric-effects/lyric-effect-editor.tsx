@@ -21,7 +21,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { reloadAnnotations } from '@/contexts/lyric-annotations'
 import { useErrorMessageT } from '@/hooks/use-translations'
 import { Link } from '@/i18n/navigation'
-import { fromAnnotationForm, toAnnotationForm, uniqueLyricLines } from '@/lib/lyrics/annotation-edit'
+import { fromAnnotationForm, lyricRows, toAnnotationForm } from '@/lib/lyrics/annotation-edit'
 import { getErrorBody } from '@/utils/common/error'
 import { consolePath } from '@/utils/common/route'
 import { LyricCanvas } from './lyric-canvas'
@@ -60,7 +60,7 @@ export function LyricEffectEditor() {
   const loadSeqRef = React.useRef(0)
   // 区分「本页主动点击重新生成（确认覆盖手动编辑）」与「被动检测到后台正在生成（保留未保存修改）」
   const forceApplyRef = React.useRef(false)
-  const unique = React.useMemo(() => uniqueLyricLines(data?.lines ?? []), [data?.lines])
+  const rows = React.useMemo(() => lyricRows(data?.lines ?? []), [data?.lines])
 
   const apply = React.useCallback((editor: MusicLyricAnnotationEditor) => {
     setData(editor)
@@ -292,10 +292,10 @@ export function LyricEffectEditor() {
         </header>
         {!data.annotation && !generating && <p className="text-sm text-muted-foreground">{t('no_annotation')}</p>}
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
-          <LyricCanvas unique={unique} activeLine={activeLine} onActiveLineChange={setActiveLine} />
+          <LyricCanvas rows={rows} activeLine={activeLine} onActiveLineChange={setActiveLine} />
           <aside className="grid gap-4 lg:sticky lg:top-[calc(var(--header-height)+1rem)]">
-            <LineSettingsPanel key={activeLine} index={activeLine} line={unique[activeLine]} lyricLines={data.lines} sprites={data.annotation?.sprites} />
-            <SongSettingsPanel unique={unique} />
+            <LineSettingsPanel key={activeLine} index={activeLine} line={rows[activeLine]} lyricLines={data.lines} sprites={data.annotation?.sprites} />
+            <SongSettingsPanel rows={rows} />
             <EffectLegendPanel />
           </aside>
         </div>

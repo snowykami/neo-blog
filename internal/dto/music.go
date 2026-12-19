@@ -180,8 +180,9 @@ type MusicLyricAnnotationComment struct {
 
 // MusicLyricAnnotationLine 一行的标注：mood 为情绪基调（calm / bright / sad / intense，可为空），chorus 为副歌行，chorus_start 为一段副歌的第一行，
 // scene 为从这一行开始的全屏粒子场景（见 service.lyricAnnotationSceneList，可为空），scene_color 为场景的颜色主题（色板中的名称，为空时用场景默认色），
-// scene_lines 为场景持续的歌词行数（含这一行，1～16；为 0 时由播放器按默认行数结束）。标注按行文字保存，同一文字的每次出现都从这一行起持续相同的行数
+// scene_lines 为场景持续的歌词行数（含这一行，1～16；为 0 时由播放器按默认行数结束）。occurrence 从 0 开始，旧标注缺省时应用于所有同文行。
 type MusicLyricAnnotationLine struct {
+	Occurrence  *int                         `json:"occurrence,omitempty"`
 	Text        string                       `json:"text"`
 	Mood        string                       `json:"mood,omitempty"`
 	Scene       string                       `json:"scene,omitempty"`
