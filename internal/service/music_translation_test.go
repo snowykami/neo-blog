@@ -1308,3 +1308,23 @@ func TestGetLyricTranslationLanguages(t *testing.T) {
 		t.Fatalf("expected en has_ai=true and generating=false, got %+v", byLangAfter["en"])
 	}
 }
+
+func TestVernacularRepairPreservesAcceptedAndSkippedLines(t *testing.T) {
+	calls, _ := stubLyricTranslationService(t, func(_, user string) (string, error) {
+		if !strings.Contains(user, "CRITICAL RETRY NOTICE") {
+			return `{"lines":[{"i":1,"t":"月光照在江心"},{"i":2,"t":"此时无声胜有声"},{"i":3,"t":""},{"i":4,"t":""}]}`, nil
+		}
+		if !strings.Contains(user, "remaining indices [2,5]") {
+			t.Fatalf("unexpected retry: %s", user)
+		}
+		return `{"lines":[{"i":1,"t":"不应覆盖"},{"i":2,"t":"这一刻的寂静更动人"},{"i":3,"t":"不应填充"},{"i":5,"t":"粗弦像急雨一样响"}]}`, nil
+	})
+	input := &lyricTranslationInput{Track: &dto.MusicTrackDto{Name: "琵琶行"}, TargetLang: "zh", ClassicalMode: true}
+	for i, v := range []string{"唯见江心秋月白", "此时无声胜有声", "我好想你", "啊", "大弦嘈嘈如急雨"} {
+		input.Tasks = append(input.Tasks, lyricTranslationLineTask{Index: i + 1, OrigText: v, VocalText: v})
+	}
+	out, err := lyricTranslations.generate(tools.AIConfig{}, input)
+	if err != nil || calls.Load() != 2 || len(out) != 3 || out[0].Translation != "月光照在江心" || out[1].Text != "此时无声胜有声" || out[2].Text != "大弦嘈嘈如急雨" {
+		t.Fatalf("repair = %+v err=%v calls=%d", out, err, calls.Load())
+	}
+}

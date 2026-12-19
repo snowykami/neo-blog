@@ -887,7 +887,10 @@ func (a *lyricTranslationService) generateStream(
 
 	translated := make([]string, len(input.Tasks))
 	decidedPos := make([]bool, len(input.Tasks))
+	// 区分主动留空、未返回和错语种。补译只接受指定行，避免覆盖已广播的译文。
 	skippedEmptyPos := make([]bool, len(input.Tasks))
+	rejected := make([]bool, len(input.Tasks))
+	var retryOnly map[int]bool
 	emittedTotal := 0
 
 	var lastErr error
@@ -898,56 +901,41 @@ func (a *lyricTranslationService) generateStream(
 		}
 
 		parsedCount := 0
-		emittedAttempt := 0
-		rejectedAttempt := 0
 		var scanner ndjsonLineScanner
 
 		handleItem := func(idx int, rawText string) {
 			pos, ok := posByIndex[idx]
-			if !ok {
+			if !ok || decidedPos[pos] || (retryOnly != nil && !retryOnly[idx]) {
 				return
 			}
 			parsedCount++
 			task := input.Tasks[pos]
 			cleaned := collapseLyricSpace(rawText)
-			if cleaned == "" {
-				if !decidedPos[pos] {
-					skippedEmptyPos[pos] = true
-				}
-				return
-			}
-			if !task.Hint {
+			if cleaned != "" && !task.Hint {
 				cleaned = collapseLyricSpace(stripLeakedCuePrefix(task.OrigText, task.VocalText, cleaned))
 			}
 			if cleaned == "" {
-				if !decidedPos[pos] {
-					skippedEmptyPos[pos] = true
-				}
+				skippedEmptyPos[pos] = true
 				return
 			}
 			if !isValidTargetScriptTranslation(task.VocalText, cleaned, input.TargetLang) {
-				rejectedAttempt++
+				rejected[pos] = true
 				return
 			}
 			if normTr := lyricLineMatchKey(cleaned); normTr != "" && normTr == lyricLineMatchKey(task.VocalText) {
-				if !decidedPos[pos] {
-					skippedEmptyPos[pos] = true
-				}
+				skippedEmptyPos[pos] = true
 				return
 			}
-			if !decidedPos[pos] {
-				decidedPos[pos] = true
-				translated[pos] = cleaned
-				emittedTotal++
-				emittedAttempt++
-				if writer != nil {
-					writer.EmitLine(dto.MusicLyricTranslationLine{
-						Text:        task.OrigText,
-						Occurrence:  task.Occurrence,
-						Bg:          task.Bg,
-						Translation: cleaned,
-					})
-				}
+			decidedPos[pos] = true
+			translated[pos] = cleaned
+			emittedTotal++
+			if writer != nil {
+				writer.EmitLine(dto.MusicLyricTranslationLine{
+					Text:        task.OrigText,
+					Occurrence:  task.Occurrence,
+					Bg:          task.Bg,
+					Translation: cleaned,
+				})
 			}
 		}
 
@@ -988,34 +976,41 @@ func (a *lyricTranslationService) generateStream(
 			continue
 		}
 
-		nonEmptyAttempt := emittedAttempt + rejectedAttempt
-		needsScriptRetry := (rejectedAttempt >= 2 && rejectedAttempt*100 >= max(nonEmptyAttempt, 1)*40) ||
-			(emittedTotal == 0 && rejectedAttempt > 0)
-		if attempt < lyricTranslationMaxRetries && needsScriptRetry {
-			var pendingIndices []int
+		if attempt < lyricTranslationMaxRetries {
+			var pending []int
 			for pos, task := range input.Tasks {
-				if !decidedPos[pos] && !skippedEmptyPos[pos] {
-					pendingIndices = append(pendingIndices, task.Index)
+				if decidedPos[pos] {
+					continue
+				}
+				// 古文照抄会被上面的同文过滤。只对有文言特征的原句补译，保留现代句和衬词的主动留空。
+				needsVernacular := false
+				if input.ClassicalMode && !task.Hint {
+					strong, meter, modern, _ := isClassicalChineseLine(task.VocalText)
+					needsVernacular = !modern && (strong || meter)
+				}
+				if rejected[pos] || needsVernacular || !skippedEmptyPos[pos] {
+					pending = append(pending, task.Index)
 				}
 			}
-			notice := fmt.Sprintf("\nCRITICAL RETRY NOTICE: Your previous output used the wrong language/script (e.g. copying Chinese characters instead of translating). You MUST translate every non-target lyric into %s (%s).", input.TargetLang, lyricTranslateLanguages[input.TargetLang])
-			if emittedTotal > 0 && len(pendingIndices) > 0 && len(pendingIndices) < len(input.Tasks) {
-				pendingJSON, _ := json.Marshal(pendingIndices)
-				notice += fmt.Sprintf(" Emit NDJSON lines ONLY for remaining indices %s.", string(pendingJSON))
+			if len(pending) > 0 {
+				retryOnly = make(map[int]bool, len(pending))
+				for _, idx := range pending {
+					retryOnly[idx] = true
+				}
+				ids, _ := json.Marshal(pending)
+				user = baseUser + fmt.Sprintf("\nCRITICAL RETRY NOTICE: Some lines were missing, copied or in the wrong script. Emit NDJSON ONLY for remaining indices %s in %s (%s). Keep original indices. Use adjacent lines for context.", ids, input.TargetLang, lyricTranslateLanguages[input.TargetLang])
+				if input.ClassicalMode {
+					user += " Render classical lines in modern vernacular, even familiar quotations. Explain the image in everyday words without copying the verse. Keep modern lines and short echoes empty."
+				}
+				continue
 			}
-			user = baseUser + notice
-			lastErr = errors.New("lyric translation returned wrong target script")
-			continue
 		}
 		lastErr = nil
 		break
 	}
 
 	if lastErr != nil && emittedTotal == 0 {
-		// 若已有部分合法结构只是错语种行被全部过滤且重试已耗尽，容错保存为空而非挂起错误
-		if lastErr.Error() != "lyric translation returned wrong target script" {
-			return nil, lastErr
-		}
+		return nil, lastErr
 	}
 	return buildTranslatedLinesResult(input.Tasks, translated), nil
 }
@@ -1053,7 +1048,7 @@ func buildLyricTranslationSystemPromptWithBlueprint(targetLang string, classical
 func buildLyricTranslationSystemPromptFull(targetLang string, classicalMode, classicalChinese bool, blueprint *lyricDirectorAnalysis) string {
 	targetDesc := lyricTranslateLanguages[targetLang]
 	var b strings.Builder
-	b.WriteString("You are an accomplished literary music lyric translator.\n")
+	b.WriteString("You translate lyrics for timed subtitles. Read adjacent lines as one thought before writing. Preserve unfinished sentences, changes of speaker, and callbacks across verses. Carry repeated wording through a refrain but reflect changed words in later reprises. Keep each thought on its original line.\n")
 	b.WriteString(fmt.Sprintf("Translate the provided full-song lyrics STRICTLY into %s (Language Code: %s), keeping pronouns (e.g. 你/您/我/吾), voice, rhyme, and refrain wording 100%% consistent from start to finish.\n\n", targetDesc, targetLang))
 	if blueprint != nil && !blueprint.isEmpty() {
 		b.WriteString("=== SONG DIRECTOR BLUEPRINT (from Stage 1) ===\n")
@@ -1134,7 +1129,7 @@ func buildLyricTranslationSystemPromptFull(targetLang string, classicalMode, cla
 	b.WriteString("8. Proper nouns: Real or fictional place names, games/anime/media (e.g. 《原神》 -> \"Genshin Impact\"), famous historical or modern figures, books, and song titles MUST use standard recognized official translations in targetLang (respecting regional and script conventions of targetLang); fall back to semantic translation or phonetic transliteration only when no official/recognized name exists. However, when a historical place name or title functions as a Classical Chinese cultural allusion/metonym whose literal English name is opaque or misleading (such as 五陵 -> \"the Five Tombs\"), ALWAYS pair its first occurrence with a concise parenthetical gloss per Rule 2 rather than leaving a bare misleading literal noun.\n")
 	step := 9
 	if classicalMode {
-		b.WriteString(fmt.Sprintf("%d. CLASSICAL CHINESE -> MODERN VERNACULAR MODE (古文转白话): This song contains Classical Chinese (文言文 / 古诗词 / 古风文言句). For every line written in Classical Chinese or archaic poetic diction, translate it into concise, graceful, poetic modern Chinese vernacular (%s) suited for lyric subtitles. Do NOT leave Classical Chinese lines untranslated; however, return \"\" for lines that are already plain modern Chinese, and return \"\" for immediate short echo fragments that merely repeat a few trailing syllables of the preceding classical line without adding new meaning.\n", step, targetDesc))
+		b.WriteString(fmt.Sprintf("%d. CLASSICAL CHINESE -> MODERN VERNACULAR MODE (古文转白话): This song contains Classical Chinese (文言文 / 古诗词 / 古风文言句). For every line written in Classical Chinese or archaic poetic diction, translate it into concise, graceful, poetic modern Chinese vernacular (%s) suited for lyric subtitles. Classical verse is NOT already in the target language. Do NOT leave Classical Chinese lines untranslated or simply swap one synonym; however, return \"\" for lines that are already plain modern Chinese, and return \"\" for immediate short echo fragments that merely repeat a few trailing syllables of the preceding classical line without adding new meaning.\n", step, targetDesc))
 		step++
 	} else if classicalChinese && targetLang != "zh" && targetLang != "zh-tw" && targetLang != "zh-hk" {
 		b.WriteString(fmt.Sprintf("%d. CLASSICAL CHINESE FOREIGN TRANSLATION & GLOSSING MODE (古诗文外译与括号释义): This song contains Classical Chinese (文言文 / 古诗词 / 古风文言句). Consult both the Stage 1 cultural notes and any modern Chinese vernacular \"ref\" (when provided) to grasp the exact real-world meaning of every classical allusion before translating into %s. Preserve poetic cadence and classical imagery (literal poetic translation or romanization is welcome),", step, targetDesc))
@@ -1149,7 +1144,7 @@ func buildLyricTranslationSystemPromptFull(targetLang string, classicalMode, cla
 	step++
 	b.WriteString(fmt.Sprintf("%d. Repeated lines should keep consistent wording for recurring refrains, except first-occurrence parenthetical notes need not repeat and phrasing may adapt when linked with different neighboring lines.\n", step))
 	step++
-	b.WriteString(fmt.Sprintf("%d. STRICT NDJSON STREAMING OUTPUT: Output strictly in NDJSON — emit ONE compact JSON object per line followed immediately by a newline as soon as each line is translated, in ascending order of i:\n{\"i\":1,\"t\":\"<translated text>\"}\nFor lines needing no translation, output {\"i\":<int>,\"t\":\"\"} or omit.\nNEVER wrap the output in an outer JSON object (no {\"lines\":[...]}), NEVER output a JSON array [...], and NEVER output markdown code fences (```) or conversational text.\n", step))
+	b.WriteString(fmt.Sprintf("%d. STRICT NDJSON STREAMING OUTPUT: Output strictly in NDJSON — emit ONE compact JSON object per line followed immediately by a newline as soon as each line is translated, in ascending order of i:\n{\"i\":1,\"t\":\"<translated text>\"}\nFor lines needing no translation, output {\"i\":<int>,\"t\":\"\"}. Do not omit requested indices.\nNEVER wrap the output in an outer JSON object (no {\"lines\":[...]}), NEVER output a JSON array [...], and NEVER output markdown code fences (```) or conversational text.\n", step))
 	return b.String()
 }
 
