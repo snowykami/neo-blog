@@ -137,3 +137,22 @@ func TestDomainAllowed(t *testing.T) {
 		}
 	}
 }
+
+func TestCommentWriterBoundaries(t *testing.T) {
+	d, err := parseDecision(`{"actions":[{"type":"like","target":"post:3"},{"type":"comment","target":"post:3","intent":"关心耗电","content":"不能直接发布"},{"type":"reply","target":"comment:7","intent":"接上文"}]}`)
+	if err != nil || len(d.Actions) != 3 || d.Actions[1].Content != "" {
+		t.Fatalf("plan=%+v err=%v", d, err)
+	}
+	run := &dto.AgentLeaseRun{RecentComments: []string{"每天耗电多少？"}}
+	for _, text := range []string{"", "-", "关心耗电", "每天耗电多少？"} {
+		got := writtenActions(d, map[string]string{"post:3": text, "comment:7": "那就等下一版", "post:8": "不要新增"}, run)
+		if len(got) != 2 || got[0].Type != "like" || got[1].Target != "comment:7" || got[1].Content != "那就等下一版" {
+			t.Fatalf("actions = %+v", got)
+		}
+	}
+	run.Agent.SelfSummary = "仅决策用"
+	run.Agent.Profile.Language = "ja"
+	if prompt := writerProfile(run); strings.Contains(prompt, "仅决策用") || !strings.Contains(prompt, "日本語") {
+		t.Fatalf("writer profile = %s", prompt)
+	}
+}

@@ -32,6 +32,7 @@ type readPost struct {
 
 // decision 模型给出的期望操作列表
 type decision struct {
+	Intents    map[string]string    `json:"-"`
 	Reason     string               `json:"reason"`
 	MemoryNote string               `json:"memory_note"`
 	Actions    []dto.AgentActionDto `json:"actions"`
@@ -245,7 +246,8 @@ func formatComments(raw string) string {
 func (e *execution) decide(ctx context.Context) (*decision, error) {
 	post, comments := e.preload(ctx)
 
-	user := materialPrompt(e.run, post, comments) + "\n\n" + personaPrompt(e.run) + "\n\n" + taskPrompt(e.run)
+	material := materialPrompt(e.run, post, comments)
+	user := material + "\n\n" + personaPrompt(e.run) + "\n\n" + taskPrompt(e.run)
 	userMessage := textMessage("user", user)
 	if post != nil {
 		userMessage.Images = post.images
@@ -268,7 +270,6 @@ func (e *execution) decide(ctx context.Context) (*decision, error) {
 		tools = append(tools, webFetchTool())
 	}
 
-	rewritten := false
 	formatRetried := false
 	disableTools := false
 	maxRounds := steps + 4
@@ -312,16 +313,13 @@ func (e *execution) decide(ctx context.Context) (*decision, error) {
 		if err != nil {
 			return nil, err
 		}
-		// 去掉格式上的 AI 痕迹；还有 AI 腔的评论让模型重写一次，重写后不再检查
-		var issues []string
-		d.Actions, issues = humanizeActions(d.Actions, e.run.Agent.Profile.StyleSamples, e.run.Agent.Tier)
-		if len(issues) > 0 && !rewritten {
-			rewritten = true
-			disableTools = true
-			e.step("humanize", clip(strings.Join(issues, "；"), 500))
-			content := res.Content
-			messages = append(messages, chatMessage{Role: "assistant", Content: &content}, textMessage("user", rewritePrompt(issues)))
-			continue
+		if len(d.Intents) > 0 && (e.run.CommentBlockedReason == "" || e.run.DryRun) {
+			// 只传阅读材料和工具返回的上下文，不把动作权限、配额和内部决策交给写作阶段。
+			reading := textMessage("user", material+"\n"+writerProfile(e.run))
+			reading.Images = userMessage.Images
+			if err := e.writeComments(ctx, d, append([]chatMessage{reading}, messages[2:]...)); err != nil {
+				return nil, err
+			}
 		}
 		e.step("llm", fmt.Sprintf("%d 个动作：%s", len(d.Actions), d.Reason))
 		return d, nil
@@ -416,11 +414,38 @@ func parseDecision(content string) (*decision, error) {
 	if raw == "" {
 		return nil, errors.New("no JSON object in model output")
 	}
-	var d decision
-	if err := json.Unmarshal([]byte(raw), &d); err != nil {
+	var plan struct {
+		Reason     string `json:"reason"`
+		MemoryNote string `json:"memory_note"`
+		Actions    []struct {
+			dto.AgentActionDto
+			Intent string `json:"intent"`
+		} `json:"actions"`
+	}
+	if err := json.Unmarshal([]byte(raw), &plan); err != nil {
 		return nil, fmt.Errorf("invalid decision JSON: %w", err)
 	}
-	return &d, nil
+	d := &decision{Reason: plan.Reason, MemoryNote: plan.MemoryNote, Intents: map[string]string{}}
+	for _, item := range plan.Actions {
+		a := item.AgentActionDto
+		a.Type = strings.ToLower(strings.TrimSpace(a.Type))
+		a.Target = strings.ToLower(strings.TrimSpace(a.Target))
+		if a.Type == "comment" || a.Type == "reply" {
+			intent := strings.TrimSpace(item.Intent)
+			if intent == "" {
+				intent = strings.TrimSpace(a.Content)
+			}
+			if intent == "" || intent == "-" || a.Target == "" {
+				continue
+			}
+			if _, exists := d.Intents[a.Target]; !exists {
+				d.Intents[a.Target] = clip(intent, 160)
+			}
+			a.Content = ""
+		}
+		d.Actions = append(d.Actions, a)
+	}
+	return d, nil
 }
 
 // extractJSONObject 取出第一个完整的 JSON 对象（跳过思考标签与代码块围栏）

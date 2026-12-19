@@ -95,7 +95,7 @@ func TestAIAgentWorkerEndToEnd(t *testing.T) {
 			seenPrompt = req.Messages[1].Content
 		}
 		mu.Unlock()
-		content := fmt.Sprintf(`{"actions":[{"type":"like","target":"post:%d"},{"type":"comment","target":"post:%d","content":"离线库这个思路很实用，embed 打包也省事"},{"type":"comment","target":"post:%d","content":"重复的一条"}],"reason":"内容和兴趣相关","memory_note":"作者在做离线 IP 库"}`, postID, postID, postID)
+		content := fmt.Sprintf(`{"actions":[{"type":"like","target":"post:%d"},{"type":"comment","target":"post:%d","intent":"关心离线库怎么一起打包"},{"type":"comment","target":"post:%d","intent":"重复的一条"}],"reason":"内容和兴趣相关","memory_note":"作者在做离线 IP 库"}`, postID, postID, postID)
 		// 专业型：第一轮先调用只读工具读评论，拿到工具结果后回复其中的 AI 评论
 		if strings.Contains(string(body), `"tools"`) && !strings.Contains(string(body), `"role":"tool"`) {
 			_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]any{
@@ -108,7 +108,16 @@ func TestAIAgentWorkerEndToEnd(t *testing.T) {
 			mu.Lock()
 			target := replyTarget
 			mu.Unlock()
-			content = fmt.Sprintf(`{"actions":[{"type":"reply","target":"comment:%d","content":"补充一点：数据文件建议每周自动更新"}],"reason":"补充技术细节","memory_note":""}`, target)
+			content = fmt.Sprintf(`{"actions":[{"type":"reply","target":"comment:%d","intent":"补充更新频率"}],"reason":"补充技术细节","memory_note":""}`, target)
+		}
+		if strings.Contains(string(body), "各目标的动机") {
+			if strings.Contains(string(body), `"tools"`) {
+				t.Error("writer should not be given tools")
+			}
+			mu.Lock()
+			target := replyTarget
+			mu.Unlock()
+			content = fmt.Sprintf(`{"comments":{"post:%d":"离线库可以直接 embed 进去吗","comment:%d":"数据文件每周自动更新一次就行","post:99999":"额外动作"},"actions":[{"type":"like","target":"post:99999"}]}`, postID, target)
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"choices": []any{map[string]any{"message": map[string]any{"role": "assistant", "content": content}}},
@@ -162,7 +171,7 @@ func TestAIAgentWorkerEndToEnd(t *testing.T) {
 		t.Fatalf("llm saw model=%q auth=%q prompt=%q", seenModel, seenAuth, seenPrompt)
 	}
 	mu.Unlock()
-	if got.PromptTokens != 1200 || got.CachedTokens != 1000 || got.CompletionTokens != 80 || got.LLMCalls != 1 || got.Model != "ambient-model" {
+	if got.PromptTokens != 2400 || got.CachedTokens != 2000 || got.CompletionTokens != 160 || got.LLMCalls != 2 || got.Model != "ambient-model" {
 		t.Fatalf("usage = %+v", got)
 	}
 	var actions []dto.AgentActionDto
@@ -205,7 +214,7 @@ func TestAIAgentWorkerEndToEnd(t *testing.T) {
 	}
 	// 直接写库的任务没有入队通知，由 worker 的定期检查领取
 	got = waitRun(t, run2.ID)
-	if got.Status != constant.AgentRunStatusDone || got.LLMCalls != 2 || !strings.Contains(got.Trace, "tool:list_comments") {
+	if got.Status != constant.AgentRunStatusDone || got.LLMCalls != 3 || !strings.Contains(got.Trace, "tool:list_comments") {
 		t.Fatalf("expert run = %+v", got)
 	}
 	_ = json.Unmarshal([]byte(got.Actions), &actions)
@@ -282,9 +291,12 @@ func TestAIAgentHumanizeRewrite(t *testing.T) {
 		mu.Lock()
 		target := postID
 		mu.Unlock()
-		content := fmt.Sprintf(`{"actions":[{"type":"comment","target":"post:%d","content":"感谢分享！这篇文章写得非常好——学到了很多。"}],"reason":"喜欢","memory_note":""}`, target)
+		content := fmt.Sprintf(`{"actions":[{"type":"comment","target":"post:%d","intent":"好奇更新数据的成本"}]}`, target)
+		if strings.Contains(string(body), "各目标的动机") {
+			content = fmt.Sprintf(`{"comments":{"post:%d":"感谢分享！这篇文章写得非常好——学到了很多。"}}`, target)
+		}
 		if strings.Contains(string(body), "AI 味太重") {
-			content = fmt.Sprintf(`{"actions":[{"type":"comment","target":"post:%d","content":"ip2region 我也在用，更新数据挺麻烦的"}],"reason":"喜欢","memory_note":""}`, target)
+			content = fmt.Sprintf(`{"comments":{"post:%d":"ip2region 更新数据会不会很麻烦"}}`, target)
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"choices": []any{map[string]any{"message": map[string]any{"role": "assistant", "content": content}}},
@@ -327,7 +339,7 @@ func TestAIAgentHumanizeRewrite(t *testing.T) {
 	stop := startWorkers(t, 1)
 	defer stop()
 	got := waitRun(t, run.ID)
-	if got.Status != constant.AgentRunStatusDone || got.LLMCalls != 2 || !strings.Contains(got.Trace, "humanize") {
+	if got.Status != constant.AgentRunStatusDone || got.LLMCalls != 3 || !strings.Contains(got.Trace, "humanize") {
 		t.Fatalf("run = %+v", got)
 	}
 	var actions []dto.AgentActionDto
@@ -336,7 +348,7 @@ func TestAIAgentHumanizeRewrite(t *testing.T) {
 		t.Fatalf("actions = %+v", actions)
 	}
 	comment, err := repo.Comment.GetComment(actions[0].CommentID)
-	if err != nil || comment.Content != "ip2region 我也在用，更新数据挺麻烦的" {
+	if err != nil || comment.Content != "ip2region 更新数据会不会很麻烦" {
 		t.Fatalf("comment = %+v %v", comment, err)
 	}
 }
