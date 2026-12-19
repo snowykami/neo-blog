@@ -61,10 +61,27 @@ for (const fontFile of readdirSync(katexFontsSrcDir)) {
     copyFileSync(path.join(katexFontsSrcDir, fontFile), path.join(outKatexFontsDir, fontFile))
 }
 
-// 3. 输出带内容哈希的清单到 src/lib/content-styles.generated.ts（仅内容变化时落盘，避免 dev 无谓热更）
+// 3. 分享图使用白底，从各配色的浅色规则提取网页主色，供不支持 CSS 变量的 Satori 使用。
+const stylesDir = path.dirname(themesSrcDir)
+const accentLines = []
+for (const file of readdirSync(stylesDir).sort()) {
+  if (!file.endsWith('.css'))
+    continue
+  const css = readFileSync(path.join(stylesDir, file), 'utf8')
+  const scheme = file.slice(0, -4)
+  const light = css.match(/^\[data-user-color=['"]([a-z]+)['"]\]\s*\{([^}]*)\}/m)
+  if (!light)
+    continue
+  const accent = light[2].match(/--radix-11:\s*(#[a-f0-9]{6});/i)?.[1]
+  if (!accent || light[1] !== scheme)
+    throw new Error(`无法从 ${file} 提取浅色主题主色`)
+  accentLines.push(`  ${scheme}: '${accent}',`)
+}
+
+// 4. 输出带内容哈希的清单到 src/lib/content-styles.generated.ts（仅内容变化时落盘，避免 dev 无谓热更）
 const themeLines = Object.entries(themeHrefs)
   .map(([name, href]) => `  ${name}: '${href}',`)
   .join('\n')
-const manifestContent = `// 由 scripts/gen-content-styles.mjs 自动生成，请勿手改\nexport const CONTENT_THEME_STYLE_HREFS: Record<string, string> = {\n${themeLines}\n}\n\nexport const KATEX_STYLE_HREF = '${katexHref}'\n`
+const manifestContent = `// 由 scripts/gen-content-styles.mjs 自动生成，请勿手改\nexport const CONTENT_THEME_STYLE_HREFS: Record<string, string> = {\n${themeLines}\n}\n\nexport const KATEX_STYLE_HREF = '${katexHref}'\n\nexport const LIGHT_THEME_ACCENTS = {\n${accentLines.join('\n')}\n}\n`
 if (!existsSync(manifestOutFile) || readFileSync(manifestOutFile, 'utf8') !== manifestContent)
   writeFileSync(manifestOutFile, manifestContent)

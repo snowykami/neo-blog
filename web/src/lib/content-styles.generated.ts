@@ -17,3 +17,14 @@ export const CONTENT_THEME_STYLE_HREFS: Record<string, string> = {
 }
 
 export const KATEX_STYLE_HREF = '/styles/katex/katex.00e0b094.css'
+
+export const LIGHT_THEME_ACCENTS = {
+  blue: '#0d74ce',
+  green: '#218358',
+  orange: '#cc4e00',
+  pink: '#c2298a',
+  red: '#ce2c31',
+  rose: '#cb1d63',
+  violet: '#6550b9',
+  yellow: '#ab6400',
+}

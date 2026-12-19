@@ -1,5 +1,6 @@
 /* eslint-disable next/no-img-element -- satori 只认原生 img，不能换成 next/image */
 import type { ReactElement } from 'react'
+import { LIGHT_THEME_ACCENTS } from '@/lib/content-styles.generated'
 
 /*
  * 文章分享图的排版（供 p/[id]/share-image 路由使用）：
@@ -12,18 +13,6 @@ import type { ReactElement } from 'react'
  */
 
 export const SHARE_CARD_SIZE = { width: 1080, height: 1350 }
-
-// 与 web/src/app/styles/*.css 中的 --hue 保持一致，用于给分享图取一点站点主题色
-const SCHEME_HUES: Record<string, number> = {
-  blue: 250,
-  green: 150,
-  orange: 50,
-  pink: 350,
-  red: 25,
-  rose: 10,
-  violet: 290,
-  yellow: 85,
-}
 
 const TEXT_COLOR = '#111827'
 const SECONDARY_TEXT = '#4b5563'
@@ -457,20 +446,10 @@ function firstGrapheme(text: string): string {
   return Array.from(trimmed)[0]?.toUpperCase() || 'B'
 }
 
-/** 主题名 → 强调色：色相取自 app/styles 里的 --hue，固定较高的饱和度和适中的明度，白底上依然清晰 */
 function accentColor(scheme?: string) {
-  const hue = SCHEME_HUES[scheme ?? ''] ?? SCHEME_HUES.blue
-  return hslToHex(hue, 62, 48)
-}
-
-function hslToHex(h: number, s: number, l: number) {
-  const a = (s / 100) * Math.min(l / 100, 1 - l / 100)
-  const channel = (n: number) => {
-    const k = (n + h / 30) % 12
-    const value = l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))
-    return Math.round(value * 255).toString(16).padStart(2, '0')
-  }
-  return `#${channel(0)}${channel(8)}${channel(4)}`
+  if (scheme && Object.hasOwn(LIGHT_THEME_ACCENTS, scheme))
+    return LIGHT_THEME_ACCENTS[scheme as keyof typeof LIGHT_THEME_ACCENTS]
+  return LIGHT_THEME_ACCENTS.blue
 }
 
 // satori 对 8 位十六进制支持不稳定，半透明统一写成 rgba

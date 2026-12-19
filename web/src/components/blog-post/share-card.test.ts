@@ -5,6 +5,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { ImageResponse } from 'next/og'
 import QRCode from 'qrcode'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { SHARE_CARD_SIZE, ShareCard } from './share-card'
 
@@ -28,6 +29,34 @@ async function renderPng(props: Parameters<typeof ShareCard>[0], previewName?: s
 }
 
 describe('share-card (Satori ImageResponse)', () => {
+  it.each(['blue', 'green', 'orange', 'pink', 'red', 'rose', 'violet', 'yellow', 'unknown', undefined])(
+    '分享图与网页浅色主题使用同一主色（%s）',
+    async (colorScheme) => {
+      const scheme = !colorScheme || colorScheme === 'unknown' ? 'blue' : colorScheme
+      const css = await readFile(path.resolve(process.cwd(), 'src/app/styles', `${scheme}.css`), 'utf8')
+      const primary = css.match(/--radix-11:\s*(#[a-f0-9]{6});/i)?.[1]
+      expect(primary).toBeDefined()
+      for (const cover of [null, TINY_PNG]) {
+        const html = renderToStaticMarkup(ShareCard({
+          colorScheme,
+          cover,
+          siteName: 'Blog',
+          siteHost: 'example.org',
+          title: '标题',
+          description: '摘要',
+          labels: ['技术'],
+          author: '作者',
+          date: '2026-12-19',
+          logo: null,
+          avatar: null,
+          qr: null,
+          scanText: '扫码阅读全文',
+        }))
+        expect(html).toContain(`background-color:${primary}`)
+      }
+    },
+  )
+
   it('无封面时可正常渲染为 PNG', async () => {
     const qrBuf = await QRCode.toBuffer('https://blog.sfkm.me/p/geodns-cdn', { type: 'png', margin: 2, width: 300 })
     const qr = `data:image/png;base64,${qrBuf.toString('base64')}`
