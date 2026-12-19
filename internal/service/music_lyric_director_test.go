@@ -107,7 +107,7 @@ func TestLyricTranslationRouterExpertStage1AndStage2(t *testing.T) {
   "cultural_notes": [
     {"term": "五陵年少", "metonymy_meaning": "wealthy noble youth of the capital, NOT five tombs"},
     {"term": "青丝", "metonymy_meaning": "youth and jet-black hair, NOT green silk thread"},
-    {"term": "阿姨", "metonymy_meaning": "foster madam of the music quarters in Tang context, NOT biological aunt"}
+    {"term": "阿姨", "metonymy_meaning": "the woman who raised her in the music quarters"}
   ],
   "custom_style_skills": [
     "Preserve Tang poetic cadence with parallel imagery and elegiac grace",
@@ -120,7 +120,7 @@ func TestLyricTranslationRouterExpertStage1AndStage2(t *testing.T) {
 		func(system, user string) (string, error) {
 			stage2System.Store(system)
 			stage2User.Store(user)
-			return `{"lines":[{"i":1,"t":"Wealthy noble youths of the capital vied to shower silk"},{"i":2,"t":"Jet-black hair at dawn turned white as snow by dusk"},{"i":3,"t":"Her brother marched to war, and her foster madam passed away"},{"i":4,"t":"I am Michelangelo"}]}`, nil
+			return `{"lines":[{"i":1,"t":"Wealthy noble youths of the capital vied to shower silk"},{"i":2,"t":"Jet-black hair at dawn turned white as snow by dusk"},{"i":3,"t":"Her brother marched to war, and the woman who raised her died"},{"i":4,"t":"I am Michelangelo"}]}`, nil
 		},
 	)
 
@@ -155,7 +155,7 @@ func TestLyricTranslationRouterExpertStage1AndStage2(t *testing.T) {
 		"Overall Directive: Use elevated literary English for Classical lines while keeping duet dialogue natural",
 		"五陵年少: wealthy noble youth of the capital, NOT five tombs",
 		"青丝: youth and jet-black hair, NOT green silk thread",
-		"阿姨: foster madam of the music quarters in Tang context, NOT biological aunt",
+		"阿姨: the woman who raised her in the music quarters",
 		"Preserve Tang poetic cadence with parallel imagery and elegiac grace",
 		"Shift cleanly to playful conversational intimacy when modern duet dialogue enters",
 		"=== CORE FOUNDATION RULES ===",
@@ -221,7 +221,8 @@ func TestLyricDirectorCrossLanguageCacheAndForceRefresh(t *testing.T) {
 				TargetLang string `json:"target_lang"`
 			}
 			_ = json.Unmarshal([]byte(user), &p)
-			return fmt.Sprintf(`{"lines":[{"i":1,"t":"tr1-%s"},{"i":2,"t":"tr2-%s"}]}`, p.TargetLang, p.TargetLang), nil
+			code, _, _ := strings.Cut(p.TargetLang, " ")
+			return fmt.Sprintf(`{"lines":[{"i":1,"t":"tr1-%s"},{"i":2,"t":"tr2-%s"}]}`, code, code), nil
 		},
 	)
 
@@ -780,13 +781,13 @@ func TestSongDisplayLangResolutionAndValidation(t *testing.T) {
 	}
 }
 
-func TestClassicalChineseAllusionGlossingAndSelectiveHashBump(t *testing.T) {
-	// 1. 验证 Stage 1 导演提示词明确要求古诗文标注 'lzh' 并抽取跨文化借代义项与受众差异化注释技巧
-	if !strings.Contains(lyricDirectorSystemPrompt, "Tang/Song poems") || !strings.Contains(lyricDirectorSystemPrompt, "audience-aware allusion-glossing skill") {
-		t.Fatalf("lyricDirectorSystemPrompt missing classical allusion glossing rules:\n%s", lyricDirectorSystemPrompt)
+func TestClassicalChineseSubtitleStyleAndSelectiveHashBump(t *testing.T) {
+	// 1. 验证 Stage 1 导演提示词明确要求古诗文标注 'lzh' 并抽取跨文化借代义项与分段叙事技巧
+	if !strings.Contains(lyricDirectorSystemPrompt, "Tang/Song poems") || !strings.Contains(lyricDirectorSystemPrompt, "map the narrator and quoted voices") {
+		t.Fatalf("lyricDirectorSystemPrompt missing classical subtitle rules:\n%s", lyricDirectorSystemPrompt)
 	}
 
-	// 2. 验证古文歌曲在英文目标下开启「保留古典意象 + 首现括号释义」专项规则，而日文与中文各自匹配受众习惯
+	// 2. 验证古文歌曲在英文目标下开启「保留古典意象，不添加注解」专项规则，而日文与中文各自匹配受众习惯
 	blueprint := &lyricDirectorAnalysis{
 		SongLang: "lzh",
 		Genre:    "classical_poetry",
@@ -797,10 +798,10 @@ func TestClassicalChineseAllusionGlossingAndSelectiveHashBump(t *testing.T) {
 	}
 	enSys := buildLyricTranslationSystemPromptFull("en", false, true, blueprint)
 	for _, want := range []string{
-		"CLASSICAL CHINESE FOREIGN TRANSLATION & GLOSSING MODE",
-		"Five Tombs (Chang'an's wealthy quarter)",
-		"NEVER leave bare \"Five Tombs\" / \"Five Mausoleums\" unexplained",
-		"pair its first occurrence with a concise parenthetical gloss per Rule 2",
+		"CLASSICAL CHINESE FOREIGN TRANSLATION",
+		"Do not add parenthetical notes",
+		"the capital's young gallants",
+		"Preserve parallelism",
 	} {
 		if !strings.Contains(enSys, want) {
 			t.Fatalf("English classical prompt missing %q:\n%s", want, enSys)
@@ -808,16 +809,16 @@ func TestClassicalChineseAllusionGlossingAndSelectiveHashBump(t *testing.T) {
 	}
 
 	jaSys := buildLyricTranslationSystemPromptFull("ja", false, true, blueprint)
-	if !strings.Contains(jaSys, "CLASSICAL CHINESE FOREIGN TRANSLATION & GLOSSING MODE") || !strings.Contains(jaSys, "五陵の貴公子") {
+	if !strings.Contains(jaSys, "CLASSICAL CHINESE FOREIGN TRANSLATION") || !strings.Contains(jaSys, "五陵の貴公子") {
 		t.Fatalf("Japanese classical prompt missing Sinosphere guidance:\n%s", jaSys)
 	}
 
 	zhSys := buildLyricTranslationSystemPromptFull("zh", true, true, blueprint)
-	if !strings.Contains(zhSys, "CLASSICAL CHINESE -> MODERN VERNACULAR MODE") || strings.Contains(zhSys, "CLASSICAL CHINESE FOREIGN TRANSLATION & GLOSSING MODE") {
+	if !strings.Contains(zhSys, "CLASSICAL CHINESE -> MODERN VERNACULAR MODE") || strings.Contains(zhSys, "CLASSICAL CHINESE FOREIGN TRANSLATION") {
 		t.Fatalf("Chinese vernacular prompt should only enable modern vernacular mode:\n%s", zhSys)
 	}
 
-	// 3. 验证端到端：古诗《琵琶行》译为 en 时注入 CLASSICAL CHINESE FOREIGN TRANSLATION & GLOSSING MODE，且仅外语古文哈希包含 classical-gloss-v2
+	// 3. 验证端到端：古诗《琵琶行》译为 en 时注入 CLASSICAL CHINESE FOREIGN TRANSLATION，且仅外语古文哈希包含 classical-subtitle-v3
 	track := dto.MusicTrackDto{
 		ID:      606,
 		Name:    "琵琶行",
@@ -843,17 +844,17 @@ func TestClassicalChineseAllusionGlossingAndSelectiveHashBump(t *testing.T) {
   "genre": "classical_poetry",
   "mood": "wistful",
   "cultural_notes": [{"term": "五陵", "metonymy_meaning": "Chang'an's wealthy noble quarter"}],
-  "custom_style_skills": ["Add concise first-occurrence parenthetical glosses in English for opaque Tang allusions"],
-  "translation_directive": "Poetic imagery with brief glosses for Western listeners",
+  "custom_style_skills": ["Keep the final image intact"],
+  "translation_directive": "Keep the language lyrical",
   "visual_theme": "autumn river mist"
 }`, nil
 		},
 		func(system, _ string) (string, error) {
 			capturedEnSystem.Store(system)
 			return `{"i":1,"t":"When a piece ended, even master lute-players yielded."}` + "\n" +
-				`{"i":2,"t":"Adorned, she stirred the envy of Qiu Niang (famed capital courtesan)."}` + "\n" +
-				`{"i":3,"t":"Young gallants of the Five Tombs (Chang'an's wealthy quarter) vied with silk gifts."}` + "\n" +
-				`{"i":4,"t":"The Sima (exiled sub-prefect) of Jiangzhou, my blue robe (humble official's attire) soaked."}`, nil
+				`{"i":2,"t":"Even Qiu Niang envied her beauty."}` + "\n" +
+				`{"i":3,"t":"The capital's young gallants vied to give her silk."}` + "\n" +
+				`{"i":4,"t":"The Sima of Jiangzhou, his blue robe drenched in tears."}`, nil
 		},
 	)
 
@@ -876,7 +877,7 @@ func TestClassicalChineseAllusionGlossingAndSelectiveHashBump(t *testing.T) {
 		"江州司马的青衫早已被泪水浸湿",
 	}, false, false, enInp.Tasks)
 	if enInp.LyricHash == legacyEnHash {
-		t.Fatal("classical foreign translation hash should bump to invalidate bare literal cached translations")
+		t.Fatal("classical foreign translation hash should bump to invalidate cached translations with inline glosses")
 	}
 
 	res, svcerr := s.GetLyricTranslations(ctx, 606, "ncm-lrc", "en")
@@ -886,11 +887,11 @@ func TestClassicalChineseAllusionGlossingAndSelectiveHashBump(t *testing.T) {
 	wait()
 
 	gotSys, _ := capturedEnSystem.Load().(string)
-	if !strings.Contains(gotSys, "CLASSICAL CHINESE FOREIGN TRANSLATION & GLOSSING MODE") {
-		t.Fatalf("Stage 2 system prompt missing classical foreign glossing mode:\n%s", gotSys)
+	if !strings.Contains(gotSys, "CLASSICAL CHINESE FOREIGN TRANSLATION") {
+		t.Fatalf("Stage 2 system prompt missing classical subtitle mode:\n%s", gotSys)
 	}
 	ready, svcerr := s.GetLyricTranslations(ctx, 606, "ncm-lrc", "en")
-	if svcerr != nil || len(ready.Lines) != 4 || !strings.Contains(ready.Lines[2].Translation, "(Chang'an's wealthy quarter)") {
+	if svcerr != nil || len(ready.Lines) != 4 || !strings.Contains(ready.Lines[2].Translation, "young gallants") {
 		t.Fatalf("ready lines = %+v, err=%v", ready, svcerr)
 	}
 }

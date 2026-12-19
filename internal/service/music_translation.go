@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/sirupsen/logrus"
 	"github.com/snowykami/neo-blog/internal/ctxutils"
@@ -820,12 +821,14 @@ func (a *lyricTranslationService) callStream(
 }
 
 type lyricTranslationNDJSONLine struct {
-	T           string `json:"t"`
-	Translation string `json:"translation"`
-	Lines       []struct {
-		I           int    `json:"i"`
-		T           string `json:"t"`
-		Translation string `json:"translation"`
+	ContextChange bool   `json:"context_change,omitempty"`
+	T             string `json:"t"`
+	Translation   string `json:"translation"`
+	Lines         []struct {
+		ContextChange bool   `json:"context_change,omitempty"`
+		I             int    `json:"i"`
+		T             string `json:"t"`
+		Translation   string `json:"translation"`
 	} `json:"lines"`
 	I int `json:"i"`
 }
@@ -893,6 +896,28 @@ func (a *lyricTranslationService) generateStream(
 	var retryOnly map[int]bool
 	emittedTotal := 0
 
+	// 只复用相同原文、声部和参考译文；保留大小写、标点和角色前缀，避免串句。
+	type refrainKey struct {
+		text, ref string
+		bg        bool
+	}
+	refrains := make(map[refrainKey]string)
+	changedContext := make([]bool, len(input.Tasks))
+	keyFor := func(task lyricTranslationLineTask) refrainKey {
+		return refrainKey{task.OrigText, task.RefText, task.Bg}
+	}
+	accept := func(pos int, text string) {
+		task := input.Tasks[pos]
+		decidedPos[pos] = true
+		translated[pos] = text
+		emittedTotal++
+		if writer != nil {
+			writer.EmitLine(dto.MusicLyricTranslationLine{
+				Text: task.OrigText, Occurrence: task.Occurrence, Bg: task.Bg, Translation: text,
+			})
+		}
+	}
+
 	var lastErr error
 	user := baseUser
 	for attempt := 0; attempt <= lyricTranslationMaxRetries; attempt++ {
@@ -903,13 +928,19 @@ func (a *lyricTranslationService) generateStream(
 		parsedCount := 0
 		var scanner ndjsonLineScanner
 
-		handleItem := func(idx int, rawText string) {
+		handleItem := func(idx int, rawText string, contextChange bool) {
 			pos, ok := posByIndex[idx]
 			if !ok || decidedPos[pos] || (retryOnly != nil && !retryOnly[idx]) {
 				return
 			}
 			parsedCount++
 			task := input.Tasks[pos]
+			changedContext[pos] = changedContext[pos] || contextChange
+			reusable := !task.Hint && task.OrigText != "" && !changedContext[pos]
+			if repeated := refrains[keyFor(task)]; reusable && repeated != "" {
+				accept(pos, repeated)
+				return
+			}
 			cleaned := collapseLyricSpace(rawText)
 			if cleaned != "" && !task.Hint {
 				cleaned = collapseLyricSpace(stripLeakedCuePrefix(task.OrigText, task.VocalText, cleaned))
@@ -918,25 +949,27 @@ func (a *lyricTranslationService) generateStream(
 				skippedEmptyPos[pos] = true
 				return
 			}
-			if !isValidTargetScriptTranslation(task.VocalText, cleaned, input.TargetLang) {
+			if !task.Hint && !validLyricParentheses(task.VocalText, cleaned) {
 				rejected[pos] = true
 				return
 			}
-			if normTr := lyricLineMatchKey(cleaned); normTr != "" && normTr == lyricLineMatchKey(task.VocalText) {
-				skippedEmptyPos[pos] = true
-				return
+			// 同形的日文曲名可保留书名号。仅允许与整首曲名完全匹配的标题行。
+			sharedTitle := input.TargetLang == "ja" && classicalChinese && !task.Hint &&
+				task.VocalText == input.Track.Name && cleaned == "『"+task.VocalText+"』"
+			if !sharedTitle {
+				if !isValidTargetScriptTranslation(task.VocalText, cleaned, input.TargetLang) {
+					rejected[pos] = true
+					return
+				}
+				if normTr := lyricLineMatchKey(cleaned); normTr != "" && normTr == lyricLineMatchKey(task.VocalText) {
+					skippedEmptyPos[pos] = true
+					return
+				}
 			}
-			decidedPos[pos] = true
-			translated[pos] = cleaned
-			emittedTotal++
-			if writer != nil {
-				writer.EmitLine(dto.MusicLyricTranslationLine{
-					Text:        task.OrigText,
-					Occurrence:  task.Occurrence,
-					Bg:          task.Bg,
-					Translation: cleaned,
-				})
+			if reusable {
+				refrains[keyFor(task)] = cleaned
 			}
+			accept(pos, cleaned)
 		}
 
 		handleObj := func(objJSON string) {
@@ -950,7 +983,7 @@ func (a *lyricTranslationService) generateStream(
 					if text == "" {
 						text = line.Translation
 					}
-					handleItem(line.I, text)
+					handleItem(line.I, text, line.ContextChange)
 				}
 				return
 			}
@@ -959,7 +992,7 @@ func (a *lyricTranslationService) generateStream(
 				if text == "" {
 					text = parsed.Translation
 				}
-				handleItem(parsed.I, text)
+				handleItem(parsed.I, text, parsed.ContextChange)
 			}
 		}
 
@@ -967,6 +1000,15 @@ func (a *lyricTranslationService) generateStream(
 			scanner.Feed(content, handleObj)
 			return nil
 		})
+		// 模型可能跳过副歌或乱序返回。复用已验收的行，同时保留各自的出现序号。
+		for pos, task := range input.Tasks {
+			if decidedPos[pos] || task.Hint || changedContext[pos] {
+				continue
+			}
+			if repeated := refrains[keyFor(task)]; repeated != "" {
+				accept(pos, repeated)
+			}
+		}
 		if callErr != nil {
 			lastErr = callErr
 			continue
@@ -982,13 +1024,16 @@ func (a *lyricTranslationService) generateStream(
 				if decidedPos[pos] {
 					continue
 				}
-				// 古文照抄会被上面的同文过滤。只对有文言特征的原句补译，保留现代句和衬词的主动留空。
-				needsVernacular := false
-				if input.ClassicalMode && !task.Hint {
+				// 外译时补齐被漏掉的诗句和日文同形标题，白话模式下保留现代句和衬词的主动留空。
+				needsClassicalTranslation := false
+				if classicalChinese && !input.ClassicalMode && !task.Hint && !strings.HasPrefix(input.TargetLang, "zh") {
+					_, _, _, needsClassicalTranslation = isClassicalChineseLine(task.VocalText)
+					needsClassicalTranslation = needsClassicalTranslation || (input.TargetLang == "ja" && task.VocalText == input.Track.Name)
+				} else if input.ClassicalMode && !task.Hint {
 					strong, meter, modern, _ := isClassicalChineseLine(task.VocalText)
-					needsVernacular = !modern && (strong || meter)
+					needsClassicalTranslation = !modern && (strong || meter)
 				}
-				if rejected[pos] || needsVernacular || !skippedEmptyPos[pos] {
+				if rejected[pos] || needsClassicalTranslation || !skippedEmptyPos[pos] {
 					pending = append(pending, task.Index)
 				}
 			}
@@ -998,7 +1043,7 @@ func (a *lyricTranslationService) generateStream(
 					retryOnly[idx] = true
 				}
 				ids, _ := json.Marshal(pending)
-				user = baseUser + fmt.Sprintf("\nCRITICAL RETRY NOTICE: Some lines were missing, copied or in the wrong script. Emit NDJSON ONLY for remaining indices %s in %s (%s). Keep original indices. Use adjacent lines for context.", ids, input.TargetLang, lyricTranslateLanguages[input.TargetLang])
+				user = baseUser + fmt.Sprintf("\nCRITICAL RETRY NOTICE: Some lines were missing, copied, in the wrong script or had changed parentheses. Preserve sung parentheses and remove all added explanations. Emit NDJSON ONLY for remaining indices %s in %s (%s). Keep original indices. Use adjacent lines for context.", ids, input.TargetLang, lyricTranslateLanguages[input.TargetLang])
 				if input.ClassicalMode {
 					user += " Render classical lines in modern vernacular, even familiar quotations. Explain the image in everyday words without copying the verse. Keep modern lines and short echoes empty."
 				}
@@ -1015,26 +1060,29 @@ func (a *lyricTranslationService) generateStream(
 	return buildTranslatedLinesResult(input.Tasks, translated), nil
 }
 
-func finalizeSingleLineTranslation(task lyricTranslationLineTask, raw, targetLang string) string {
-	cleaned := collapseLyricSpace(raw)
-	if cleaned == "" {
-		return ""
+// 允许半角和全角互换，跨行括号分别计数。多出的解释整行补译，避免正则误删唱词。
+func validLyricParentheses(orig, translated string) bool {
+	// 整行和声要保留包裹；行内的 [歌手] 等角色标签允许移除。
+	wrapped := func(text string) bool {
+		return (strings.HasPrefix(text, "(") || strings.HasPrefix(text, "（")) &&
+			(strings.HasSuffix(text, ")") || strings.HasSuffix(text, "）"))
 	}
-	if !task.Hint {
-		cleaned = stripLeakedCuePrefix(task.OrigText, task.VocalText, cleaned)
-		cleaned = collapseLyricSpace(cleaned)
-		if cleaned == "" {
-			return ""
+	if wrapped(orig) && !wrapped(translated) {
+		return false
+	}
+	for _, pair := range []string{"(（", ")）", "[［", "]］"} {
+		count := func(text string) int {
+			n := 0
+			for _, r := range pair {
+				n += strings.Count(text, string(r))
+			}
+			return n
+		}
+		if count(translated) > count(orig) {
+			return false
 		}
 	}
-	// 模型把原文原样抄回时（如未翻译的英文短句或拟声词）视为无需译文，避免在歌词下方重复显示同一行文字
-	if normTr := normalizeLyricMatch(cleaned); normTr != "" && normTr == normalizeLyricMatch(task.VocalText) {
-		return ""
-	}
-	if !isValidTargetScriptTranslation(task.VocalText, cleaned, targetLang) {
-		return ""
-	}
-	return cleaned
+	return true
 }
 
 func buildLyricTranslationSystemPrompt(targetLang string, classicalMode bool) string {
@@ -1071,19 +1119,9 @@ func buildLyricTranslationSystemPromptFull(targetLang string, classicalMode, cla
 	}
 	b.WriteString("=== CORE FOUNDATION RULES ===\n")
 	b.WriteString("1. Pursue \"信、达、雅\" (faithfulness, fluency, and poetic elegance) infused with the song's emotion, persona, and expressive tone.\n")
-	b.WriteString("2. Metonymy Preservation & Audience-Aware Allusion Glossing:\n")
-	b.WriteString("   - Pure lexical idioms where literal word-by-word translation produces absurd objects (e.g. 青丝 -> \"jet-black hair\", NEVER \"green silk thread\"; 阿姨 in Tang music-quarters context -> \"foster madam\", NEVER \"aunt\") MUST be translated by their true contextual meaning, following the director's cultural notes.\n")
-	switch targetLang {
-	case "en":
-		b.WriteString("   - Historical/classical allusions, metonymic place names, official titles, and symbolic cultural terms (e.g., allusions in Classical Chinese poems like 琵琶行: 五陵, 虾蟆陵, 教坊, 善才, 秋娘, 缠头, 司马, 青衫): You MAY preserve the literal poetic image or romanized proper name to retain authentic classical flavor, PROVIDED you pair its FIRST occurrence with a concise 2–5 word parenthetical gloss. Because native English listeners lack Classical Chinese context, bare literal calques like \"the Five Tombs\" or \"the Five Mausoleums\" for 五陵 sound like literal graves, and bare \"blue robe\" for 青衫 misses official demotion — you MUST gloss them on first occurrence (e.g., \"the Five Tombs (Chang'an's wealthy quarter)\" or \"Wuling (wealthy capital district)\", \"blue robe (humble official's attire)\", \"Sima (exiled sub-prefect)\").\n")
-	case "ja":
-		b.WriteString("   - Historical/classical allusions & cultural references (e.g., Classical Chinese poems like 琵琶行): Where shared Sino-Japanese Kanji compounds already convey the meaning naturally (e.g., \"五陵の貴公子\"), keep phrasing concise without redundant glosses; add a brief 2–5 word parenthetical gloss ONLY on the first occurrence of genuinely obscure archaic institutions or customs (e.g., \"纏頭（芸妓への贈り物）\", \"青衫（下級官吏の衣）\").\n")
-	case "ko":
-		b.WriteString("   - Historical/classical allusions & cultural references (e.g., Classical Chinese poems like 琵琶行): Because Hangul hides underlying Hanja characters, when preserving a classical allusion or proper name whose meaning is opaque in Hangul, add a concise 2–4 word parenthetical gloss ONLY on its first occurrence.\n")
-	default:
-		b.WriteString("   - Selective difficult-term notes: For deep local cultural allusions, historical titles, classical references, or obscure concepts hard to grasp directly, you may add a concise parenthetical gloss (within 2–5 words) ONLY on the first occurrence of genuinely difficult terms.\n")
-	}
-	b.WriteString("   - Expressive cultural flavor (apply by analogy): When an iconic emotional or subcultural keyword would lose its charm if flattened (e.g., Japanese \"かわい\" / \"かわいい\" in a cute character song translated into English as \"kawaii (cute)\"), you may keep the standout original/romanized keyword paired with a tiny 1–3 word parenthetical gloss in targetLang. Skip common words and NEVER write lengthy footnotes.\n")
+	b.WriteString("2. Timed lyric subtitles: Write only what is sung. Keep each line short enough to read in one glance, with natural target-language phrasing. Preserve the speaker's point of view within each passage and change it only when the voice changes.\n")
+	b.WriteString("   - Cultural notes and director skills guide interpretation only. These subtitle rules take precedence over any conflicting guidance or reference. Do not add parenthetical notes, footnotes, definitions, alternate names, or explanations, even on first mention. Keep parentheses already in the lyrics, including backing vocals and echoes.\n")
+	b.WriteString("   - Resolve idioms in context (青丝 can evoke jet-black hair). Let concrete images carry emotion. If a title or relationship is ambiguous, prefer a natural neutral expression over an invented fact. Keep distinctive pop hooks such as kawaii where they fit the voice.\n")
 	switch targetLang {
 	case "zh-tw":
 		b.WriteString("3. Genre Adaptation & CRITICAL zh-tw Fidelity: Honor both the baseline genre norms and any director custom craft skills above, while writing authentic, idiomatic Taiwanese Traditional Chinese (台灣繁體中文與台灣地道書面用語，如台灣習慣詞彙與語氣). Do NOT perform mechanical Simplified-to-Traditional character substitution, and avoid Mainland or Hong Kong Cantonese-specific phrasing.\n")
@@ -1126,25 +1164,26 @@ func buildLyricTranslationSystemPromptFull(targetLang string, classicalMode, cla
 		b.WriteString("   - Lines mixing a foreign semantic phrase WITH inline scat/onomatopoeia vocables (e.g. \"人は猫dala-da-da-da\" or \"收到总部命令 beep-beep\") -> translate ONLY the semantic part into natural English and preserve the inline scat/onomatopoeia intact in place (e.g. \"People are cats dala-da-da-da\", \"Orders received from HQ beep-beep\"). Lines already in English -> return \"\".\n")
 	}
 	b.WriteString("   - Other bilingual hooks/phrases -> translate where it aids understanding; return \"\" only if keeping the original phrase unchanged clearly reads better.\n")
-	b.WriteString("8. Proper nouns: Real or fictional place names, games/anime/media (e.g. 《原神》 -> \"Genshin Impact\"), famous historical or modern figures, books, and song titles MUST use standard recognized official translations in targetLang (respecting regional and script conventions of targetLang); fall back to semantic translation or phonetic transliteration only when no official/recognized name exists. However, when a historical place name or title functions as a Classical Chinese cultural allusion/metonym whose literal English name is opaque or misleading (such as 五陵 -> \"the Five Tombs\"), ALWAYS pair its first occurrence with a concise parenthetical gloss per Rule 2 rather than leaving a bare misleading literal noun.\n")
+	b.WriteString("8. Proper nouns: Real or fictional place names, games/anime/media (e.g. 《原神》 -> \"Genshin Impact\"), famous historical or modern figures, books, and song titles MUST use standard recognized official translations in targetLang (respecting regional and script conventions of targetLang); fall back to semantic translation or phonetic transliteration only when no official/recognized name exists. Use the same name throughout.\n")
 	step := 9
 	if classicalMode {
 		b.WriteString(fmt.Sprintf("%d. CLASSICAL CHINESE -> MODERN VERNACULAR MODE (古文转白话): This song contains Classical Chinese (文言文 / 古诗词 / 古风文言句). For every line written in Classical Chinese or archaic poetic diction, translate it into concise, graceful, poetic modern Chinese vernacular (%s) suited for lyric subtitles. Classical verse is NOT already in the target language. Do NOT leave Classical Chinese lines untranslated or simply swap one synonym; however, return \"\" for lines that are already plain modern Chinese, and return \"\" for immediate short echo fragments that merely repeat a few trailing syllables of the preceding classical line without adding new meaning.\n", step, targetDesc))
 		step++
 	} else if classicalChinese && targetLang != "zh" && targetLang != "zh-tw" && targetLang != "zh-hk" {
-		b.WriteString(fmt.Sprintf("%d. CLASSICAL CHINESE FOREIGN TRANSLATION & GLOSSING MODE (古诗文外译与括号释义): This song contains Classical Chinese (文言文 / 古诗词 / 古风文言句). Consult both the Stage 1 cultural notes and any modern Chinese vernacular \"ref\" (when provided) to grasp the exact real-world meaning of every classical allusion before translating into %s. Preserve poetic cadence and classical imagery (literal poetic translation or romanization is welcome),", step, targetDesc))
-		if targetLang == "en" {
-			b.WriteString(" and because native English speakers do not know Classical Chinese historical metonyms, you MUST include a concise 2–5 word parenthetical explanation on the FIRST occurrence of every opaque or misleading literal allusion (e.g. \"Five Tombs (Chang'an's wealthy quarter)\" or \"Wuling (wealthy capital district)\" for 五陵, \"blue robe (humble official's attire)\" for 青衫, \"silk gifts\" or \"head-silks (gifts for performers)\" for 缠头) — NEVER leave bare \"Five Tombs\" / \"Five Mausoleums\" unexplained.\n")
-		} else {
-			b.WriteString(" adding brief first-occurrence parenthetical explanations only for archaic institutions or allusions that native readers of targetLang cannot infer directly from standard vocabulary.\n")
+		b.WriteString(fmt.Sprintf("%d. CLASSICAL CHINESE FOREIGN TRANSLATION (古诗文外译): Render the verse in idiomatic, lyrical %s. Preserve parallelism, sensory images, cadence and restraint. Track narrator, guest and quoted speakers across lines. Let the final image land without commentary. Translate sung fragments and titles, even when short.\n", step, targetDesc))
+		switch targetLang {
+		case "en":
+			b.WriteString("   - Prefer concrete verbs and compact lines. 五陵年少 can become the capital's young gallants; keep the image of a robe wet with tears without spelling out rank or exile. Avoid forced archaisms and literal calques.\n")
+		case "ja":
+			b.WriteString("   - Use natural Japanese rhythm and consistent register for each speaker. Keep familiar compounds such as 五陵の貴公子. For a sung work title shared in kanji use Japanese title brackets, e.g. 『琵琶行』. Finish each thought naturally across its lines.\n")
 		}
 		step++
 	}
 	b.WriteString(fmt.Sprintf("%d. Hint/credit lines (items with \"hint\": true, such as \"词作者：XXX\", \"曲作者：XXX\", \"作词：XXX\") -> translate the role label and artist/creator name concisely into targetLang ONLY when an established/confident localized form exists (for creator names, use only publicly recognized names or keep the original name; NEVER invent translations). Return \"\" if uncertain or already in targetLang.\n", step))
 	step++
-	b.WriteString(fmt.Sprintf("%d. Repeated lines should keep consistent wording for recurring refrains, except first-occurrence parenthetical notes need not repeat and phrasing may adapt when linked with different neighboring lines.\n", step))
+	b.WriteString(fmt.Sprintf("%d. Use identical wording for identical refrains in the same voice and meaning. Preserve the count and order of repeated sung beats, including the first beat inside a word. When tail_repeat_count is N, the last character is sung N times TOTAL: if the phrase already expresses it once, add only N-1 echoes. Translate changed words in reprises. Keep every echo at its own index.\n", step))
 	step++
-	b.WriteString(fmt.Sprintf("%d. STRICT NDJSON STREAMING OUTPUT: Output strictly in NDJSON — emit ONE compact JSON object per line followed immediately by a newline as soon as each line is translated, in ascending order of i:\n{\"i\":1,\"t\":\"<translated text>\"}\nFor lines needing no translation, output {\"i\":<int>,\"t\":\"\"}. Do not omit requested indices.\nNEVER wrap the output in an outer JSON object (no {\"lines\":[...]}), NEVER output a JSON array [...], and NEVER output markdown code fences (```) or conversational text.\n", step))
+	b.WriteString(fmt.Sprintf("%d. STRICT NDJSON STREAMING OUTPUT: Output strictly in NDJSON — emit ONE compact JSON object per line followed immediately by a newline as soon as each line is translated, in ascending order of i:\n{\"i\":1,\"t\":\"<translated text>\"}\nFor lines needing no translation, output {\"i\":<int>,\"t\":\"\"}. Do not omit requested indices. Only when an identical line changes meaning because the speaker or surrounding sentence changes, add \"context_change\":true to that line.\nNEVER wrap the output in an outer JSON object (no {\"lines\":[...]}), NEVER output a JSON array [...], and NEVER output markdown code fences (```) or conversational text.\n", step))
 	return b.String()
 }
 
@@ -1205,13 +1244,33 @@ func buildLyricTranslationUserPrompt(input *lyricTranslationInput, tasks []lyric
 	return buildLyricTranslationUserPromptWithOptions(input, tasks, false)
 }
 
+// 只统计连续重复的汉字尾音。总数包含正文末字，不能再把它当作额外的回声。
+func lyricTailRepeatCount(text string) int {
+	runes := []rune(strings.TrimRightFunc(text, func(r rune) bool {
+		return unicode.IsSpace(r) || unicode.IsPunct(r)
+	}))
+	if len(runes) < 3 || !unicode.Is(unicode.Han, runes[len(runes)-1]) {
+		return 0
+	}
+	last := runes[len(runes)-1]
+	n := 1
+	for n < len(runes) && runes[len(runes)-1-n] == last {
+		n++
+	}
+	if n < 3 {
+		return 0
+	}
+	return n
+}
+
 func buildLyricTranslationUserPromptWithOptions(input *lyricTranslationInput, tasks []lyricTranslationLineTask, keepTargetRef bool) string {
 	type promptItem struct { // betteralign:ignore 保持行号 i 在前以稳定大模型输入顺序
-		I    int    `json:"i"`
-		Orig string `json:"orig"`
-		Ref  string `json:"ref,omitempty"`
-		Bg   bool   `json:"bg,omitempty"`
-		Hint bool   `json:"hint,omitempty"`
+		I               int    `json:"i"`
+		Orig            string `json:"orig"`
+		Ref             string `json:"ref,omitempty"`
+		Bg              bool   `json:"bg,omitempty"`
+		Hint            bool   `json:"hint,omitempty"`
+		TailRepeatCount int    `json:"tail_repeat_count,omitempty"`
 	}
 
 	effectiveRefLang, effectiveRefs := filterTargetLangReference(input.RefLang, input.TargetLang, tasks, keepTargetRef)
@@ -1240,11 +1299,12 @@ func buildLyricTranslationUserPromptWithOptions(input *lyricTranslationInput, ta
 	payload.Items = make([]promptItem, 0, len(tasks))
 	for i, item := range tasks {
 		payload.Items = append(payload.Items, promptItem{
-			I:    item.Index,
-			Orig: item.VocalText,
-			Ref:  effectiveRefs[i],
-			Bg:   item.Bg,
-			Hint: item.Hint,
+			I:               item.Index,
+			Orig:            item.VocalText,
+			Ref:             effectiveRefs[i],
+			Bg:              item.Bg,
+			Hint:            item.Hint,
+			TailRepeatCount: lyricTailRepeatCount(item.VocalText),
 		})
 	}
 	raw, _ := json.Marshal(payload)
@@ -1390,7 +1450,7 @@ func computeLyricTranslationHash(source string, extracted []lyricTranslationExtr
 	if classicalMode {
 		b.WriteString("\nclassical")
 	} else if classicalForeign {
-		b.WriteString("\nclassical-gloss-v2")
+		b.WriteString("\nclassical-subtitle-v3")
 	}
 	for _, task := range tasks {
 		if task.Hint {

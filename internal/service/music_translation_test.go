@@ -801,15 +801,15 @@ func TestConlangRefBorrowingWithOffsetAndPromptRules(t *testing.T) {
 		t.Fatal("conlang lines should not skip en translation")
 	}
 
-	// 验证 system prompt 包含造语参考、疑难文化注释、跨句串句、特有名词规范及情感保留指令，且不再禁用括号注释
+	// 验证 system prompt 包含造语参考、文化语境、跨句串句、特有名词规范及情感保留指令，且禁止额外注释
 	sys := buildLyricTranslationSystemPrompt("en", true)
-	for _, want := range []string{"LaVI-Bavellabion", "kawaii (cute)", "Genshin Impact", "春风吹不倒", "parenthetical"} {
+	for _, want := range []string{"LaVI-Bavellabion", "kawaii", "Genshin Impact", "春风吹不倒", "parenthetical"} {
 		if !strings.Contains(sys, want) {
 			t.Fatalf("system prompt missing %q", want)
 		}
 	}
-	if strings.Contains(sys, "Do not add parenthetical notes") {
-		t.Fatal("system prompt should allow concise parenthetical notes for difficult cultural terms")
+	if !strings.Contains(sys, "Do not add parenthetical notes") || strings.Contains(sys, "kawaii (cute)") {
+		t.Fatal("system prompt must keep explanations out of subtitles")
 	}
 
 	// 验证 TTML 造语歌词与 NCM 偏移 3 秒时仍能按原文归一化匹配借到中文参考译文，并在 en 下完成翻译
@@ -1326,5 +1326,74 @@ func TestVernacularRepairPreservesAcceptedAndSkippedLines(t *testing.T) {
 	out, err := lyricTranslations.generate(tools.AIConfig{}, input)
 	if err != nil || calls.Load() != 2 || len(out) != 3 || out[0].Translation != "月光照在江心" || out[1].Text != "此时无声胜有声" || out[2].Text != "大弦嘈嘈如急雨" {
 		t.Fatalf("repair = %+v err=%v calls=%d", out, err, calls.Load())
+	}
+}
+
+func TestLyricSubtitleRefrainsAndGlossRepair(t *testing.T) {
+	calls, _ := stubLyricTranslationService(t, func(_, user string) (string, error) {
+		if strings.Contains(user, "CRITICAL RETRY NOTICE") {
+			if !strings.Contains(user, "remaining indices [2,8]") {
+				t.Fatalf("unexpected repair request: %s", user)
+			}
+			return `{"lines":[{"i":1,"t":"Already accepted"},{"i":2,"t":"The capital's young gallants showered me with silk."},{"i":8,"t":"A silver flask bursts."}]}`, nil
+		}
+		return `{"i":1,"t":"His blue robe is wet."}
+{"i":2,"t":"Young men of Wuling (wealthy capital district) offered silk."}
+{"i":3,"t":"His robe is soaked."}
+{"i":4,"t":"His blue robe gleams.","context_change":true}
+{"i":5,"t":"The robe is wet."}
+{"i":6,"t":"(The river runs cold.)"}
+{"i":8,"t":""}
+{"i":9,"t":"A wet blue robe."}`, nil
+	})
+	input := &lyricTranslationInput{Track: &dto.MusicTrackDto{Name: "琵琶行"}, TargetLang: "en", ClassicalChinese: true}
+	for i, v := range []string{"青衫湿", "五陵年少争缠头", "青衫湿", "青衫湿", "青衫湿", "（江水寒）", "青衫湿", "银瓶乍破水浆迸", "青衫湿"} {
+		input.Tasks = append(input.Tasks, lyricTranslationLineTask{Index: i + 1, OrigText: v, VocalText: v, Occurrence: i})
+	}
+	input.Tasks[4].Bg = true
+	input.Tasks[8].RefText = "一件湿透的青衫"
+	out, err := lyricTranslations.generate(tools.AIConfig{}, input)
+	if err != nil || calls.Load() != 2 || len(out) != len(input.Tasks) {
+		t.Fatalf("translations = %+v err=%v calls=%d", out, err, calls.Load())
+	}
+	want := []string{"His blue robe is wet.", "The capital's young gallants showered me with silk.", "His blue robe is wet.", "His blue robe gleams.", "The robe is wet.", "(The river runs cold.)", "His blue robe is wet.", "A silver flask bursts.", "A wet blue robe."}
+	for i, line := range out {
+		if line.Translation != want[i] || line.Occurrence != i || line.Bg != input.Tasks[i].Bg {
+			t.Errorf("line %d = %+v, want %s", i, line, want[i])
+		}
+	}
+}
+
+func TestLyricJapaneseSharedTitleAndEcho(t *testing.T) {
+	calls, _ := stubLyricTranslationService(t, func(_, user string) (string, error) {
+		if !strings.Contains(user, "CRITICAL RETRY NOTICE") {
+			return `{"lines":[{"i":1,"t":"琵琶行"},{"i":2,"t":"青衫（官吏の衣）が濡れる"},{"i":3,"t":"川の水は冷たい"},{"i":4,"t":"歌いましょう"}]}`, nil
+		}
+		if !strings.Contains(user, "remaining indices [1,2,3]") {
+			t.Fatalf("unexpected repair request: %s", user)
+		}
+		return `{"lines":[{"i":1,"t":"『琵琶行』"},{"i":2,"t":"青衫が涙に濡れる"},{"i":3,"t":"（川の水は冷たい）"}]}`, nil
+	})
+	input := &lyricTranslationInput{Track: &dto.MusicTrackDto{Name: "琵琶行"}, TargetLang: "ja", ClassicalChinese: true}
+	for i, v := range []string{"琵琶行", "青衫湿", "(江水寒)", "[甲]唱一曲"} {
+		input.Tasks = append(input.Tasks, lyricTranslationLineTask{Index: i + 1, OrigText: v, VocalText: v})
+	}
+	out, err := lyricTranslations.generate(tools.AIConfig{}, input)
+	if err != nil || calls.Load() != 2 || len(out) != 4 || out[0].Translation != "『琵琶行』" || out[2].Translation != "（川の水は冷たい）" {
+		t.Fatalf("translations = %+v err=%v calls=%d", out, err, calls.Load())
+	}
+}
+
+func TestLyricTailRepeatCountInPrompt(t *testing.T) {
+	input := &lyricTranslationInput{Track: &dto.MusicTrackDto{Name: "琵琶行"}, TargetLang: "ja"}
+	tasks := []lyricTranslationLineTask{
+		{Index: 1, VocalText: "（弦转急急急急急急急）"},
+		{Index: 2, VocalText: "嘈嘈切切"},
+		{Index: 3, VocalText: "Ohhhh!"},
+		{Index: 4, VocalText: "(江水寒)"},
+	}
+	user := buildLyricTranslationUserPrompt(input, tasks)
+	if !strings.Contains(user, `"tail_repeat_count":7`) || strings.Count(user, "tail_repeat_count") != 1 {
+		t.Fatalf("unexpected repeat counts: %s", user)
 	}
 }
