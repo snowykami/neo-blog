@@ -46,8 +46,11 @@ type Post struct {
 	// AI 摘要：最近一次生成的摘要文本、生成时依据的正文哈希与生成时间
 	AISummary           string `gorm:"column:ai_summary;type:text"`
 	AISummarySourceHash string `gorm:"column:ai_summary_source_hash;type:varchar(64)"`
-	User                User   `gorm:"foreignKey:UserID;references:ID"`                                             // 关联的用户
-	Collaborators       []User `gorm:"many2many:post_collaborators;constraint:OnUpdate:CASCADE,OnDelete:SET NULL;"` // 协作者列表
+	// Language 文章原文语言代码（zh / zh-tw / en / ja / ko），用于同语言隐藏翻译按钮；
+	// LanguageManual 为 true 表示作者在编辑器中手动锁定，不被自动检测或 AI 回写覆盖
+	Language      string `gorm:"type:varchar(16);default:''"`
+	User          User   `gorm:"foreignKey:UserID;references:ID"`                                             // 关联的用户
+	Collaborators []User `gorm:"many2many:post_collaborators;constraint:OnUpdate:CASCADE,OnDelete:SET NULL;"` // 协作者列表
 	PostBase
 	UserID       uint `gorm:"index"` // 发布者的用户ID
 	LikeCount    uint64
@@ -57,11 +60,8 @@ type Post struct {
 	// DraftVersion 草稿版本号：每次写入正文（保存草稿或发布）加一，保存时据此校验是否基于最新草稿，避免覆盖他人的修改
 	DraftVersion uint64 `gorm:"not null;default:0"`
 	// HasDraft 是否存在尚未发布的草稿改动，保存时自动计算，避免列表与仪表盘对比大文本列
-	HasDraft bool `gorm:"not null;default:false"`
-	// Language 文章原文语言代码（zh / zh-tw / en / ja / ko），用于同语言隐藏翻译按钮；
-	// LanguageManual 为 true 表示作者在编辑器中手动锁定，不被自动检测或 AI 回写覆盖
-	Language       string `gorm:"type:varchar(16);default:''"`
-	LanguageManual bool   `gorm:"not null;default:false"`
+	HasDraft       bool `gorm:"not null;default:false"`
+	LanguageManual bool `gorm:"not null;default:false"`
 }
 
 // IsPublic 文章是否已在前台公开可见（非私密且已完成首次发布）

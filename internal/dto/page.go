@@ -4,6 +4,7 @@ import "time"
 
 type PageBaseDto struct {
 	DraftContent *string `json:"draft_content"`
+	ParentID     *uint   `json:"parent_id"` // 所属导航文件夹 ID（仅一层；nil 表示顶层）
 	Title        string  `json:"title"`
 	Slug         string  `json:"slug"`
 	Description  string  `json:"description"`
@@ -23,13 +24,13 @@ type PageBaseDto struct {
 	ShowInNav       bool   `json:"show_in_nav"`
 	OpenInNewTab    bool   `json:"open_in_new_tab"`
 	Fullscreen      bool   `json:"fullscreen"` // 全屏页面：顶栏收起为手势条
-	ParentID        *uint  `json:"parent_id"`  // 所属导航文件夹 ID（仅一层；nil 表示顶层）
 }
 
 type PageDto struct {
 	CreatedAt  time.Time          `json:"created_at"`
 	UpdatedAt  time.Time          `json:"updated_at"`
 	HTMLBundle *PageHTMLBundleDto `json:"html_bundle,omitempty"` // HTML 页面当前生效的版本，仅单页详情返回，未上传时为空
+	Language   string             `json:"language,omitempty"`
 	User       UserDto            `json:"user"`
 	PageBaseDto
 	ID     uint `json:"id"`
@@ -37,7 +38,6 @@ type PageDto struct {
 	// 草稿版本号，只随草稿一起返回给作者与管理员；保存正文时作为 base_draft_version 传回
 	DraftVersion   uint64 `json:"draft_version,omitempty"`
 	HasDraft       bool   `json:"has_draft,omitempty"`
-	Language       string `json:"language,omitempty"`
 	LanguageManual bool   `json:"language_manual,omitempty"`
 }
 

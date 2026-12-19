@@ -64,6 +64,7 @@ type StorageMirrorSyncStatus struct {
 	FinishedAt       *time.Time `json:"finished_at"`
 	State            string     `json:"state"` // running / done / failed / canceled / interrupted
 	Phase            string     `json:"phase"` // files / pages
+	Errors           []string   `json:"errors"`
 	PrimaryID        uint       `json:"primary_id"`
 	MirrorID         uint       `json:"mirror_id"`
 	Objects          int        `json:"objects"`
@@ -75,5 +76,4 @@ type StorageMirrorSyncStatus struct {
 	Bytes            int64      `json:"bytes"`
 	PageHTMLVersions int        `json:"page_html_versions"`
 	PageHTMLDone     int        `json:"page_html_done"`
-	Errors           []string   `json:"errors"`
 }

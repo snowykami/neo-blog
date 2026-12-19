@@ -31,17 +31,17 @@ import (
 )
 
 const (
-	contentTranslateTimeout           = 3 * time.Minute
-	contentTranslateBatchMaxRunes     = 2400
-	contentTranslateBatchMaxItems     = 45
-	contentTranslateMaxTotalRunes     = 60000
-	contentTranslateTemperature       = 0.2
-	contentTranslateAnonRateLimit     = 4
-	contentTranslateUserRateLimit     = 8
-	contentTranslateRateWindow        = 10 * time.Minute
-	contentTranslateMaxManualContent  = 500000
-	contentTranslateSameLangCacheTTL  = time.Hour
-	contentTranslateBatchMaxRetries   = 1
+	contentTranslateTimeout          = 3 * time.Minute
+	contentTranslateBatchMaxRunes    = 2400
+	contentTranslateBatchMaxItems    = 45
+	contentTranslateMaxTotalRunes    = 60000
+	contentTranslateTemperature      = 0.2
+	contentTranslateAnonRateLimit    = 4
+	contentTranslateUserRateLimit    = 8
+	contentTranslateRateWindow       = 10 * time.Minute
+	contentTranslateMaxManualContent = 500000
+	contentTranslateSameLangCacheTTL = time.Hour
+	contentTranslateBatchMaxRetries  = 1
 )
 
 // ContentTranslateLanguages 文章 / 页面翻译支持的目标语言（顺序与前台语言切换一致）
@@ -105,12 +105,12 @@ func NormalizeContentTargetLang(raw string) string {
 // contentSnapshot 待翻译的目标内容快照（仅使用已发布内容，避免把未发布草稿暴露给前台译文）
 type contentSnapshot struct {
 	TargetType     string
-	TargetID       uint
 	Title          string
 	Description    string
 	Content        string
 	SourceHash     string
 	Language       string
+	TargetID       uint
 	LanguageManual bool
 	IsPublic       bool
 }
@@ -674,10 +674,10 @@ func (s *ContentTranslateService) translateAndSave(
 	// 构建扁平待翻译列表：[title?, description?, ...htmlTextNodes]
 	type segRef struct {
 		kind      string // "title" | "description" | "html"
-		nodeIndex int
 		leadWS    string
 		trailWS   string
 		text      string
+		nodeIndex int
 	}
 	refs := make([]segRef, 0, len(textNodes)+2)
 	totalRunes := 0
@@ -784,8 +784,8 @@ func (s *ContentTranslateService) translateAndSave(
 }
 
 type translateBatchItem struct {
-	Index int    `json:"i"`
 	Text  string `json:"t"`
+	Index int    `json:"i"`
 }
 
 type translateBatchResponse struct {

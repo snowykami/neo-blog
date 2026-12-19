@@ -42,6 +42,7 @@ type PostDto struct {
 	SearchSnippet   string          `json:"search_snippet,omitempty"`
 	AISummaryStatus string          `json:"ai_summary_status,omitempty"` // 生成任务状态：running / failed
 	AISummaryError  string          `json:"ai_summary_error,omitempty"`  // 最近一次生成失败的原因
+	Language        string          `json:"language,omitempty"`          // 文章原文语言代码（zh / zh-tw / en / ja / ko）
 	Collaborators   []PublicUserDto `json:"collaborators"`               // 协作者列表（仅公开字段）
 	HighlightTerms  []string        `json:"highlight_terms,omitempty"`
 	User            UserDto         `json:"user"` // 发布者信息
@@ -59,10 +60,9 @@ type PostDto struct {
 	// 置顶到首页：Pinned 为此刻是否置顶（已置顶且未到期）；PinnedUntil 为空表示不自动取消
 	Pinned bool `json:"pinned"`
 	// AI 摘要相关
-	DescriptionByAI bool   `json:"description_by_ai"`          // 当前摘要由 AI 生成且未被修改
-	AISummaryStale  bool   `json:"ai_summary_stale"`           // 正文在生成摘要后有更新，建议重新生成
-	Language        string `json:"language,omitempty"`         // 文章原文语言代码（zh / zh-tw / en / ja / ko）
-	LanguageManual  bool   `json:"language_manual,omitempty"`  // 是否由作者手动指定原文语言
+	DescriptionByAI bool `json:"description_by_ai"`         // 当前摘要由 AI 生成且未被修改
+	AISummaryStale  bool `json:"ai_summary_stale"`          // 正文在生成摘要后有更新，建议重新生成
+	LanguageManual  bool `json:"language_manual,omitempty"` // 是否由作者手动指定原文语言
 }
 
 // PostStatsDto 文章的计数：前台页面缓存的是快照，浏览器进入文章页后用它补上最新值

@@ -313,9 +313,9 @@ func evaluateFriendFeedBatch(
 		return nil, parseErr
 	}
 	type blockedEntry struct {
-		ID       int    `json:"id"`
 		Category string `json:"category"`
 		Reason   string `json:"reason"`
+		ID       int    `json:"id"`
 	}
 	type batchResp struct {
 		Blocked []blockedEntry `json:"blocked"`

@@ -77,34 +77,34 @@ type FriendLinkMineDto struct {
 
 // FriendLinkAdminDto 管理员后台查看的全量友链 DTO
 type FriendLinkAdminDto struct {
-	CreatedAt      time.Time        `json:"created_at"`
-	UpdatedAt      time.Time        `json:"updated_at"`
-	User           *PublicUserDto   `json:"user,omitempty"`
-	LastCheckedAt  *time.Time       `json:"last_checked_at"`
-	LastPostAt     *time.Time       `json:"last_post_at"`
-	Name           string           `json:"name"`
-	URL            string           `json:"url"`
-	Avatar         string           `json:"avatar"`
-	AvatarURL      string           `json:"avatar_url"`
-	Description    string           `json:"description"`
-	ColorKey       string           `json:"color_key"`
-	RSSURL         string           `json:"rss_url"`
-	BacklinkURL    string           `json:"backlink_url"`
-	Status         string           `json:"status"`
-	ReviewNote     string           `json:"review_note"`
-	HealthStatus   string           `json:"health_status"`
-	BacklinkStatus string           `json:"backlink_status"`
-	TechStack      []FriendTechItem `json:"tech_stack"`
-	ID             uint             `json:"id"`
-	UserID         uint             `json:"user_id"`
-	GroupID        uint             `json:"group_id"`
+	CreatedAt         time.Time        `json:"created_at"`
+	UpdatedAt         time.Time        `json:"updated_at"`
+	User              *PublicUserDto   `json:"user,omitempty"`
+	LastCheckedAt     *time.Time       `json:"last_checked_at"`
+	LastPostAt        *time.Time       `json:"last_post_at"`
+	FeedLastFetchedAt *time.Time       `json:"feed_last_fetched_at"`
+	Name              string           `json:"name"`
+	URL               string           `json:"url"`
+	Avatar            string           `json:"avatar"`
+	AvatarURL         string           `json:"avatar_url"`
+	Description       string           `json:"description"`
+	ColorKey          string           `json:"color_key"`
+	RSSURL            string           `json:"rss_url"`
+	BacklinkURL       string           `json:"backlink_url"`
+	Status            string           `json:"status"`
+	ReviewNote        string           `json:"review_note"`
+	HealthStatus      string           `json:"health_status"`
+	BacklinkStatus    string           `json:"backlink_status"`
+	FeedLastError     string           `json:"feed_last_error"`
+	TechStack         []FriendTechItem `json:"tech_stack"`
+	ID                uint             `json:"id"`
+	UserID            uint             `json:"user_id"`
+	GroupID           uint             `json:"group_id"`
 	SortOrder         int              `json:"sort_order"`
 	LatencyMs         int              `json:"latency_ms"`
 	FailCount         int              `json:"fail_count"`
-	FeedEnabled       bool             `json:"feed_enabled"`
-	FeedLastFetchedAt *time.Time       `json:"feed_last_fetched_at"`
-	FeedLastError     string           `json:"feed_last_error"`
 	FeedFailCount     int              `json:"feed_fail_count"`
+	FeedEnabled       bool             `json:"feed_enabled"`
 }
 
 // FriendSiteCardDto 本站友链名片信息（供博友一键复制）

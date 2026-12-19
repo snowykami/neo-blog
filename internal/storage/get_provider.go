@@ -15,9 +15,9 @@ import (
 
 // MirrorBinding 绑定在主存储上的从存储（备份存储）快照
 type MirrorBinding struct {
+	Provider     storageprovider.StorageProvider
 	ID           uint
 	PrimaryID    uint
-	Provider     storageprovider.StorageProvider
 	SyncDelete   bool
 	ReadFallback bool
 }

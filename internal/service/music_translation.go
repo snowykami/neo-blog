@@ -821,16 +821,16 @@ func (a *lyricTranslationService) callStream(
 }
 
 type lyricTranslationNDJSONLine struct {
-	ContextChange bool   `json:"context_change,omitempty"`
-	T             string `json:"t"`
-	Translation   string `json:"translation"`
-	Lines         []struct {
+	T           string `json:"t"`
+	Translation string `json:"translation"`
+	Lines       []struct {
 		ContextChange bool   `json:"context_change,omitempty"`
 		I             int    `json:"i"`
 		T             string `json:"t"`
 		Translation   string `json:"translation"`
 	} `json:"lines"`
-	I int `json:"i"`
+	I             int  `json:"i"`
+	ContextChange bool `json:"context_change,omitempty"`
 }
 
 func buildTranslatedLinesResult(tasks []lyricTranslationLineTask, translated []string) []dto.MusicLyricTranslationLine {

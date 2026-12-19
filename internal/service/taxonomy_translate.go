@@ -253,10 +253,10 @@ func loadPostTaxonomyTranslations(ctx context.Context, postID uint, targetLang s
 
 type taxonomyItem struct {
 	TargetType  string
-	TargetID    uint
 	Name        string
 	Description string
 	SourceHash  string
+	TargetID    uint
 }
 
 func truncateTaxonomyRunes(s string, maxRunes int) string {

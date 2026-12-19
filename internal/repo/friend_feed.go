@@ -18,14 +18,14 @@ var FriendFeed = &friendFeedRepo{}
 
 // FriendFeedItemWithLink 联表查询出的朋友圈条目与关联友链/分组信息
 type FriendFeedItemWithLink struct {
-	model.FriendFeedItem
 	FriendName     string `gorm:"column:friend_name"`
 	FriendURL      string `gorm:"column:friend_url"`
 	FriendAvatar   string `gorm:"column:friend_avatar"`
 	FriendColorKey string `gorm:"column:friend_color_key"`
-	GroupID        uint   `gorm:"column:group_id"`
 	GroupName      string `gorm:"column:group_name"`
 	GroupPresetKey string `gorm:"column:group_preset_key"`
+	model.FriendFeedItem
+	GroupID uint `gorm:"column:group_id"`
 }
 
 // FriendFeedPublicQuery 前台公开 Feed 游标分页查询参数
@@ -33,31 +33,31 @@ type FriendFeedPublicQuery struct {
 	Now             time.Time
 	MinPublishedAt  time.Time
 	CursorPublished *time.Time
+	Keyword         string
 	CursorID        uint
 	GroupID         uint
 	LinkID          uint
-	Keyword         string
 	Limit           int
 }
 
 // FriendFeedGroupCount 分组维度条目计数
 type FriendFeedGroupCount struct {
-	ID        uint
 	PresetKey string
 	Name      string
 	Slug      string
+	ID        uint
 	ItemCount int64
 }
 
 // FriendFeedActiveFriendRow 近期活跃友链聚合行
 type FriendFeedActiveFriendRow struct {
-	ID           uint
+	LatestPostAt *time.Time
 	Name         string
 	URL          string
 	Avatar       string
 	ColorKey     string
+	ID           uint
 	ItemCount    int64
-	LatestPostAt *time.Time
 }
 
 // nullableSQLTime 兼容 SQLite（MAX() 返回 string）与 Postgres（返回 time.Time）的聚合时间扫描器

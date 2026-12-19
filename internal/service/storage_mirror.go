@@ -360,12 +360,12 @@ func CancelStorageMirrorSync() *errs.ServiceError {
 }
 
 type storageMirrorSyncTask struct {
-	mu       sync.Mutex
-	status   dto.StorageMirrorSyncStatus
+	lastSave time.Time
 	primary  storageprovider.StorageProvider
 	mirror   storageprovider.StorageProvider
 	lease    *sharedstate.Lease
-	lastSave time.Time
+	status   dto.StorageMirrorSyncStatus
+	mu       sync.Mutex
 }
 
 func (m *storageMirrorSyncTask) held() bool {

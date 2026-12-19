@@ -72,9 +72,9 @@ type createUploadTicketInput struct {
 type createUploadTicketOutput struct {
 	UploadURL        string `json:"upload_url" jsonschema:"HTTP POST endpoint accepting multipart/form-data field 'file' (and optional 'filename')"`
 	Ticket           string `json:"ticket" jsonschema:"short-lived upload ticket; pass in header X-Upload-Ticket"`
+	CurlExample      string `json:"curl_example" jsonschema:"ready-to-run curl command template for uploading a local image"`
 	MaxFiles         int    `json:"max_files" jsonschema:"maximum number of image uploads allowed with this ticket"`
 	ExpiresInSeconds int    `json:"expires_in_seconds" jsonschema:"ticket lifetime in seconds"`
-	CurlExample      string `json:"curl_example" jsonschema:"ready-to-run curl command template for uploading a local image"`
 }
 
 type uploadTicketPayload struct {

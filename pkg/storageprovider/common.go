@@ -25,10 +25,10 @@ func (f *BasicFileInfo) IsDir() bool        { return f.IsDirVal }
 
 // StreamReadableFile 通用流式可读文件实现（不把整个对象读入内存；Seek 时按偏移重新发起范围读取）
 type StreamReadableFile struct {
+	Body io.ReadCloser
 	*BasicFileInfo
-	ProviderName string
-	Body         io.ReadCloser
 	Reopen       func(offset int64) (io.ReadCloser, error)
+	ProviderName string
 	Offset       int64
 }
 

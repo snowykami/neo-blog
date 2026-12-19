@@ -71,16 +71,16 @@ func NormalizePageHTMLSizeMode(mode string) string {
 
 type Page struct {
 	gorm.Model
-	User User `gorm:"foreignKey:UserID;references:ID"`
+	// Language 页面原文语言代码（zh / zh-tw / en / ja / ko），LanguageManual 为 true 时不被自动回写覆盖
+	Language string `gorm:"type:varchar(16);default:''"`
+	User     User   `gorm:"foreignKey:UserID;references:ID"`
 	PageBase
 	UserID uint `gorm:"index"`
 	// DraftVersion 草稿版本号：每次写入正文（保存草稿或发布）加一，保存时据此校验是否基于最新草稿，避免覆盖他人的修改
 	DraftVersion uint64 `gorm:"not null;default:0"`
 	// HasDraft 是否存在尚未发布的草稿改动，保存时自动计算
-	HasDraft bool `gorm:"not null;default:false"`
-	// Language 页面原文语言代码（zh / zh-tw / en / ja / ko），LanguageManual 为 true 时不被自动回写覆盖
-	Language       string `gorm:"type:varchar(16);default:''"`
-	LanguageManual bool   `gorm:"not null;default:false"`
+	HasDraft       bool `gorm:"not null;default:false"`
+	LanguageManual bool `gorm:"not null;default:false"`
 }
 
 func (p *Page) BeforeSave(tx *gorm.DB) error {
@@ -93,13 +93,15 @@ func (p *Page) BeforeSave(tx *gorm.DB) error {
 
 type PageBase struct {
 	DraftContent *string `gorm:"type:text"`
-	Title        string  `gorm:"type:text;not null"`
-	Slug         string  `gorm:"type:text;not null;uniqueIndex"`
-	Description  string  `gorm:"type:text"`
-	Cover        string  `gorm:"type:text"`
-	Content      string  `gorm:"type:text"`
-	Type         string  `gorm:"type:varchar(20);default:'html'"`
-	Icon         string  `gorm:"type:varchar(64);default:''"`
+	// 所属导航文件夹 ID（仅一层，指向 kind=folder 的顶层页面；nil 表示位于顶层）
+	ParentID    *uint  `gorm:"index"`
+	Title       string `gorm:"type:text;not null"`
+	Slug        string `gorm:"type:text;not null;uniqueIndex"`
+	Description string `gorm:"type:text"`
+	Cover       string `gorm:"type:text"`
+	Content     string `gorm:"type:text"`
+	Type        string `gorm:"type:varchar(20);default:'html'"`
+	Icon        string `gorm:"type:varchar(64);default:''"`
 	// 前台版式：reading 正文 + 目录侧边栏（默认），wide 正文占满整行
 	Layout string `gorm:"type:varchar(20);default:'reading'"`
 	// 页面类型与链接地址（仅链接页面）
@@ -116,8 +118,6 @@ type PageBase struct {
 	OpenInNewTab  bool `gorm:"default:false"`
 	// 全屏页面：正文占满视口，顶栏收起为顶部的手势条
 	Fullscreen bool `gorm:"default:false"`
-	// 所属导航文件夹 ID（仅一层，指向 kind=folder 的顶层页面；nil 表示位于顶层）
-	ParentID *uint `gorm:"index"`
 }
 
 func (p *Page) ToDto() *dto.PageDto {

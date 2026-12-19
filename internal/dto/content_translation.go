@@ -4,25 +4,25 @@ import "time"
 
 // ContentTranslationTargetReq 路径参数：目标 ID 与语言代码
 type ContentTranslationTargetReq struct {
-	ID         uint   `path:"id"`
 	TargetLang string `path:"lang"`
+	ID         uint   `path:"id"`
 }
 
 // TriggerContentTranslationReq 触发 AI 翻译请求
 type TriggerContentTranslationReq struct {
-	ID         uint   `path:"id"`
 	TargetLang string `path:"lang"`
+	ID         uint   `path:"id"`
 	Force      bool   `json:"force"` // 强制重新翻译（覆盖已有过期或人工译文，仅后台编辑器接口生效）
 }
 
 // SaveContentTranslationReq 后台人工保存/精修译文请求
 type SaveContentTranslationReq struct {
-	ID          uint   `path:"id"`
 	TargetLang  string `path:"lang"`
 	SourceLang  string `json:"source_lang"`
 	Title       string `json:"title"`
 	Description string `json:"description"`
 	Content     string `json:"content"`
+	ID          uint   `path:"id"`
 }
 
 // ContentTranslationDto 单条译文详情
@@ -65,10 +65,10 @@ type ContentTranslationListResp struct {
 type PublicContentTranslationResp struct {
 	Translation        *ContentTranslationDto `json:"translation"`
 	LabelNames         map[uint]string        `json:"label_names,omitempty"`
-	AvailableLanguages []string               `json:"available_languages"`
 	TargetType         string                 `json:"target_type"`
 	TargetLang         string                 `json:"target_lang"`
 	CategoryName       string                 `json:"category_name,omitempty"`
+	AvailableLanguages []string               `json:"available_languages"`
 	TargetID           uint                   `json:"target_id"`
 	CanTrigger         bool                   `json:"can_trigger"`
 }

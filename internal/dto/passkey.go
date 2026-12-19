@@ -24,8 +24,8 @@ type ListPasskeysResp struct {
 
 // PasskeyBeginResp 注册 / 登录开始接口返回：包含服务端 challenge 会话令牌与标准 WebAuthn Options
 type PasskeyBeginResp struct {
-	SessionKey string `json:"session_key"`
 	Options    any    `json:"options"`
+	SessionKey string `json:"session_key"`
 }
 
 // PasskeyRegisterFinishReq 完成通行密钥注册（全部经 JSON Body 传递，避免 session_key 与设备名进入代理 URL 日志）

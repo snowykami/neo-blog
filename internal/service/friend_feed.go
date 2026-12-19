@@ -55,12 +55,12 @@ const (
 
 	friendMomentsFetchTimeout  = 8 * time.Second
 	friendMomentsFetchMaxBytes = 512 << 10 // 512 KiB，兼容全文型 RSS/Atom/JSON Feed
-	friendFeedWorkers       = 4
-	friendFeedSummaryMaxLen = 220
-	friendFeedTitleMaxLen   = 240
-	friendFeedAuthorMaxLen  = 120
-	friendFeedActiveLimit   = 12
-	friendFeedKeywordMaxLen = 100
+	friendFeedWorkers          = 4
+	friendFeedSummaryMaxLen    = 220
+	friendFeedTitleMaxLen      = 240
+	friendFeedAuthorMaxLen     = 120
+	friendFeedActiveLimit      = 12
+	friendFeedKeywordMaxLen    = 100
 )
 
 // AdminGetFriendMomentsSettings 管理员读取朋友圈配置（带服务层管理员权限纵深校验）
@@ -175,13 +175,13 @@ func invalidateFriendMomentsCaches() {
 // ---------- RSS / Atom / JSON Feed 完整条目解析 ----------
 
 type parsedFeedEntry struct {
+	PublishedAt time.Time
 	GUID        string
 	Title       string
 	Link        string
 	Summary     string
 	Author      string
 	Cover       string
-	PublishedAt time.Time
 }
 
 func clipFeedRunes(s string, maxRunes int) string {
@@ -657,13 +657,13 @@ func parseXMLFeedEntries(trimmed []byte, base *url.URL, now time.Time, maxItems 
 // ---------- 安全条件抓取与同步 ----------
 
 type feedFetchOutcome struct {
-	Status       int
-	NotModified  bool
 	ETag         string
 	LastModified string
 	FinalURL     string
-	Body         []byte
 	ErrText      string
+	Body         []byte
+	Status       int
+	NotModified  bool
 }
 
 func fetchFriendFeedConditional(ctx context.Context, link *model.FriendLink, force bool) feedFetchOutcome {
@@ -1035,8 +1035,8 @@ func decodeFeedCursor(cursor string) (*time.Time, uint, bool) {
 	ms, err1 := strconv.ParseInt(parts[0], 10, 64)
 	id, err2 := strconv.ParseUint(parts[1], 10, 64)
 	const (
-		minCursorUnixMilli int64 = 0                // 1970-01-01T00:00:00Z
-		maxCursorUnixMilli int64 = 253402300799999  // 9999-12-31T23:59:59.999Z，避免超出 Postgres timestamptz 范围触发 500
+		minCursorUnixMilli int64 = 0               // 1970-01-01T00:00:00Z
+		maxCursorUnixMilli int64 = 253402300799999 // 9999-12-31T23:59:59.999Z，避免超出 Postgres timestamptz 范围触发 500
 	)
 	if err1 != nil || err2 != nil || id == 0 || ms < minCursorUnixMilli || ms > maxCursorUnixMilli {
 		return nil, 0, false
