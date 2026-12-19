@@ -174,24 +174,34 @@ enum LyricSpecs {
     static let compactBlurFactor: Double = 0.50
 
     /// 1:1 对齐 web/src/lib/lyrics/config.ts resolveMotionSprings：
-    /// 连续快句推进间隔 < 420ms 时自动收紧阻尼比至 ≥ 0.85 并提升刚度下限，防止 Q 弹/舒缓档在密集快嘴段乱晃
-    static func resolveMotionSprings(motion: String? = nil, stepIntervalMs: Double? = nil) -> ResolvedMotionSprings {
+    /// 根据下一次切行前的可用时间限制位移与缩放耗时，保留更快的原始预设。
+    static func resolveMotionSprings(motion: String? = nil, stepIntervalMs: Double? = nil, strip: Bool = false) -> ResolvedMotionSprings {
         let preset = motion.flatMap(LyricMotionPreset.init(rawValue:)) ?? .flow
         var k = preset.stiffness
         var zeta = preset.dampingRatio
         var scaleK = preset.scaleStiffness
         var scaleZeta = preset.scaleDampingRatio
-        if let stepMs = stepIntervalMs, stepMs > 0, stepMs < 420 {
-            let t = 1.0 - max(0.0, stepMs - 160.0) / 260.0
-            k = max(k, k + (230.0 - k) * t)
-            zeta = max(zeta, zeta + (0.85 - zeta) * t)
-            scaleK = max(scaleK, scaleK + (250.0 - scaleK) * t)
-            scaleZeta = max(scaleZeta, scaleZeta + (0.88 - scaleZeta) * t)
+        var stagger = preset.staggerBaseSec
+        if strip || (stepIntervalMs ?? 0) > 0 {
+            let step = stepIntervalMs.flatMap { $0 > 0 ? $0 : nil } ?? 3000
+            let rapid = min(1.0, max(0.0, (600 - step) / 300))
+            stagger *= 1 - rapid
+            zeta = max(zeta, rapid * 0.88)
+            scaleZeta = max(scaleZeta, rapid * 0.88)
+            let budget = strip
+                ? max(80, min(200, step * 0.32, 130 + step * 0.06))
+                : max(100, min(300, step * 0.45, 190 + step * 0.09))
+            func minK(_ ratio: Double) -> Double {
+                let omega = (4 * ratio - 0.2) * 1000 / budget
+                return omega * omega
+            }
+            k = max(k, minK(zeta))
+            scaleK = max(scaleK, minK(scaleZeta))
         }
         return ResolvedMotionSprings(
             position: SpringParams(mass: 1, stiffness: k, damping: 2.0 * zeta * k.squareRoot()),
             scale: SpringParams(mass: 1, stiffness: scaleK, damping: 2.0 * scaleZeta * scaleK.squareRoot()),
-            staggerBaseSec: preset.staggerBaseSec,
+            staggerBaseSec: stagger,
             focusDelayMul: preset.focusDelayMul,
             inactiveScale: preset.inactiveScale,
             wordFloatEm: preset.wordFloatEm,

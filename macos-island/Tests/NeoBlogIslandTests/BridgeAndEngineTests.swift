@@ -318,8 +318,8 @@ struct BridgeAndEngineTests {
         let gentleNormal = LyricSpecs.resolveMotionSprings(motion: "gentle", stepIntervalMs: 1800)
         #expect(bouncyNormal.position.stiffness == 165)
         #expect(plushNormal.position.stiffness == 90)
-        #expect(gentleNormal.position.stiffness == 68)
-        #expect(abs(gentleNormal.position.damping - 2.0 * 0.96 * 68.0.squareRoot()) < 1e-6)
+        #expect(gentleNormal.position.stiffness > 68)
+        #expect(abs(gentleNormal.position.damping - 2.0 * 0.96 * gentleNormal.position.stiffness.squareRoot()) < 1e-6)
         #expect(bouncyNormal.inactiveScale == 0.885)
         #expect(bouncyRapid.position.stiffness >= bouncyNormal.position.stiffness)
         #expect(bouncyRapid.position.damping > bouncyNormal.position.damping)
@@ -330,9 +330,19 @@ struct BridgeAndEngineTests {
             bgMid,
             try JSONDecoder().decode(LyricLinePayload.self, from: Data(#"{"start":1280,"end":2000,"words":[{"text":"二","start":1280,"end":2000}]}"#.utf8))
         ]
-        #expect(StageTimelineEngine.mainLineStepIntervalMs(forFocusIndex: 0, in: stripSample) == nil)
-        // 跳过中间的 x-bg 背景和声，准确量出两条主唱行 280ms (<420ms) 的快切间隔
-        #expect(StageTimelineEngine.mainLineStepIntervalMs(forFocusIndex: 2, in: stripSample) == 280)
+        #expect(StageTimelineEngine.mainLineStepIntervalMs(forFocusIndex: 0, in: stripSample) == 300)
+        // 背景声不占用切换次数，第二句等待第一句结束后还有 700ms
+        #expect(StageTimelineEngine.mainLineStepIntervalMs(forFocusIndex: 2, in: stripSample) == 700)
+        let long = try JSONDecoder().decode(LyricLinePayload.self, from: Data(#"{"start":0,"end":1900,"words":[]}"#.utf8))
+        let after = try JSONDecoder().decode(LyricLinePayload.self, from: Data(#"{"start":10000,"end":10500,"words":[]}"#.utf8))
+        let sustained = [long] + stripSample
+        #expect(StageTimelineEngine.mainLineStepIntervalMs(forFocusIndex: 3, in: sustained) == 100)
+        #expect(StageTimelineEngine.mainLineStepIntervalMs(forFocusIndex: 3, in: sustained + [after]) == 200)
+        let fast = LyricSpecs.resolveMotionSprings(motion: "gentle", stepIntervalMs: 300)
+        let strip = LyricSpecs.resolveMotionSprings(motion: "gentle", stepIntervalMs: 300, strip: true)
+        #expect(abs(fast.position.stiffness.squareRoot() - 3640 / 135.0) < 1e-6)
+        #expect(abs(strip.position.stiffness.squareRoot() - 3640 / 96.0) < 1e-6)
+        #expect(fast.staggerBaseSec == 0)
 
         // 2. 验证带歌手胶囊 + 聚光灯的句子唱完切入下一句时，y 单调向上减小，不再先往下掉 18px
         let l0 = try JSONDecoder().decode(LyricLinePayload.self, from: Data(#"{"start":0,"end":1000,"singer_name":"甲","words":[{"text":"首句","start":0,"end":1000}]}"#.utf8))

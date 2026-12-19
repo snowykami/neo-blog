@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { resolveMotionSprings } from './config'
 import { lineAppearance, LyricPlayer } from './lyric-player'
+import { mainLineStepIntervalMs } from './timeline'
 
 const base = { inactiveAlpha: 0.35, blurFactor: 1, noBlur: false, spot: 0, spotted: false }
 
@@ -1034,6 +1035,26 @@ describe('振假名渲染与 HDR 跨行平滑退场', () => {
     const trioFirstY = parseTranslateY(lineEls[2])
     expect(trioFirstY).toBeGreaterThanOrEqual(24 - 0.5)
     ctx.cleanup()
+  })
+
+  it('预判快段第一句，跳过和声并扣除重叠占用，单行条有独立的时间上限', () => {
+    const line = { words: [], isDuet: false, isBackground: false }
+    const lines = [
+      { ...line, start: 0, end: 1000 },
+      { ...line, start: 1000, end: 1300 },
+      { ...line, start: 1120, end: 1900, isBackground: true },
+      { ...line, start: 1280, end: 2000 },
+    ]
+    expect(mainLineStepIntervalMs(lines, 1)).toBe(300)
+    expect(mainLineStepIntervalMs(lines, 2)).toBeNull()
+    expect(mainLineStepIntervalMs(lines, 3)).toBe(700)
+    const sustained = [{ ...line, start: 0, end: 1900 }, ...lines.slice(1)]
+    expect(mainLineStepIntervalMs(sustained, 3)).toBe(100)
+    expect(mainLineStepIntervalMs([...sustained, { ...line, start: 10000, end: 10500 }], 3)).toBe(200)
+    const fast = resolveMotionSprings('gentle', 300)
+    expect(Math.sqrt(fast.position.stiffness)).toBeCloseTo(3640 / 135)
+    expect(Math.sqrt(resolveMotionSprings('gentle', 300, true).position.stiffness)).toBeCloseTo(3640 / 96)
+    expect(fast.staggerBaseS).toBe(0)
   })
 
   it('六档歌词上浮弹性（plush / flow / bouncy / crisp / gentle / cascade）：参数校准、扇入倾角镜像与快句防乱晃保护', () => {

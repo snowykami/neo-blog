@@ -98,8 +98,6 @@ final class StageSpringEngine {
     @ObservationIgnored private var lastStepDate: Date? = nil
     @ObservationIgnored private var lastTimeMs: Double? = nil
     @ObservationIgnored private var lastFocusEntryIndex: Int? = nil
-    @ObservationIgnored private var lastFocusChangeMs: Double? = nil
-    @ObservationIgnored private var currentStepIntervalMs: Double? = nil
     @ObservationIgnored private var forceTeleportNext: Bool = true
 
     @ObservationIgnored private var manualOffset: Double? = nil
@@ -114,8 +112,6 @@ final class StageSpringEngine {
         lastStepDate = nil
         lastTimeMs = nil
         lastFocusEntryIndex = nil
-        lastFocusChangeMs = nil
-        currentStepIntervalMs = nil
         forceTeleportNext = true
         manualOffset = nil
         manualHoldUntil = .distantPast
@@ -280,17 +276,7 @@ final class StageSpringEngine {
         let focusChanged = (lastFocusEntryIndex != nil && lastFocusEntryIndex != focusEntryIdx)
         lastFocusEntryIndex = focusEntryIdx
 
-        if jump {
-            currentStepIntervalMs = nil
-            lastFocusChangeMs = nowMs
-        } else if focusChanged {
-            if let prevChange = lastFocusChangeMs, nowMs > prevChange {
-                currentStepIntervalMs = nowMs - prevChange
-            } else {
-                currentStepIntervalMs = nil
-            }
-            lastFocusChangeMs = nowMs
-        }
+        let currentStepIntervalMs = StageTimelineEngine.mainLineStepIntervalMs(forFocusIndex: tState.focus, in: lines)
         let motionSprings = LyricSpecs.resolveMotionSprings(motion: motion, stepIntervalMs: currentStepIntervalMs)
 
         // 待唱主唱行（供开唱前或间奏期间提前预显歌手胶囊）

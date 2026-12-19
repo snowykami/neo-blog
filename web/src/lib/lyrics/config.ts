@@ -141,28 +141,37 @@ export interface ResolvedMotionSprings {
 
 /**
  * 按全曲预设与当次切句时间间隔计算弹簧与轨迹参数：
- * 当连续两句推进间隔 < 420ms（快嘴连切）时，自动收紧阻尼比至 ≥ 0.85 并提高刚度下限，防止 bouncy / plush / gentle 在密集快句段上下晃动糊字
+ * 根据下一次切行前的可用时间限制位移与缩放耗时，保留更快的原始预设。
  */
 export function resolveMotionSprings(
   motion?: LyricMotion | null,
   stepIntervalMs?: number | null,
+  strip = false,
 ): ResolvedMotionSprings {
   const preset = resolveLyricMotionPreset(motion)
   let k = preset.stiffness
   let zeta = preset.dampingRatio
   let scaleK = preset.scaleStiffness
   let scaleZeta = preset.scaleDampingRatio
-  if (stepIntervalMs != null && stepIntervalMs > 0 && stepIntervalMs < 420) {
-    const t = 1 - Math.max(0, stepIntervalMs - 160) / 260
-    k = Math.max(k, k + (230 - k) * t)
-    zeta = Math.max(zeta, zeta + (0.85 - zeta) * t)
-    scaleK = Math.max(scaleK, scaleK + (250 - scaleK) * t)
-    scaleZeta = Math.max(scaleZeta, scaleZeta + (0.88 - scaleZeta) * t)
+  let stagger = preset.staggerBaseS
+  if (strip || (stepIntervalMs != null && stepIntervalMs > 0)) {
+    const step = stepIntervalMs != null && stepIntervalMs > 0 ? stepIntervalMs : 3000
+    const rapid = Math.min(1, Math.max(0, (600 - step) / 300))
+    stagger *= 1 - rapid
+    zeta = Math.max(zeta, rapid * 0.88)
+    scaleZeta = Math.max(scaleZeta, rapid * 0.88)
+    const budget = strip
+      ? Math.max(80, Math.min(200, step * 0.32, 130 + step * 0.06))
+      : Math.max(100, Math.min(300, step * 0.45, 190 + step * 0.09))
+    // 单位质量弹簧首次走完 90% 位移的近似时间为 (4ζ - 0.2) / √k 秒。
+    const minK = (ratio: number) => ((4 * ratio - 0.2) * 1000 / budget) ** 2
+    k = Math.max(k, minK(zeta))
+    scaleK = Math.max(scaleK, minK(scaleZeta))
   }
   return {
     position: { mass: 1, stiffness: k, damping: 2 * zeta * Math.sqrt(k) },
     scale: { mass: 1, stiffness: scaleK, damping: 2 * scaleZeta * Math.sqrt(scaleK) },
-    staggerBaseS: preset.staggerBaseS,
+    staggerBaseS: stagger,
     focusDelayMul: preset.focusDelayMul,
     inactiveScale: preset.inactiveScale,
     wordFloatEm: preset.wordFloatEm,

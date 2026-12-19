@@ -45,7 +45,7 @@ import { placeRuby, rubyGroups, rubyText } from './ruby-layout'
 import { Spring } from './spring'
 import { spotlightAt } from './stage-effects'
 import { placeStripLines } from './strip-slots'
-import { buildTimeline, getTimelineState, getWordProgress } from './timeline'
+import { buildTimeline, getTimelineState, getWordProgress, mainLineStepIntervalMs } from './timeline'
 import { EMPTY_LYRICS } from './types'
 import { holdVibrato, vibratoWave } from './vibrato'
 import { dissolveState, shatterState } from './word-effects'
@@ -851,7 +851,6 @@ export class LyricPlayer {
   // 上一次重绘逐字效果的时间（见 LYRIC_DETAIL_FRAME_MS）
   private lastDetail = Number.NEGATIVE_INFINITY
   private lastTimeMs: number | null = null
-  private lastFocusChangeTimeMs: number | null = null
   private currentStepIntervalMs: number | null = null
   // 最近一次跳转（拖动进度、打开页面、换歌）的落点：消散特效在它之前就该消散的字直接显示
   private seekAt = Number.NEGATIVE_INFINITY
@@ -955,7 +954,6 @@ export class LyricPlayer {
     this.hoveredView = -1
     this.pressedView = -1
     this.lastTimeMs = null
-    this.lastFocusChangeTimeMs = null
     this.currentStepIntervalMs = null
     this.build()
   }
@@ -1190,7 +1188,7 @@ export class LyricPlayer {
   }
 
   private syncMotionSprings() {
-    const springs = resolveMotionSprings(this.lyrics.motion, this.currentStepIntervalMs)
+    const springs = resolveMotionSprings(this.lyrics.motion, this.currentStepIntervalMs, this.options.strip)
     this.container.style.setProperty('--lyric-blur-in', `${Math.round(springs.blurInTau * 1600)}ms`)
     this.container.style.setProperty('--lyric-blur-out', `${Math.round(springs.blurOutTau * 1600)}ms`)
     for (const view of this.views) {
@@ -1661,17 +1659,9 @@ export class LyricPlayer {
       this.state.focus = this.stripFocus(this.state.focus)
     this.activeLines = new Set(this.state.active)
     const focusChanged = this.state.focus !== previousFocus
-    if (focusChanged) {
-      if (!this.teleport && this.lastFocusChangeTimeMs != null && timeMs > this.lastFocusChangeTimeMs)
-        this.currentStepIntervalMs = timeMs - this.lastFocusChangeTimeMs
-      else
-        this.currentStepIntervalMs = null
-      this.lastFocusChangeTimeMs = timeMs
-      this.syncMotionSprings()
-    }
-    else if (this.teleport) {
-      this.currentStepIntervalMs = null
-      this.lastFocusChangeTimeMs = timeMs
+    if (focusChanged || this.teleport) {
+      const item = this.items[this.state.focus]
+      this.currentStepIntervalMs = item?.kind === 'line' ? mainLineStepIntervalMs(this.lyrics.lines, item.line) : null
       this.syncMotionSprings()
     }
     // 单行条只把此刻显示的一行交给读屏（它是导航栏链接的文字）
@@ -1993,7 +1983,7 @@ export class LyricPlayer {
 
     // 阶梯入场与空间弧线：仅对真实可视区内的条目计阶梯（不含 300px 离屏缓冲区）；
     // 出局句零延迟立即上移，新焦点句按 focusDelayMul 轻微蓄力错拍，待唱句按阶梯延迟波浪递进
-    const motionSprings = resolveMotionSprings(this.lyrics.motion, this.currentStepIntervalMs)
+    const motionSprings = resolveMotionSprings(this.lyrics.motion, this.currentStepIntervalMs, this.options.strip)
     const focusDelay = motionSprings.staggerBaseS * motionSprings.focusDelayMul
     let delay = focusDelay
     let step = motionSprings.staggerBaseS

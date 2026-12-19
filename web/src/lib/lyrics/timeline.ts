@@ -189,3 +189,21 @@ export function getWordProgress(start: number, end: number, timeMs: number): num
     return timeMs >= start ? 1 : 0
   return Math.min(1, Math.max(0, (timeMs - start) / (end - start)))
 }
+
+/** 下一次主唱焦点切换前的时间。重叠演唱时先唱的行保持焦点，背景声不单独切行。 */
+export function mainLineStepIntervalMs(lines: LyricLine[], index: number): number | null {
+  const line = lines[index]
+  if (!line || line.isBackground)
+    return null
+  let start = line.start
+  for (let i = index - 1; i >= 0; i--) {
+    if (!lines[i].isBackground)
+      start = Math.max(start, lines[i].end)
+  }
+  for (let i = index + 1; i < lines.length; i++) {
+    if (!lines[i].isBackground)
+      // 不把长停顿算进入场时间，给句末转入间奏留出余量。
+      return Math.max(1, Math.min(line.end + LYRIC_INTERLUDE_DELAY_MS, Math.max(line.end, lines[i].start)) - start)
+  }
+  return line.end > start ? line.end - start : null
+}

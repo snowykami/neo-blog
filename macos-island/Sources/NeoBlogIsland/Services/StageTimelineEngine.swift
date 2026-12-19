@@ -242,20 +242,22 @@ enum StageTimelineEngine {
         return (items, nil)
     }
 
-    /// 计算收起态单行条当前焦点行相对上一条主唱行的推进间隔（ms），供 <420ms 快切段收紧弹簧阻尼
+    /// 与网页 timeline.ts 一致，重叠演唱时先唱的主唱保持焦点。
     static func mainLineStepIntervalMs(
         forFocusIndex focusIdx: Int?,
         in lines: [LyricLinePayload]
     ) -> Double? {
-        guard let focusIdx, lines.indices.contains(focusIdx), focusIdx > 0 else {
-            return nil
+        guard let i = focusIdx, lines.indices.contains(i), !lines[i].isBackground else { return nil }
+        let line = lines[i]
+        var start = line.start
+        for j in stride(from: i - 1, through: 0, by: -1) where !lines[j].isBackground {
+            start = max(start, lines[j].end)
         }
-        let currentStart = lines[focusIdx].start
-        for i in stride(from: focusIdx - 1, through: 0, by: -1) where !lines[i].isBackground {
-            let delta = currentStart - lines[i].start
-            return delta > 0 ? delta : nil
+        for j in (i + 1)..<lines.count where !lines[j].isBackground {
+            // 与网页 LYRIC_INTERLUDE_DELAY_MS 一致，最多计入句末 100ms 空隙。
+            return max(1, min(line.end + 100, max(line.end, lines[j].start)) - start)
         }
-        return nil
+        return line.end > start ? line.end - start : nil
     }
 
     /// 1:1 对齐 music-page-controls.tsx handleCopyLyrics：按当前音译/翻译开关动态排版整首歌词文本

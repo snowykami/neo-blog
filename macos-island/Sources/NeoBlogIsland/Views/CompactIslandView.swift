@@ -213,7 +213,7 @@ private struct StripStageContainerView: View {
             )
             let motionSprings = LyricSpecs.resolveMotionSprings(
                 motion: store.lyrics.motion,
-                stepIntervalMs: stepIntervalMs
+                stepIntervalMs: stepIntervalMs, strip: true
             )
             let stageSpring = Spring(
                 mass: motionSprings.position.mass,
