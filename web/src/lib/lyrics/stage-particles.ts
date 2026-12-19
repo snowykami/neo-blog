@@ -993,6 +993,32 @@ export interface StageParticlesOptions {
   resolution?: number
 }
 
+/** 仅调节新粒子数量，已生成的粒子仍按原轨迹和寿命运动。 */
+export class ParticleEmissionBudget {
+  private slowMs = 0
+  private stableMs = 0
+  private scale = 1
+
+  sample(elapsed: number, playing: boolean) {
+    // 暂停、后台恢复与首帧不参与判断，保留当前档位。
+    if (!playing || !(elapsed > 0 && elapsed < 250)) {
+      this.slowMs = this.stableMs = 0
+      return this.scale
+    }
+    this.slowMs = elapsed > 27 ? this.slowMs + elapsed : Math.max(0, this.slowMs - elapsed)
+    this.stableMs = elapsed < 22 ? this.stableMs + elapsed : 0
+    if (this.slowMs >= 650) {
+      this.scale = this.scale === 1 ? 0.65 : 0.35
+      this.slowMs = 0
+    }
+    else if (this.stableMs >= 4500) {
+      this.scale = this.scale === 0.35 ? 0.65 : 1
+      this.stableMs = 0
+    }
+    return this.scale
+  }
+}
+
 export class StageParticles {
   private ctx: CanvasRenderingContext2D | null
   private scale: number

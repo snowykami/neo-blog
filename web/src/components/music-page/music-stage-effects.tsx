@@ -12,7 +12,7 @@ import { LYRIC_COLORS } from '@/lib/lyrics/colors'
 import { backgroundLevel, particleHeartLevel, particlePulses, particleRawPeriodMs, particleSway, particleTempoScale, periodOf, rhythmContext } from '@/lib/lyrics/rhythm/effects'
 import { rhythmModelFor } from '@/lib/lyrics/rhythm/source'
 import { getStageSignals } from '@/lib/lyrics/stage-effects'
-import { StageParticles } from '@/lib/lyrics/stage-particles'
+import { ParticleEmissionBudget, StageParticles } from '@/lib/lyrics/stage-particles'
 import { cn } from '@/lib/utils'
 
 // 背景呼吸与染色的最大不透明度
@@ -174,8 +174,7 @@ export function MusicStageEffects({
     let frame = 0
     let last = performance.now()
     let lastRender = Number.NEGATIVE_INFINITY
-    let slowMs = 0
-    let stableMs = 0
+    const emissionBudget = new ParticleEmissionBudget()
     let lastTimeMs: number | null = null
     let prevSettledTimeMs: number | null = null
     let wasSettled = false
@@ -215,19 +214,7 @@ export function MusicStageEffects({
         frame = requestAnimationFrame(tick)
         return
       }
-      // 持续掉帧时只降低装饰粒子发射量，恢复需稳定数秒，切后台的长间隔不计。
-      const elapsed = now - lastRender
-      if (stateRef.current.isPlaying && elapsed < 250) {
-        slowMs = elapsed > 27 ? slowMs + elapsed : Math.max(0, slowMs - elapsed)
-        stableMs = elapsed < 22 ? stableMs + elapsed : 0
-        if (slowMs >= 650)
-          particles.emissionScale = 0.35
-        else if (stableMs >= 4500)
-          particles.emissionScale = 1
-      }
-      else {
-        slowMs = stableMs = 0
-      }
+      particles.emissionScale = emissionBudget.sample(now - lastRender, stateRef.current.isPlaying)
       lastRender = now
       // 切到后台再回来时不一次推进太久
       const dt = Math.min(0.05, (now - last) / 1000)

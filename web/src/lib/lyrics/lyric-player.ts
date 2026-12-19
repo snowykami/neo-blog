@@ -172,6 +172,8 @@ interface ItemView {
   // 间奏展开程度（0 收起，1 展开）
   expand?: Spring
   words: WordView[]
+  wordsIdle?: boolean
+  paintedPose?: { x: number, y: number, scale: number, rot: number }
   emphasis: EmphasisView[]
   extras: HTMLElement[]
   rubyUnits: RubyUnitView[]
@@ -495,14 +497,22 @@ function splitGraphemes(text: string): string[] {
 let measureContext: CanvasRenderingContext2D | null | undefined
 
 /** 文字按元素的字体排出的宽度（px）：用 canvas 测量，不受行的缩放与字的特效变换影响；trim=false 时保留 white-space:pre 渲染的词间空格 */
-function textWidth(el: HTMLElement, text: string, trim = true): number | null {
+function textWidth(cache: Map<string, number>, el: HTMLElement, text: string, trim = true): number | null {
   measureContext ??= el.ownerDocument.createElement('canvas').getContext('2d')
   const sample = trim ? text.trim() : text
   if (!measureContext || !sample)
     return null
   const style = getComputedStyle(el)
-  measureContext.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
-  return measureContext.measureText(sample).width
+  const font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+  const key = `${font}\n${sample}`
+  const cached = cache.get(key)
+  if (cached != null)
+    return cached
+  measureContext.font = font
+  const width = measureContext.measureText(sample).width
+  if (cache.size < 2048)
+    cache.set(key, width)
+  return width
 }
 
 // 同一排相邻两段音译的最小间距（音译字号的倍数，兼顾紧凑节奏与防粘连）
@@ -539,14 +549,14 @@ function resetRubyUnits(units: RubyUnitView[]) {
 }
 
 // 第一轮读写按整首批处理，只有确实发生折行的单元才单独复测。
-function layoutRubyUnits(units: RubyUnitView[], showRomanization: boolean, mainEl?: HTMLElement | null) {
+function layoutRubyUnits(widths: Map<string, number>, units: RubyUnitView[], showRomanization: boolean, mainEl?: HTMLElement | null) {
   if (units.length === 0)
     return
   const furiPads = units.map((unit) => {
     if (!unit.furigana || unit.furiganaParts.length === 0)
       return 0
-    const charWidth = textWidth(unit.word, unit.wordText) ?? unit.word.offsetWidth
-    const furiWidth = unit.furiganaParts.reduce((sum, part) => sum + (textWidth(part.el, part.text) ?? 0), 0)
+    const charWidth = textWidth(widths, unit.word, unit.wordText) ?? unit.word.offsetWidth
+    const furiWidth = unit.furiganaParts.reduce((sum, part) => sum + (textWidth(widths, part.el, part.text) ?? 0), 0)
     const pad = Math.max(0, (furiWidth - charWidth) / 2)
     if (pad > 0) {
       unit.el.style.marginLeft = `${pad.toFixed(1)}px`
@@ -585,7 +595,7 @@ function layoutRubyUnits(units: RubyUnitView[], showRomanization: boolean, mainE
     const slice = romanItems.slice(fromIndex)
     const metrics: RubyMetrics[] = slice.map(({ unit }, localIdx) => {
       const k = fromIndex + localIdx
-      const firstWidth = textWidth(unit.parts[0].el, unit.parts[0].text, false) ?? 0
+      const firstWidth = textWidth(widths, unit.parts[0].el, unit.parts[0].text, false) ?? 0
       const prevUnit = k > 0 ? romanItems[k - 1].unit : null
       const intraWord = prevUnit != null
         && unit.wordIndex === prevUnit.wordIndex + 1
@@ -593,9 +603,9 @@ function layoutRubyUnits(units: RubyUnitView[], showRomanization: boolean, mainE
       return {
         left: unit.el.offsetLeft,
         top: unit.el.offsetTop,
-        charWidth: textWidth(unit.word, unit.wordText) ?? unit.word.offsetWidth,
+        charWidth: textWidth(widths, unit.word, unit.wordText) ?? unit.word.offsetWidth,
         firstWidth,
-        rubyWidth: unit.parts.reduce((sum, part, i) => sum + (i === 0 ? firstWidth : textWidth(part.el, part.text, false) ?? 0), 0),
+        rubyWidth: unit.parts.reduce((sum, part, i) => sum + (i === 0 ? firstWidth : textWidth(widths, part.el, part.text, false) ?? 0), 0),
         intraWord,
         joined: unit.joined,
         rowLeft: contentLeft,
@@ -860,6 +870,9 @@ export class LyricPlayer {
   private containerHeight = 0
   private narrow = false
   private fontSize = 16
+  // 只缓存同一首歌同一字体的字宽。折行、可用宽度与注音避让仍按当前布局计算。
+  private textWidths = new Map<string, number>()
+  private wordMotion: ReturnType<typeof resolveMotionSprings> | null = null
   private layoutDirty = true
   private heightsDirty = false
   private teleport = true
@@ -934,6 +947,7 @@ export class LyricPlayer {
   }
 
   private onFontsLoaded = () => {
+    this.textWidths.clear()
     this.layoutDirty = true
     this.wake()
   }
@@ -957,10 +971,13 @@ export class LyricPlayer {
   setLyrics(lyrics: ResolvedLyrics) {
     if (lyrics === this.lyrics)
       return
+    if (this.lyrics.motion !== lyrics.motion)
+      this.wordMotion = lyrics.motion ? resolveMotionSprings(lyrics.motion) : null
     if (this.canPatchSecondaryLyrics(this.lyrics, lyrics)) {
       this.patchSecondaryLyrics(lyrics)
       return
     }
+    this.textWidths.clear()
     this.lyrics = lyrics
     // 全曲字体（来自歌词标注），字体栈见 lyric-player.css
     if (lyrics.font)
@@ -1641,7 +1658,7 @@ export class LyricPlayer {
     // 注音单元的排版会改变行宽与换行，先于测量高度
     for (const view of this.views)
       resetRubyUnits(view.rubyUnits)
-    const layouts = this.views.map(view => layoutRubyUnits(view.rubyUnits, this.display.showRomanization, view.main))
+    const layouts = this.views.map(view => layoutRubyUnits(this.textWidths, view.rubyUnits, this.display.showRomanization, view.main))
     for (const layout of layouts)
       layout?.apply()
     for (const layout of layouts)
@@ -2282,12 +2299,20 @@ export class LyricPlayer {
       const scale = view.scale.position
       const x = view.x.position
       const rot = view.rot.position
-      const xStr = Math.abs(x) < 0.02 ? '0' : `${x.toFixed(2)}px`
-      const rotStr = Math.abs(rot) < 0.02 ? '' : ` rotate(${rot.toFixed(2)}deg)`
-      const transform = `translate3d(${xStr}, ${y.toFixed(2)}px, 0) scale(${scale.toFixed(4)})${rotStr}`
-      if (transform !== view.transform) {
-        view.transform = transform
-        view.el.style.transform = transform
+      // 弹簧停稳后跳过数值格式化，仍保留亚像素变化时的字符串比较。
+      const pose = view.paintedPose ??= { x, y, scale, rot }
+      if (!view.transform || pose.x !== x || pose.y !== y || pose.scale !== scale || pose.rot !== rot) {
+        pose.x = x
+        pose.y = y
+        pose.scale = scale
+        pose.rot = rot
+        const xStr = Math.abs(x) < 0.02 ? '0' : `${x.toFixed(2)}px`
+        const rotStr = Math.abs(rot) < 0.02 ? '' : ` rotate(${rot.toFixed(2)}deg)`
+        const transform = `translate3d(${xStr}, ${y.toFixed(2)}px, 0) scale(${scale.toFixed(4)})${rotStr}`
+        if (transform !== view.transform) {
+          view.transform = transform
+          view.el.style.transform = transform
+        }
       }
 
       const item = view.item
@@ -2406,7 +2431,11 @@ export class LyricPlayer {
           view.el.classList.toggle('lyric-line--spot', spotlit)
         }
         const hdrExit = hdrExiting ? { weight: hdrExitWeight, targetAlpha: alpha, dimAlpha: wordDimAlpha, lineGain: linePeakGain } : null
-        this.paintWords(view, active, timeMs + LYRIC_ANIMATION_HEADSTART_MS, feather, wordDimAlpha, hdrExit, liftExitWeight)
+        // 退场最后一帧仍需清除遮罩和位移。强调特效有独立时间轴，不能随普通词休眠。
+        const wordsIdle = !active && !hdrExit && !liftExiting
+        if (view.words.length && (!wordsIdle || !view.wordsIdle))
+          this.paintWords(view, active, timeMs + LYRIC_ANIMATION_HEADSTART_MS, feather, wordDimAlpha, hdrExit, liftExitWeight)
+        view.wordsIdle = wordsIdle
         if (view.emphasis.length > 0) {
           if (this.display.effects && !this.reducedMotion)
             this.paintEmphasis(view, active, timeMs, hdrExit, liftExitWeight, debrisReads)
@@ -2501,7 +2530,7 @@ export class LyricPlayer {
     liftExitWeight = 0,
   ) {
     const bg = view.item.kind === 'line' && Boolean(this.lyrics.lines[view.item.line]?.isBackground)
-    const motionSpec = this.lyrics.motion ? resolveMotionSprings(this.lyrics.motion) : null
+    const motionSpec = this.wordMotion
     const wordFloatEm = motionSpec ? motionSpec.wordFloatEm : LYRIC_WORD_FLOAT_EM
     const bounceBell = motionSpec ? motionSpec.bounceBell : 0
     const floatPx = wordFloatEm * this.fontSize * (bg ? 2 : 1)
@@ -2509,6 +2538,8 @@ export class LyricPlayer {
     const effectsOn = this.display.effects && !this.reducedMotion
     const wordEndAlpha = hdrExit ? hdrExitEndAlpha(hdrExit.targetAlpha, hdrExit.lineGain) : 0
     const exitWeight = hdrExit ? hdrExit.weight : liftExitWeight
+    const dimOpacity = String(dimAlpha)
+    let finalLift: string | undefined
     for (const word of view.words) {
       let mask = ''
       let maskPos = ''
@@ -2519,7 +2550,9 @@ export class LyricPlayer {
       if (active && width > 0) {
         const progress = getWordProgress(word.word.start, word.word.end, timeMs)
         if (progress <= 0) {
-          opacity = String(dimAlpha)
+          if (word.opacity === dimOpacity && !word.mask && !word.transform)
+            continue
+          opacity = dimOpacity
         }
         else if (progress < 1) {
           // 遮罩按像素定位：强调词四周有内边距，揭示位置从内边距之后算起；静态渐变图只写一次，每帧仅更新 maskPosition
@@ -2532,8 +2565,15 @@ export class LyricPlayer {
             mask = `linear-gradient(90deg, #000 ${(x - feather).toFixed(1)}px, rgb(0 0 0 / ${dimAlpha}) ${x.toFixed(1)}px)`
           }
         }
-        if (outerLifts && progress > 0)
-          transform = `translateY(${(-floatPx * liftCurve(progress)).toFixed(2)}px)`
+        if (outerLifts && progress > 0) {
+          if (progress === 1) {
+            finalLift ??= `translateY(${(-floatPx * liftCurve(1)).toFixed(2)}px)`
+            transform = finalLift
+          }
+          else {
+            transform = `translateY(${(-floatPx * liftCurve(progress)).toFixed(2)}px)`
+          }
+        }
       }
       else {
         const progress = (hdrExit && !word.split) || (outerLifts && exitWeight > 0)
@@ -2599,7 +2639,7 @@ export class LyricPlayer {
     debrisReads: Map<HTMLElement, DebrisMeasured> | null = null,
   ) {
     const bg = view.item.kind === 'line' && Boolean(this.lyrics.lines[view.item.line]?.isBackground)
-    const motionSpec = this.lyrics.motion ? resolveMotionSprings(this.lyrics.motion) : null
+    const motionSpec = this.wordMotion
     const wordFloatEm = motionSpec ? motionSpec.wordFloatEm : LYRIC_WORD_FLOAT_EM
     const bounceBell = motionSpec ? motionSpec.bounceBell : 0
     // 强调词单字共享与普通词完全一致的演唱上浮基线（唱完后保持在同一上浮高度，直到整行结束随 liftExitWeight / hdrExit 平滑回落）

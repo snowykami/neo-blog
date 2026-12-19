@@ -152,6 +152,30 @@ describe('振假名渲染与 HDR 跨行平滑退场', () => {
     strip.cleanup()
   })
 
+  it('普通词退场后清空样式，回拖时重新显示对应进度的遮罩和上浮', () => {
+    const ctx = mountPlayer(sampleLyrics, { itemHeight: 60 })
+    try {
+      const word = ctx.container.querySelector<HTMLElement>('.lyric-unit > .lyric-word')!
+      Object.defineProperty(word, 'offsetWidth', { value: 64 })
+      ctx.step(1.2, 16)
+      const mask = word.style.maskPosition
+      const lift = word.style.transform
+      expect(mask).not.toBe('')
+      expect(lift).toContain('translateY')
+      ctx.step(1.8, 600)
+      ctx.step(2.1, 300)
+      ctx.step(2.2, 100)
+      expect(word.style.maskPosition).toBe('')
+      expect(word.style.transform).toBe('')
+      ctx.step(1.2, 16)
+      expect(word.style.maskPosition).toBe(mask)
+      expect(word.style.transform).toBe(lift)
+    }
+    finally {
+      ctx.cleanup()
+    }
+  })
+
   it('跨行退场时 HDR 保持静态素材并经由不透明度在 0.4s 内平滑过渡且避让模糊滤镜，结束后清理退场态', () => {
     const ctx = mountPlayer(sampleLyrics, { hdr: true })
     // 第一行正在唱
