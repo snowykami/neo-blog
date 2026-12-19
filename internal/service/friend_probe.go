@@ -36,6 +36,7 @@ const (
 	friendReviewLeaseTTL    = 2 * time.Minute
 	friendAIReviewTimeout   = 35 * time.Second
 	friendProbeRoundLease   = "friend_probe:round_active"
+	friendProbeRerunKey     = friendProbeRoundLease + ":rerun"
 )
 
 var (
@@ -975,15 +976,21 @@ func EnqueueFriendProbeRound(forceBacklink bool) {
 
 // RunFriendLinksProbeRound 批量并发拨测所有已公开（或含预通过）的友链（通过租约防并发重叠执行，支持并发配置变更自动补跑）
 func RunFriendLinksProbeRound(forceBacklink bool) {
-	const rerunKey = friendProbeRoundLease + ":rerun"
+	if TryRunFriendLinksProbeRound(forceBacklink) {
+		return
+	}
+	if forceBacklink {
+		_ = sharedstate.Current().Set(friendProbeRerunKey, "1", 5*time.Minute)
+	} else {
+		_, _ = sharedstate.Current().SetNX(friendProbeRerunKey, "0", 5*time.Minute)
+	}
+}
+
+// TryRunFriendLinksProbeRound 未取得租约时由调用方决定重试或合并请求。
+func TryRunFriendLinksProbeRound(forceBacklink bool) bool {
 	lease, err := sharedstate.AcquireLease(friendProbeRoundLease, 5*time.Minute)
 	if err != nil || lease == nil {
-		if forceBacklink {
-			_ = sharedstate.Current().Set(rerunKey, "1", 5*time.Minute)
-		} else {
-			_, _ = sharedstate.Current().SetNX(rerunKey, "0", 5*time.Minute)
-		}
-		return
+		return false
 	}
 	defer lease.Release()
 
@@ -1008,10 +1015,11 @@ func RunFriendLinksProbeRound(forceBacklink bool) {
 			}
 			wg.Wait()
 		}
-		nextVal, hasRerun, _ := sharedstate.Current().Take(rerunKey)
+		nextVal, hasRerun, _ := sharedstate.Current().Take(friendProbeRerunKey)
 		if !hasRerun {
 			break
 		}
 		runForce = nextVal == "1"
 	}
+	return true
 }

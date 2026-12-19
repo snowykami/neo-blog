@@ -1,18 +1,21 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useLayoutEffect, useSyncExternalStore } from 'react'
 import { useNav } from '@/contexts/nav-context'
 
-/**
- * 全屏页面的标记：挂载时让顶栏收起为手势条并隐藏页脚，离开页面时恢复。
- * 放在全屏页面（如设置了「全屏」的独立页面）的内容中即可，只输出一段隐藏普通顶栏与页脚的样式
- */
+const subscribe = () => () => {}
+const clientSnapshot = () => false
+const serverSnapshot = () => true
+
+/** 全屏页收起顶栏、隐藏页脚。Activity 隐藏和恢复页面时也同步释放和重建。 */
 export function FullscreenChrome() {
   const { setFullscreen } = useNav()
-  useEffect(() => {
+  const hydrating = useSyncExternalStore(subscribe, clientSnapshot, serverSnapshot)
+  useLayoutEffect(() => {
     setFullscreen(true)
     return () => setFullscreen(false)
   }, [setFullscreen])
-  // 水合前（服务端渲染的首屏）先隐藏普通顶栏与页脚，避免切换为收起状态前闪一下
-  return <style>{'[data-site-header="sticky"],[data-site-footer]{display:none}'}</style>
+
+  // 只在服务端首屏防闪烁。Activity 隐藏的 style 仍作用于整份文档，水合后必须移除。
+  return hydrating ? <style>{'[data-site-header="sticky"],[data-site-footer]{display:none}'}</style> : null
 }

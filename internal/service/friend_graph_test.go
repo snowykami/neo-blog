@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"testing/iotest"
+	"time"
 
 	"github.com/snowykami/neo-blog/internal/dto"
 	"github.com/snowykami/neo-blog/internal/model"
@@ -139,5 +140,24 @@ func TestFriendGraphProbeRefresh(t *testing.T) {
 	}
 	if hits != 4 {
 		t.Fatalf("expected 4 backlink fetches, got %d", hits)
+	}
+}
+
+func TestFriendGraphScheduledProbeLease(t *testing.T) {
+	setupFriendTest(t)
+	lease, err := sharedstate.AcquireLease(friendProbeRoundLease, time.Minute)
+	if err != nil || lease == nil {
+		t.Fatal("failed to simulate previous replica")
+	}
+	defer lease.Release()
+	if TryRunFriendLinksProbeRound(false) {
+		t.Fatal("scheduled probe should retry when previous replica is active")
+	}
+	if _, ok, err := sharedstate.Current().Get(friendProbeRerunKey); err != nil || ok {
+		t.Fatal("scheduled probe must not delegate to previous replica")
+	}
+	RunFriendLinksProbeRound(true)
+	if v, ok, err := sharedstate.Current().Get(friendProbeRerunKey); err != nil || !ok || v != "1" {
+		t.Fatal("manual forced probe must still queue a forced rerun")
 	}
 }
