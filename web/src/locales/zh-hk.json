@@ -5910,6 +5910,8 @@
     "graph_close": "關閉詳情",
     "graph_neighbors": "相鄰 {count} 個站點",
     "graph_stats": "{nodes} 個站點 · {edges} 條連線",
+    "graph_backlink": "金色箭頭表示該站連回本站",
+    "graph_restore": "點擊空白處返回本站視角",
     "graph_hint": "拖動節點或畫布，點擊查看關係",
     "graph_error": "二跳資料暫時無法使用",
     "graph_loading": "正在讀取星圖…",

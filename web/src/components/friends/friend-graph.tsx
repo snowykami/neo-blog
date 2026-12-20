@@ -16,6 +16,7 @@ import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { getFriendGraph } from '@/api/friend'
+import { ImageAvatar } from '@/components/common/avatar'
 import { FullscreenChrome } from '@/components/layout/fullscreen-chrome'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -39,6 +40,7 @@ export default function FriendGraph({ groups, site, refreshDirectory }: { groups
   const [host, setHost] = useState<HTMLElement | null>(null)
   const full = host !== null
   const [query, setQuery] = useState('')
+  const [center, setCenter] = useState<GraphNode | null>(null)
   const [selected, select] = useState<GraphNode | null>(null)
   const toggle = useRef<HTMLButtonElement>(null)
   const position = useRef<number | null>(null)
@@ -130,24 +132,29 @@ export default function FriendGraph({ groups, site, refreshDirectory }: { groups
         site,
         groups.filter(g => active.includes(g.id)).flatMap(g => g.links),
         sources,
-        expand,
+        true,
       ),
-    [site, groups, active, sources, expand],
+    [site, groups, active, sources],
   )
   // 切换站内全屏会重新挂载画布，跟随实际画布的生命周期创建和释放引擎。
   const canvas = useCallback((element: HTMLCanvasElement | null) => {
     if (!element)
       return
-    const view = mountGraph(element, graph, select)
+    const view = mountGraph(element, graph, (node, focal) => {
+      select(node)
+      setCenter(focal)
+    }, expand)
     engine.current = view
     return () => {
       view.destroy()
       engine.current = null
     }
-  }, [graph])
+  }, [graph, expand])
+  const root = graph.visible[0]
+  const displayed = center ?? (!expand ? root : null)
   const needle = query.trim().toLowerCase()
   const matches = needle
-    ? graph.visible.filter(n => `${n.name} ${n.url}`.toLowerCase().includes(needle)).slice(0, 6)
+    ? graph.visible.filter(n => (!displayed || n === displayed || displayed.adj.has(n)) && `${n.name} ${n.url}`.toLowerCase().includes(needle)).slice(0, 6)
     : []
   function locate(n: GraphNode) {
     engine.current?.focus(n)
@@ -301,6 +308,13 @@ export default function FriendGraph({ groups, site, refreshDirectory }: { groups
             >
               <XIcon />
             </Button>
+            <ImageAvatar
+              src={selected.avatar}
+              alt={selected.name}
+              fallback={selected.name.slice(0, 1)}
+              sizes="36px"
+              className="float-left mr-2 size-9"
+            />
             <a
               href={selected.url}
               rel="noopener noreferrer"
@@ -311,9 +325,14 @@ export default function FriendGraph({ groups, site, refreshDirectory }: { groups
               {' '}
               <ExternalLinkIcon className="inline size-3" />
             </a>
-            <p className="mt-1 text-xs text-slate-300">
+            <p className="truncate text-xs text-slate-400" title={selected.url}>{selected.url}</p>
+            {selected.description && (
+              <p className="clear-both line-clamp-2 pt-2 text-xs break-words text-slate-200">{selected.description}</p>
+            )}
+            <p className="clear-both mt-1 text-xs text-slate-300">
               {t('graph_neighbors', { count: selected.adj.size })}
             </p>
+            {selected.linksBack && <p className="mt-1 text-xs text-amber-300">{t('graph_backlink')}</p>}
             {selected.hop === 2 && (
               <p className="mt-2 max-h-24 overflow-auto text-xs break-words text-slate-300">
                 {[...selected.adj].map(n => n.name).join(' · ')}
@@ -328,7 +347,7 @@ export default function FriendGraph({ groups, site, refreshDirectory }: { groups
       )}
       >
         <span className="tabular-nums">
-          {t('graph_stats', { nodes: graph.visible.length, edges: graph.edges.length })}
+          {t('graph_stats', { nodes: displayed ? displayed.adj.size + 1 : graph.visible.length, edges: displayed ? displayed.adj.size : graph.edges.length })}
         </span>
         <span role="status">
           {status === 'error'
@@ -339,7 +358,7 @@ export default function FriendGraph({ groups, site, refreshDirectory }: { groups
                 ? t('graph_limit')
                 : expand && !graph.sampled
                   ? t('graph_pending')
-                  : t('graph_hint')}
+                  : center ? t('graph_restore') : t('graph_hint')}
         </span>
         {status === 'error' && (
           <Button

@@ -5910,6 +5910,8 @@
     "graph_close": "상세 정보 닫기",
     "graph_neighbors": "연결된 사이트 {count}개",
     "graph_stats": "사이트 {nodes}개 · 연결 {edges}개",
+    "graph_backlink": "금색 화살표는 이 사이트로 돌아오는 링크입니다",
+    "graph_restore": "빈 곳을 클릭하면 전체 지도로 돌아갑니다",
     "graph_hint": "드래그하여 이동하고 클릭하여 관계 보기",
     "graph_error": "2단계 데이터를 불러오지 못했습니다",
     "graph_loading": "불러오는 중…",

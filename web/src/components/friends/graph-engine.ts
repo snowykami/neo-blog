@@ -13,6 +13,8 @@ export interface GraphNode extends Point {
   name: string
   url: string
   avatar?: string
+  description?: string
+  linksBack?: boolean
   image?: HTMLImageElement
   tint?: StarTint
   hop: number
@@ -95,6 +97,8 @@ export function buildGraph(
     edges.push({ a, b, rest: 0, stiffness: 0 })
   }
   const root = add(URL.canParse(site.url) && /^https?:\/\//i.test(site.url) ? site.url : window.location.origin, 0, site.name, site.avatar)
+  root.description = site.description
+  const cards = new Map<string, FriendSiteCard>()
   const byID = new Map(sources.map(s => [s.id, s]))
   const lists = new Map<GraphNode, string[]>()
   for (const friend of friends) {
@@ -103,10 +107,24 @@ export function buildGraph(
     const n = add(friend.url, 1, friend.name, friend.avatarUrl || friend.avatar)
     if (n === root)
       continue
+    n.description = friend.description
     n.tint = paletteTint(resolveFriendPalette(friend.colorKey).hex)
     link(root, n)
     const source = byID.get(friend.id)
     if (source?.url === friend.url) {
+      n.linksBack = source.targets.some(url => URL.canParse(url) && /^https?:/i.test(url) && siteKey(url) === siteKey(root.url))
+      for (const card of source.cards ?? []) {
+        if (!URL.canParse(card.url))
+          continue
+        const key = siteKey(card.url)
+        const known = cards.get(key)
+        cards.set(key, {
+          url: card.url,
+          name: known?.name || card.name,
+          description: known?.description || card.description,
+          avatar: known?.avatar || card.avatar,
+        })
+      }
       n.count = source.targets.length
       lists.set(n, source.targets)
     }
@@ -126,7 +144,14 @@ export function buildGraph(
           break
         }
         const parsed = new URL(url)
-        link(n, add(url, 2, parsed.hostname + parsed.pathname.replace(/\/$/, '')))
+        const card = cards.get(siteKey(url))
+        const peer = add(url, 2, card?.name || parsed.hostname + parsed.pathname.replace(/\/+$/, ''))
+        if (peer.hop === 2 && card) {
+          peer.description = card.description
+          if (card.avatar?.startsWith('https://'))
+            peer.avatar = card.avatar
+        }
+        link(n, peer)
       }
     }
   }
@@ -184,10 +209,25 @@ export function buildGraph(
   return { visible, edges, limited, sampled: lists.size }
 }
 
+// 仅重排显示坐标，保留物理锚点和速度。少量邻居排成环，密集时按黄金角铺开。
+export function neighborhood(center: GraphNode) {
+  const positions = new Map<GraphNode, Point>([[center, { x: 0, y: 0 }]])
+  const count = center.adj.size
+  let i = 0
+  for (const n of center.adj) {
+    const angle = Math.PI + i * (count < 12 ? 2 * Math.PI / count : 2.399963)
+    const radius = count < 12 ? 0.64 : Math.sqrt(0.09 + 0.82 * i / count)
+    positions.set(n, { x: 610 * radius * Math.cos(angle), y: 350 * radius * Math.sin(angle) })
+    i++
+  }
+  return positions
+}
+
 export function mountGraph(
   canvas: HTMLCanvasElement,
   graph: ReturnType<typeof buildGraph>,
-  select: (node: GraphNode | null) => void,
+  select: (node: GraphNode | null, center: GraphNode | null) => void,
+  expand = true,
 ) {
   const c = canvas.getContext('2d')!
   const { visible, edges } = graph
@@ -206,18 +246,39 @@ export function mountGraph(
   else if (visible.some(n => n.x !== n.ax || n.y !== n.ay || n.vx || n.vy))
     lastTick = performance.now()
   let hover: GraphNode | undefined
+  let pendingHover: GraphNode | undefined
+  let hoverTimer: number | undefined
+  // 快速扫过小星点时不切换焦点，经过节点间的短空隙时保留高亮。
+  function setHover(next?: GraphNode, immediate = false) {
+    if (!immediate && next === pendingHover)
+      return
+    pendingHover = next
+    window.clearTimeout(hoverTimer)
+    if (next === hover)
+      return
+    if (immediate || reduced) {
+      hover = next
+      schedule()
+      return
+    }
+    hoverTimer = window.setTimeout(() => {
+      hover = next
+      schedule()
+    }, next ? 35 : 90)
+  }
   let selected: GraphNode | null = null
   let drag: { id: number, node?: GraphNode, a: number, b: number, moved: boolean, distance: number } | null
     = null
-  function reset() {
-    fit = Math.max(0.05, Math.min((w - 18) / (w < h ? 740 : 1280), (h - 18) / (w < h ? 1280 : 740)))
-    if (!visible.some(n => n.hop === 2))
-      fit *= 1.32
-    k = fit
-    x = w / 2
-    y = h / 2
-    focusNode(null)
-  }
+  let center: GraphNode | null = null
+  let layout: ReturnType<typeof neighborhood> | null = null
+  let camera: { x: number, y: number, k: number } | null = null
+  const hasOuter = expand && visible.some(n => n.hop === 2)
+  const view = visible.map(n => ({
+    dx: 0,
+    dy: 0,
+    opacity: expand || n.hop !== 2 ? 1 : 0,
+    radius: n.r,
+  }))
   function resize() {
     w = canvas.clientWidth
     h = canvas.clientHeight
@@ -225,12 +286,28 @@ export function mountGraph(
     canvas.width = w * ratio
     canvas.height = h * ratio
     c.scale(ratio, ratio)
-    reset()
+    fit = Math.max(0.05, Math.min((w - 18) / (w < h ? 740 : 1280), (h - 18) / (w < h ? 1280 : 740)))
+    camera = null
+    k = center || hasOuter ? fit : fit * 1.32
+    x = w / 2
+    y = h / 2
+    select(selected, center)
+    schedule()
   }
-  function focusNode(n: GraphNode | null) {
+  function focusNode(n: GraphNode | null, locate = false) {
     selected = n
-    hover = undefined
-    select(n)
+    setHover(undefined, true)
+    if (!n || n.hop !== 2 || !center?.adj.has(n)) {
+      center = n?.hop === 1 ? n : null
+      layout = center ? neighborhood(center) : null
+      if (center || !n || locate || n.hop === 0)
+        camera = { x: w / 2, y: h / 2, k: center || hasOuter ? fit : fit * 1.32 }
+      if (locate && n?.hop === 2) {
+        const scale = Math.max(fit, 1.35)
+        camera = { k: scale, x: w / 2 - scale * (w < h ? -n.y : n.x), y: h / 2 - scale * (w < h ? n.x : n.y) }
+      }
+    }
+    select(n, center)
     schedule()
   }
   function schedule() {
@@ -314,12 +391,45 @@ export function mountGraph(
     c.beginPath()
     c.arc(a, b, r, 0, Math.PI * 2)
   }
+  // 视觉状态独立于物理积分，打断过渡时从当前帧继续。
+  const edgeOpacity: number[] = edges.map(({ a }) => expand || !a.id ? 1 : 0)
+  const emphasis = visible.map(() => ({ hot: 0, dim: 0, label: 0 }))
+  let lastDraw = 0
+  let focus = 0
   function draw(now: number) {
     frame = 0
     if (lastTick !== null)
       tick(now)
     c.clearRect(0, 0, w, h)
     const active = drag?.node || hover || selected
+    // 静止后首帧只推进约一帧，避免把空闲时长算入渐变。
+    const elapsed = now - lastDraw > 50 ? 16 : Math.max(0, now - lastDraw)
+    lastDraw = now
+    const blend = reduced ? 1 : 1 - Math.exp(-elapsed / (active ? 52 : 70))
+    function fade(value: number, on: boolean) {
+      const target = on ? 1 : 0
+      const next = value + (target - value) * blend
+      if (Math.abs(target - next) < 0.01)
+        return target
+      schedule()
+      return next
+    }
+    focus = fade(focus, !!active)
+    const motion = reduced ? 1 : 1 - Math.exp(-elapsed / 95)
+    function approach(from: number, to: number, tolerance = 0.1) {
+      const next = from + (to - from) * motion
+      if (Math.abs(next - to) < tolerance)
+        return to
+      schedule()
+      return next
+    }
+    if (camera) {
+      x = approach(x, camera.x)
+      y = approach(y, camera.y)
+      k = approach(k, camera.k, 0.001)
+      if (x === camera.x && y === camera.y && k === camera.k)
+        camera = null
+    }
 
     c.save()
     c.translate(x, y)
@@ -327,9 +437,26 @@ export function mountGraph(
     if (w < h)
       c.rotate(Math.PI / 2)
     for (const n of visible) {
-      n.sx = x + k * (w < h ? -n.y : n.x)
-      n.sy = y + k * (w < h ? n.x : n.y)
-      n.size = n.hop === 2 ? Math.min(14, n.r * k) : Math.max(n.id ? 7 : 17, n.r * k ** 0.74)
+      const state = emphasis[n.id]
+      const bright = !active || active === n || active.adj.has(n)
+      state.hot = fade(state.hot, active === n)
+      state.dim = fade(state.dim, !bright)
+      const showLabel = !n.id || n.count >= 60 || n === active || n === center
+        || (n.hop === 1 && (k > 1.45 || !!active))
+        || (center && center.adj.size <= 18 && center.adj.has(n))
+      state.label = fade(state.label, bright && !!showLabel)
+      const v = view[n.id]
+      const pos = layout?.get(n)
+      v.opacity = fade(v.opacity, layout ? !!pos : expand || n.hop !== 2)
+      v.dx = approach(v.dx, pos ? pos.x - n.ax : 0)
+      v.dy = approach(v.dy, pos ? pos.y - n.ay : 0)
+      const px = n.x + v.dx
+      const py = n.y + v.dy
+      n.sx = x + k * (w < h ? -py : px)
+      n.sy = y + k * (w < h ? px : py)
+      const radius = !center ? n.r : n === center ? 44 : n.hop === 2 ? Math.min(16, 150 / Math.sqrt(center.adj.size)) : 19
+      v.radius = approach(v.radius, radius)
+      n.size = n.hop === 2 ? Math.min(22, v.radius * k) : Math.max(n.id ? 7 : 17, v.radius * k ** 0.74)
     }
     for (const r of [0.74, 1.05]) {
       c.beginPath()
@@ -339,10 +466,17 @@ export function mountGraph(
       c.stroke()
     }
     c.restore()
-    for (const { a, b, rest } of edges) {
-      const hot = active === a || active === b
-      c.strokeStyle = hot ? '#8fe8ffae' : active ? '#6586bd12' : a.id ? '#a9afff19' : '#75ccfa55'
-      c.lineWidth = hot ? 1.35 : 0.85
+    for (let i = 0; i < edges.length; i++) {
+      const { a, b, rest } = edges[i]
+      const shown = center ? a === center || b === center : expand || !a.id
+      const opacity = fade(edgeOpacity[i], shown)
+      edgeOpacity[i] = opacity
+      if (!opacity)
+        continue
+      const hot = Math.min(1, emphasis[a.id].hot + emphasis[b.id].hot)
+      c.strokeStyle = a.id ? '#a9afff' : '#75ccfa'
+      c.globalAlpha = ((a.id ? 0.1 : 0.33) * (1 - focus) + 0.07 * focus) * (1 - hot) * opacity
+      c.lineWidth = 0.85
       c.beginPath()
       c.moveTo(a.sx, a.sy)
       // 松绳下垂，拉紧时绷直。横向运动让绳腹稍滞后于两端。
@@ -362,22 +496,63 @@ export function mountGraph(
         c.lineTo(b.sx, b.sy)
       }
       c.stroke()
+      if (hot > 0) {
+        c.globalAlpha = 0.68 * hot * opacity
+        c.strokeStyle = '#8fe8ff'
+        c.lineWidth = 0.85 + hot * 0.5
+        c.stroke()
+      }
+    }
+    // 回链单独绘制，不加入邻接表和物理弹簧。
+    const root = visible[0]
+    for (const n of root.adj) {
+      const alpha = emphasis[n.id].hot * view[n.id].opacity
+      if (!n.linksBack || !alpha)
+        continue
+      const dx = root.sx - n.sx
+      const dy = root.sy - n.sy
+      const length = Math.hypot(dx, dy)
+      if (length < root.size + n.size + 8)
+        continue
+      const bend = Math.min(55, length * 0.26)
+      const end = length - root.size - 4
+      c.save()
+      c.translate(n.sx, n.sy)
+      c.rotate(Math.atan2(dy, dx))
+      c.globalAlpha = alpha
+      c.strokeStyle = c.fillStyle = '#ffc673'
+      c.lineWidth = 1.8
+      c.beginPath()
+      c.moveTo(0, 0)
+      c.quadraticCurveTo(end / 2, -bend, end, 0)
+      c.stroke()
+      c.translate(end, 0)
+      c.rotate(Math.atan2(bend, end / 2))
+      c.beginPath()
+      c.moveTo(0, 0)
+      c.lineTo(-9, -4)
+      c.lineTo(-9, 4)
+      c.fill()
+      c.restore()
     }
     const labels: GraphNode[] = []
     for (const n of [...visible].reverse()) {
+      if (!view[n.id].opacity)
+        continue
       const a = n.sx
       const b = n.sy
-      const r = n.size + (active === n ? 3 : 0)
+      const state = emphasis[n.id]
+      const r = n.size + 3 * state.hot
       if (a < -r || a > w + r || b < -r || b > h + r)
         continue
-      const bright = !active || active === n || active.adj.has(n)
-      c.globalAlpha = bright ? 1 : 0.23
-      if (n === active || !n.id || n.count >= 60) {
+      c.globalAlpha = view[n.id].opacity * (1 - 0.77 * state.dim)
+      const glow = !n.id || n.count >= 60 ? 1 : state.hot
+      if (glow > 0) {
         const g = c.createRadialGradient(a, b, r, a, b, r * 1.85)
         g.addColorStop(0, n.color)
         g.addColorStop(1, 'transparent')
         c.save()
-        c.globalAlpha *= 0.27
+        c.globalAlpha *= 0.27 * glow
         c.fillStyle = g
         circle(a, b, r * 1.85)
         c.fill()
@@ -386,7 +561,7 @@ export function mountGraph(
       c.fillStyle = n.color
       circle(a, b, r)
       c.fill()
-      if (n.hop !== 2 || r >= 10) {
+      if (n.hop !== 2 || n.size >= 10) {
         circle(a, b, r - 1.5)
         c.fillStyle = '#213655'
         c.fill()
@@ -404,12 +579,8 @@ export function mountGraph(
           c.fillText([...n.name][0], a, b)
         }
       }
-      if (
-        bright
-        && (!n.id || n.count >= 60 || n === active || (k > 1.45 && n.hop === 1) || (active && n.hop === 1))
-      ) {
+      if (state.label > 0)
         labels.unshift(n)
-      }
     }
     c.globalAlpha = 1
     const used: number[][] = []
@@ -422,15 +593,16 @@ export function mountGraph(
       const overlaps = () =>
         visible.some(
           m =>
-            m !== n && m.hop !== 2 && Math.abs(m.sx - a) < l + m.size && Math.abs(m.sy - b) < 10 + m.size,
+            m !== n && view[m.id].opacity > 0.5 && m.hop !== 2 && Math.abs(m.sx - a) < l + m.size && Math.abs(m.sy - b) < 10 + m.size,
         )
       if (overlaps())
         b = n.sy - n.size - 15
-      if (overlaps() && n.id && n !== active)
+      if (overlaps() && n.id && !emphasis[n.id].hot)
         continue
       if (used.some(([u, v, t]) => Math.abs(a - u) < t + l && Math.abs(b - v) < 22))
         continue
       used.push([a, b, l])
+      c.globalAlpha = emphasis[n.id].label * view[n.id].opacity
       c.fillStyle = '#091428e8'
       c.beginPath()
       c.roundRect(a - l, b - 10, l * 2, 21, 6)
@@ -440,11 +612,14 @@ export function mountGraph(
       c.textBaseline = 'middle'
       c.fillText(name, a, b)
     }
+    c.globalAlpha = 1
   }
   function hit(e: PointerEvent) {
     let best: GraphNode | undefined
     let dist = Infinity
     for (const n of visible) {
+      if (view[n.id].opacity < 0.5)
+        continue
       const d = Math.hypot(n.sx - e.offsetX, n.sy - e.offsetY)
       if (d < Math.max(n.size + 3, 9) && d < dist) {
         best = n
@@ -454,6 +629,7 @@ export function mountGraph(
     return best
   }
   function zoom(f: number, a = w / 2, b = h / 2) {
+    camera = null
     const next = Math.min(6, Math.max(fit * 0.5, k * f))
     x = a + ((x - a) * next) / k
     y = b + ((y - b) * next) / k
@@ -465,16 +641,17 @@ export function mountGraph(
       return
     e.preventDefault()
     zoom(Math.exp(-e.deltaY * 0.0015), e.offsetX, e.offsetY)
-    hover = undefined
+    setHover(undefined, true)
   }
   canvas.onpointerdown = (e) => {
     if (drag)
       return
+    camera = null
     canvas.setPointerCapture(e.pointerId)
     drag = { id: e.pointerId, node: hit(e), a: e.offsetX, b: e.offsetY, moved: false, distance: 0 }
     if (drag.node)
       drag.node.vx = drag.node.vy = 0
-    hover = undefined
+    setHover(undefined, true)
 
     canvas.style.cursor = 'grabbing'
   }
@@ -485,10 +662,7 @@ export function mountGraph(
       if (e.pointerType === 'touch')
         return
       const n = hit(e)
-      if (n !== hover) {
-        hover = n
-        schedule()
-      }
+      setHover(n)
       canvas.style.cursor = n ? 'pointer' : 'grab'
       return
     }
@@ -515,17 +689,15 @@ export function mountGraph(
     }
     schedule()
   }
-  canvas.onpointerleave = () => {
-    hover = undefined
-
-    schedule()
-  }
+  canvas.onpointerleave = () => setHover()
   canvas.onpointerup = canvas.onpointercancel = (e) => {
     if (e.pointerId !== drag?.id)
       return
     const n = drag.node
-    if (!drag.moved && e.type === 'pointerup')
-      focusNode(n === selected ? null : (n ?? null))
+    if (!drag.moved && e.type === 'pointerup') {
+      const next = n === selected ? null : (n ?? null)
+      focusNode(next)
+    }
     if (n && reduced) {
       n.x = n.ax
       n.y = n.ay
@@ -541,7 +713,7 @@ export function mountGraph(
   const observer = new ResizeObserver(resize)
   observer.observe(canvas)
   for (const n of visible) {
-    if (!n.avatar)
+    if (n.hop === 2 || !n.avatar)
       continue
     const img = new Image()
     img.referrerPolicy = 'no-referrer'
@@ -563,16 +735,10 @@ export function mountGraph(
   }
   return {
     zoom,
-    reset,
-    focus(n: GraphNode | null) {
-      if (n) {
-        k = Math.max(fit, 1.35)
-        x = w / 2 - k * (w < h ? -n.y : n.x)
-        y = h / 2 - k * (w < h ? n.x : n.y)
-      }
-      focusNode(n)
-    },
+    reset: () => focusNode(null),
+    focus: (n: GraphNode | null) => focusNode(n, true),
     destroy() {
+      window.clearTimeout(hoverTimer)
       observer.disconnect()
       cancelAnimationFrame(frame)
       for (const n of visible) {

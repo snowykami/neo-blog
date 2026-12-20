@@ -793,4 +793,5 @@ export interface FriendGraphSource {
   id: number
   url: string
   targets: string[]
+  cards?: FriendSiteCard[]
 }

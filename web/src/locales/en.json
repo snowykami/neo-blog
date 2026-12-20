@@ -5910,6 +5910,8 @@
     "graph_close": "Close details",
     "graph_neighbors": "Connected sites · {count}",
     "graph_stats": "{nodes} sites · {edges} connections",
+    "graph_backlink": "Gold arrow · Links back to this site",
+    "graph_restore": "Click empty space to return to the overview",
     "graph_hint": "Drag to move, click a site to explore",
     "graph_error": "Could not load second-hop links",
     "graph_loading": "Loading map…",

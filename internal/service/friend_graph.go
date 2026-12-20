@@ -87,8 +87,102 @@ func graphTarget(base *url.URL, href string) string {
 	return strings.TrimRight(u.String(), "/")
 }
 
-// 只提取地址，不访问二跳网站。卡片自带主链接时忽略内部头像、RSS 等附属链接。
-func extractGraphLinks(raw, site string) []string {
+// 只读当前卡片子树，不额外请求目标站点。保留短文本，忽略脚本与隐藏内容。
+func graphCard(n *html.Node, target string, page *url.URL) dto.FriendSiteCardDto {
+	card := dto.FriendSiteCardDto{URL: target}
+	var alt, first, second string
+	var walk func(*html.Node, bool, bool)
+	walk = func(el *html.Node, name, desc bool) {
+		if el.Type == html.TextNode {
+			text := strings.Join(strings.Fields(el.Data), " ")
+			if text == "" {
+				return
+			}
+			switch {
+			case desc:
+				if card.Description == "" {
+					card.Description = text
+				}
+			case name:
+				if card.Name == "" {
+					card.Name = text
+				}
+			case first == "":
+				first = text
+			case second == "":
+				second = text
+			}
+			return
+		}
+		if el.Type != html.ElementNode {
+			return
+		}
+		switch el.Data {
+		case "script", "style", "template", "noscript", "svg":
+			return
+		}
+		for _, a := range el.Attr {
+			if a.Key == "hidden" || (a.Key == "aria-hidden" && a.Val == "true") {
+				return
+			}
+		}
+		class := strings.ToLower(attrValue(el, "class"))
+		name = name || strings.Contains(class, "name") || strings.Contains(class, "title") || el.Data == "h3" || el.Data == "h4"
+		desc = desc || strings.Contains(class, "desc") || strings.Contains(class, "intro") || el.Data == "small"
+		if el.Data == "img" && card.Avatar == "" {
+			alt = attrValue(el, "alt")
+			for _, key := range []string{"data-src", "data-original", "src"} {
+				src := attrValue(el, key)
+				if src == "" || len(src) > 512 || strings.Contains(src, `\`) {
+					continue
+				}
+				u, err := page.Parse(src)
+				if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" || !isValidPublicDomainASCII(u.Hostname()) {
+					continue
+				}
+				u.Fragment = ""
+				u.RawQuery = ""
+				u.ForceQuery = false
+				card.Avatar = u.String()
+				break
+			}
+		}
+		for child := el.FirstChild; child != nil; child = child.NextSibling {
+			walk(child, name, desc)
+		}
+	}
+	walk(n, false, false)
+	if card.Name == "" {
+		card.Name = first
+		first = second
+	}
+	if card.Name == "" {
+		card.Name = alt
+	}
+	if card.Name == "" {
+		card.Name = attrValue(n, "title")
+	}
+	if card.Description == "" && first != card.Name {
+		card.Description = first
+	}
+	if card.Description == card.Name {
+		card.Description = ""
+	}
+	limit := func(s string, maxLen int) string {
+		r := []rune(strings.Join(strings.Fields(s), " "))
+		return string(r[:min(len(r), maxLen)])
+	}
+	card.Name = limit(card.Name, 64)
+	card.Description = limit(card.Description, 160)
+	return card
+}
+
+// 卡片自带主链接时忽略内部头像、RSS 等附属链接。
+func extractGraphLinks(raw, site, pageURL string) []dto.FriendSiteCardDto {
+	page, err := url.Parse(pageURL)
+	if err != nil {
+		return nil
+	}
 	base, err := url.Parse(site)
 	if err != nil || raw == "" {
 		return nil
@@ -99,6 +193,7 @@ func extractGraphLinks(raw, site string) []string {
 	}
 	const maxCandidates = 1600
 	type candidate struct {
+		node          *html.Node
 		target, shape string
 		strong, card  bool
 	}
@@ -171,7 +266,7 @@ func extractGraphLinks(raw, site string) []string {
 				groups[shape] = map[string]bool{}
 			}
 			groups[shape][target] = true
-			candidates = append(candidates, candidate{target, shape, strong, card})
+			candidates = append(candidates, candidate{n, target, shape, strong, card})
 			return
 		}
 		childGrid := strings.Contains(class, "grid")
@@ -183,7 +278,7 @@ func extractGraphLinks(raw, site string) []string {
 		visit(n, false, "", "", false)
 	}
 	seen := map[string]bool{}
-	var result []string
+	var result []dto.FriendSiteCardDto
 	for _, v := range candidates {
 		if !v.strong && (!v.card || len(groups[v.shape]) < 3) {
 			continue
@@ -192,7 +287,7 @@ func extractGraphLinks(raw, site string) []string {
 			continue
 		}
 		seen[v.target] = true
-		result = append(result, v.target)
+		result = append(result, graphCard(v.node, v.target, page))
 		if len(result) >= 400 {
 			break
 		}

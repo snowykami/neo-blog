@@ -260,9 +260,10 @@ type AdminUpdateFriendSettingsReq struct {
 	BacklinkAliasHosts    []string `json:"backlink_alias_hosts"`
 }
 
-// FriendGraphSource 仅公开友链 ID 和候选站点地址，不暴露反链页及管理字段。
+// FriendGraphSource 保留旧版地址列表，卡片仅包含页面上公开的站点信息。
 type FriendGraphSource struct {
-	URL     string   `json:"url"`
-	Targets []string `json:"targets"`
-	ID      uint     `json:"id"`
+	URL     string              `json:"url"`
+	Targets []string            `json:"targets"`
+	Cards   []FriendSiteCardDto `json:"cards,omitempty"`
+	ID      uint                `json:"id"`
 }

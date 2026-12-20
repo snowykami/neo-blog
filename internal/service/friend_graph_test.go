@@ -30,7 +30,11 @@ func TestFriendGraphExtraction(t *testing.T) {
  </section>
  <div id="comments"><a class="friend-card" href="https://comments.example.org"></a></div>
  </main>`
-	got := extractGraphLinks(page, "https://source.example.org")
+	cards := extractGraphLinks(page, "https://source.example.org", "https://source.example.org/links/")
+	var got []string
+	for _, card := range cards {
+		got = append(got, card.URL)
+	}
 	want := []string{"https://a.example.org", "https://b.example.org/blog", "https://c.example.org", "https://d.example.org", "https://e.example.org"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
@@ -159,5 +163,13 @@ func TestFriendGraphScheduledProbeLease(t *testing.T) {
 	RunFriendLinksProbeRound(true)
 	if v, ok, err := sharedstate.Current().Get(friendProbeRerunKey); err != nil || !ok || v != "1" {
 		t.Fatal("manual forced probe must still queue a forced rerun")
+	}
+}
+
+func TestFriendGraphCards(t *testing.T) {
+	cards := extractGraphLinks(`<main class="friends"><a href="https://abc.example.org"><img data-src="./icon.jpg" src="data:,"><span class="friend-name">星 星</span><p class="desc">好看的 <script>secret</script></p></a>
+ <a href="https://def.example.org"><img src="https://127.0.0.1/icon" alt="朋友"><script>secret</script></a></main>`, "https://site.example.org", "https://site.example.org/links/")
+	if len(cards) != 2 || cards[0].Name != "星 星" || cards[0].Description != "好看的" || cards[0].Avatar != "https://site.example.org/links/icon.jpg" || cards[1].Avatar != "" || cards[1].Name != "朋友" {
+		t.Fatalf("cards: %+v", cards)
 	}
 }

@@ -1,7 +1,7 @@
 import type { FriendLinkPublic } from '@/models/friend'
 import { describe, expect, it } from 'vitest'
 import { dominantTint, mixStarTints, paletteTint } from './graph-color'
-import { buildGraph } from './graph-engine'
+import { buildGraph, neighborhood } from './graph-engine'
 
 const site = { name: 'S', url: 'https://s.example.org', avatar: '', description: '' }
 function friend(id: number): FriendLinkPublic {
@@ -36,6 +36,30 @@ describe('友链星图', () => {
     expect(graph.visible[3].adj.size).toBe(2)
     expect(graph.visible.every(n => Number.isFinite(n.x + n.y) && n.mass > 0)).toBe(true)
     expect(buildGraph(site, [a, b], sources, false).edges).toHaveLength(2)
+  })
+
+  it('一跳总览保留回链方向，聚焦不重复添加弹簧或改变物理坐标', () => {
+    const overview = buildGraph(site, [a, b], sources, false)
+    expect(overview.visible[1].linksBack).toBe(true)
+    expect(overview.visible[2].linksBack).toBe(false)
+    const graph = buildGraph(site, [a, b], sources, true)
+    const [root, center] = graph.visible
+    const before = graph.visible.map(n => [n.x, n.y])
+    const positions = neighborhood(center)
+    expect(positions.get(center)).toEqual({ x: 0, y: 0 })
+    expect(positions.get(root)?.x).toBeLessThan(0)
+    expect(positions.size).toBe(center.adj.size + 1)
+    expect(graph.visible.map(n => [n.x, n.y])).toEqual(before)
+    expect(graph.edges.filter(e => e.a === root && e.b === center)).toHaveLength(1)
+  })
+
+  it('共同邻居补齐资料，卡片不能覆盖本站和一跳站信息', () => {
+    const graph = buildGraph(site, [a, b], [
+      { ...sources[0], cards: [{ ...site, url: c.url, name: 'C' }, { ...site, name: 'fake' }] },
+      { ...sources[1], cards: [{ ...site, url: c.url, name: '', description: 'hello', avatar: 'https://cdn.example.org/c.png' }] },
+    ], true)
+    expect(graph.visible[0].name).toBe(site.name)
+    expect(graph.visible[3]).toMatchObject({ name: 'C', description: 'hello', avatar: 'https://cdn.example.org/c.png' })
   })
 
   it('忽略改址前的快照、非网页地址与未选中的来源', () => {

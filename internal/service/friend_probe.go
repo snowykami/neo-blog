@@ -529,7 +529,7 @@ func friendBacklinkCooldownKey(linkID uint, siteURL, backlinkURL string) string 
 	_, _, selfHosts := resolveSelfBacklinkHosts()
 	probeDigest := GetFriendProbeSettings().CacheDigest()
 	// 升级后旧冷却记录没有星图快照，首次定时巡检重新检查一次。
-	return fmt.Sprintf("friend_backlink_checked:v2:%d:%s", linkID, model.FriendAvatarHash(siteURL+"|"+backlinkURL+"|"+strings.Join(selfHosts, ",")+"|"+probeDigest))
+	return fmt.Sprintf("friend_backlink_checked:v3:%d:%s", linkID, model.FriendAvatarHash(siteURL+"|"+backlinkURL+"|"+strings.Join(selfHosts, ",")+"|"+probeDigest))
 }
 
 func friendRSSCooldownKey(linkID uint, siteURL string) string {
@@ -729,8 +729,14 @@ func probeAndPersistSingleLink(ctx context.Context, link *model.FriendLink, forc
 		return home
 	}
 	if graphHTML != "" && probedBacklink != "" && grp != nil && grp.IsPublic && !skipBacklink {
-		if targets := extractGraphLinks(graphHTML, probedURL); len(targets) > 0 {
-			snapshot := dto.FriendGraphSource{ID: link.ID, URL: probedURL, Targets: targets}
+		if cards := extractGraphLinks(graphHTML, probedURL, probedBacklink); len(cards) > 0 {
+			snapshot := dto.FriendGraphSource{ID: link.ID, URL: probedURL}
+			for _, card := range cards {
+				snapshot.Targets = append(snapshot.Targets, card.URL)
+				if card.Name != "" || card.Description != "" || card.Avatar != "" {
+					snapshot.Cards = append(snapshot.Cards, card)
+				}
+			}
 			if err := sharedstate.SetJSON(graphKey(link), snapshot, graphSnapshotTTL); err != nil {
 				logrus.Warnf("store friend graph %d: %v", link.ID, err)
 				_ = sharedstate.Current().Delete(finalRecheckKey)

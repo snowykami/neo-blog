@@ -5910,6 +5910,8 @@
     "graph_close": "詳細を閉じる",
     "graph_neighbors": "隣接サイト {count} 件",
     "graph_stats": "{nodes} サイト · {edges} 接続",
+    "graph_backlink": "金色の矢印はこのサイトへのリンクです",
+    "graph_restore": "余白をクリックして全体表示に戻る",
     "graph_hint": "ドラッグで移動、クリックで関係を表示",
     "graph_error": "2 ホップ目を取得できません",
     "graph_loading": "読み込み中…",

@@ -657,8 +657,7 @@ export function FriendCard({
       onMouseEnter={interactive ? () => setTitleHovered(true) : undefined}
       onMouseLeave={interactive ? () => setTitleHovered(false) : undefined}
       className={cn(
-        'friend-card-adaptive group/fcard relative h-[80px] min-w-0 overflow-hidden rounded-xl text-left transition-[transform,background-color,box-shadow] duration-150',
-        interactive && 'hover:-translate-y-0.5',
+        'friend-card-adaptive group/fcard relative h-[80px] min-w-0 overflow-hidden rounded-xl text-left transition-[background-color,box-shadow] duration-200 motion-reduce:transition-none',
         className,
       )}
       style={style}
