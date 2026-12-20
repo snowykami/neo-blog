@@ -22,7 +22,9 @@ export type HomeHeroHeight = 'compact' | 'standard' | 'immersive'
 export type HomeHeroPosition = 'center' | 'top' | 'bottom'
 
 export interface HomeHeroSettings {
-  /** 主头图地址；留空时不展示首页头图 */
+  /** 优先展示的矢量场景 JSON */
+  scene?: string
+  /** 主头图地址 */
   image?: string
   /** 暗色模式专用头图（可选）；留空时深色模式复用主图并轻微压暗 */
   darkImage?: string

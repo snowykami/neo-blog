@@ -193,6 +193,8 @@
     "home_hero_position_center",
     "home_hero_position_desc",
     "home_hero_position_top",
+    "home_hero_scene",
+    "home_hero_scene_desc",
     "icp_number",
     "icp_number_desc",
     "icp_only_cn_mainland",

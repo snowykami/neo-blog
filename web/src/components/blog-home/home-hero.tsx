@@ -8,6 +8,7 @@ import { useNav } from '@/contexts/nav-context'
 import { useSiteInfo } from '@/contexts/site-info-context'
 import { usePathname } from '@/i18n/navigation'
 import { cn } from '@/lib/utils'
+import SceneObject from './scenery/scene-object'
 
 const HEIGHT_CLASS: Record<HomeHeroHeight, string> = {
   compact: 'h-[clamp(230px,34vh,320px)] md:h-[clamp(300px,38vh,400px)]',
@@ -64,30 +65,31 @@ export function HomeHeroLayout({
   const { setHeroGlass } = useNav()
   const pathname = usePathname() || '/'
   const [isDefaultView, setIsDefaultView] = useState(true)
-  // 记录最终加载失败（含 SafeImage 内部降级重试后仍失败）的头图地址：
+  // 记录最终加载失败（含 SafeImage 内部降级重试后仍失败）的头图来源，场景失败后显示图片：
   // 双图模式下单边失效自动回退到另一张有效图；全部失效时收起头图容器并恢复实底顶栏，避免顶部留出大片空白
-  const [failedUrls, setFailedUrls] = useState<string[]>([])
+  const [failedSources, setFailedSources] = useState<string[]>([])
   const contentRef = useRef<HTMLDivElement>(null)
 
   const handleDefaultViewChange = useCallback((next: boolean) => {
     setIsDefaultView(next)
   }, [])
 
-  const markImageFailed = useCallback((url: string) => {
+  const markSourceFailed = useCallback((url: string) => {
     if (!url)
       return
-    setFailedUrls(prev => (prev.includes(url) ? prev : [...prev, url]))
+    setFailedSources(prev => (prev.includes(url) ? prev : [...prev, url]))
   }, [])
 
   // 客户端加载完成后同步最新站点配置，确保后台保存后能立即反映
   const hero = (isLoaded ? siteInfo.homeHero : initialHero) ?? initialHero
   const rawLightImage = hero?.image?.trim() || ''
   const rawDarkImage = hero?.darkImage?.trim() || ''
-  const lightImage = rawLightImage && !failedUrls.includes(rawLightImage) ? rawLightImage : ''
-  const darkImage = rawDarkImage && !failedUrls.includes(rawDarkImage) ? rawDarkImage : ''
+  const lightImage = rawLightImage && !failedSources.includes(rawLightImage) ? rawLightImage : ''
+  const darkImage = rawDarkImage && !failedSources.includes(rawDarkImage) ? rawDarkImage : ''
   const hasBothImages = Boolean(lightImage && darkImage)
   const singleImage = lightImage || darkImage
-  const showHero = Boolean(singleImage) && isDefaultView
+  const scene = typeof hero?.scene === 'string' && !failedSources.includes(hero.scene) ? hero.scene : ''
+  const showHero = Boolean(scene || singleImage) && isDefaultView
   const heightClass = HEIGHT_CLASS[resolveHeroHeight(hero?.height)]
   const positionClass = POSITION_CLASS[resolveHeroPosition(hero?.position)]
   const isHomeRoute = pathname === '/'
@@ -146,11 +148,40 @@ export function HomeHeroLayout({
           )}
         >
           <div className="home-hero-mask relative h-full w-full">
-            {hasBothImages
-              ? (
-                  <>
+            {scene
+              ? <SceneObject hero={hero!} onError={markSourceFailed} />
+              : hasBothImages
+                ? (
+                    <>
+                      <SafeImage
+                        src={lightImage}
+                        alt=""
+                        fill
+                        sizes="100vw"
+                        quality={75}
+                        loading="eager"
+                        fetchPriority="high"
+                        fallback={null}
+                        onError={() => markSourceFailed(lightImage)}
+                        className={cn('object-cover dark:hidden', positionClass)}
+                      />
+                      <SafeImage
+                        src={darkImage}
+                        alt=""
+                        fill
+                        sizes="100vw"
+                        quality={75}
+                        loading="eager"
+                        fetchPriority="high"
+                        fallback={null}
+                        onError={() => markSourceFailed(darkImage)}
+                        className={cn('hidden object-cover dark:block', positionClass)}
+                      />
+                    </>
+                  )
+                : (
                     <SafeImage
-                      src={lightImage}
+                      src={singleImage}
                       alt=""
                       fill
                       sizes="100vw"
@@ -158,37 +189,10 @@ export function HomeHeroLayout({
                       loading="eager"
                       fetchPriority="high"
                       fallback={null}
-                      onError={() => markImageFailed(lightImage)}
-                      className={cn('object-cover dark:hidden', positionClass)}
+                      onError={() => markSourceFailed(singleImage)}
+                      className={cn('object-cover dark:brightness-[0.84]', positionClass)}
                     />
-                    <SafeImage
-                      src={darkImage}
-                      alt=""
-                      fill
-                      sizes="100vw"
-                      quality={75}
-                      loading="eager"
-                      fetchPriority="high"
-                      fallback={null}
-                      onError={() => markImageFailed(darkImage)}
-                      className={cn('hidden object-cover dark:block', positionClass)}
-                    />
-                  </>
-                )
-              : (
-                  <SafeImage
-                    src={singleImage}
-                    alt=""
-                    fill
-                    sizes="100vw"
-                    quality={75}
-                    loading="eager"
-                    fetchPriority="high"
-                    fallback={null}
-                    onError={() => markImageFailed(singleImage)}
-                    className={cn('object-cover dark:brightness-[0.84]', positionClass)}
-                  />
-                )}
+                  )}
             {/* 顶部极轻柔压暗护底，增强悬浮毛玻璃顶栏的边缘层次 */}
             <div className="absolute inset-x-0 top-0 h-[calc(var(--nav-h)+2.5rem)] bg-gradient-to-b from-black/14 to-transparent dark:from-black/28" />
           </div>

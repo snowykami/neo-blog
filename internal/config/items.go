@@ -144,6 +144,7 @@ var sections = []*Section{
 		{Key: "enable_third_party_script", Type: TypeBool, Label: "enable_third_party_script", Description: "enable_third_party_script_desc", Default: true, siteInfoPath: path("enable_third_party_script")},
 	}},
 	{Tab: "appearance", Key: "home_hero", Title: "section_home_hero", Description: "section_home_hero_desc", Items: []*Item{
+		{Key: "home_hero_scene", Type: TypeJSON, Widget: "home_hero_scene", Label: "home_hero_scene", Description: "home_hero_scene_desc", Default: "", siteInfoPath: path("home_hero.scene"), decode: decodeHeroScene},
 		{Key: "home_hero_image", Type: TypeImage, Label: "home_hero_image", Description: "home_hero_image_desc", Default: "", siteInfoPath: path("home_hero.image")},
 		{Key: "home_hero_dark_image", Type: TypeImage, Label: "home_hero_dark_image", Description: "home_hero_dark_image_desc", Default: "", siteInfoPath: path("home_hero.dark_image")},
 		{Key: "home_hero_height", Type: TypeEnum, Label: "home_hero_height", Description: "home_hero_height_desc", Options: options(homeHeroHeights, "home_hero_height_"), Default: "compact", siteInfoPath: path("home_hero.height")},

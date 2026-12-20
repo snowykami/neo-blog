@@ -1,0 +1,202 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "string",
+      "const": "svg-1"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32
+    },
+    "focusX": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1600
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 999999
+    },
+    "time": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5
+    },
+    "times": {
+      "minItems": 1,
+      "maxItems": 6,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "sky": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{6}( [0-9a-fA-F]{6}){2}$"
+          },
+          "cloud": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{6}( [0-9a-fA-F]{6}){3}$"
+          },
+          "sea": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{6}( [0-9a-fA-F]{6}){2}$"
+          },
+          "hill": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{6}( [0-9a-fA-F]{6}){2}$"
+          },
+          "leaf": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{6}( [0-9a-fA-F]{6}){4}$"
+          },
+          "ink": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{6}( [0-9a-fA-F]{6}){0}$"
+          },
+          "sunX": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "sunY": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "lights": {
+            "type": "boolean"
+          },
+          "night": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "sky",
+          "cloud",
+          "sea",
+          "hill",
+          "leaf",
+          "ink",
+          "sunX",
+          "sunY",
+          "lights",
+          "night"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "layers": {
+      "minItems": 1,
+      "maxItems": 36,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "sky",
+              "cloud",
+              "hills",
+              "water",
+              "village",
+              "birds",
+              "viaduct",
+              "train",
+              "tree",
+              "garden",
+              "boat",
+              "cape",
+              "lighthouse",
+              "fuji",
+              "stairs",
+              "gate",
+              "lamp",
+              "petals",
+              "skyline",
+              "tower",
+              "rail",
+              "path",
+              "headland",
+              "bough"
+            ]
+          },
+          "x": {
+            "type": "number",
+            "minimum": -2000,
+            "maximum": 3000
+          },
+          "y": {
+            "type": "number",
+            "minimum": -1200,
+            "maximum": 1200
+          },
+          "scale": {
+            "default": 1,
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 3
+          },
+          "speed": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 190
+          },
+          "cars": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          },
+          "bloom": {
+            "type": "boolean"
+          },
+          "d": {
+            "type": "string",
+            "maxLength": 5000,
+            "pattern": "^[Mm][MmZzLlHhVvCcSsQqTtAa0-9 ,.+-]+$"
+          },
+          "fill": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{6}( [0-9a-fA-F]{6}){0}$"
+          },
+          "opacity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "depth": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "type",
+          "x",
+          "y"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "version",
+    "name",
+    "focusX",
+    "seed",
+    "time",
+    "times",
+    "layers"
+  ],
+  "additionalProperties": false
+}

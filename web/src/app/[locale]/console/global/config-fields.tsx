@@ -4,6 +4,7 @@ import type { ConfigItem } from '@/models/config'
 import type { NCMPlaylists } from '@/models/music'
 import { ArrowDownIcon, ArrowUpIcon, EyeIcon, EyeOffIcon, ListMusicIcon, PlusIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
+import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
@@ -30,6 +31,8 @@ import { MULTI_TENANT_HOST_SUFFIXES, TWO_PART_PUBLIC_SUFFIXES } from '@/models/f
 import { DEFAULT_SITE_ICON_RADIUS, normalizeSiteIconRadius } from '@/utils/common/siteinfo'
 import { OwnerLinksField } from './owner-links-field'
 import { SidebarCardsField } from './sidebar-cards-field'
+
+const HeroSceneField = dynamic(() => import('./hero-scene-field'), { ssr: false })
 
 // 表单值：键为配置键（snake_case）
 export type ConfigValues = Record<string, unknown>
@@ -59,6 +62,8 @@ export function ConfigField({ item }: { item: ConfigItem }) {
   if (item.envValue || item.envSet)
     return <EnvValueItem {...props} />
   switch (item.widget) {
+    case 'home_hero_scene':
+      return <HeroSceneField name={item.key} label={props.label} description={props.description} />
     case 'color_schemes':
       return <ColorSchemesField {...props} />
     case 'color_scheme':
