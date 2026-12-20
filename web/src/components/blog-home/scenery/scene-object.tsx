@@ -11,9 +11,9 @@ import { sceneUrl } from './resource'
 export default function SceneObject({ hero, onError }: { hero: HomeHeroSettings, onError: (source: string) => void }) {
   const ref = useRef<HTMLObjectElement>(null)
   const source = hero.scene || ''
-  const { mode } = useDevice()
+  const { mode, isDark } = useDevice()
   const [hour, setHour] = useState<number>()
-  // SSR 和首次水合共用后台默认时段，随后依据访客本地时钟切换。
+  // SSR 和首次水合共用后台默认时段，随后依据实际配色和本地晨昏时段切换。
   const scene = useMemo(() => {
     try {
       return JSON.parse(source) as Scene
@@ -23,7 +23,7 @@ export default function SceneObject({ hero, onError }: { hero: HomeHeroSettings,
     }
   }, [source])
   const index = hour !== undefined && Array.isArray(scene?.times)
-    ? periodIndex(scene.times, scenePeriod(mode, hour))
+    ? periodIndex(scene.times, scenePeriod(mode, hour, isDark), isDark)
     : -1
   const url = sceneUrl(hero, index < 0 || index === scene?.time ? undefined : index)
 

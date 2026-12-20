@@ -1046,7 +1046,7 @@
       "section_home_hero": "首页头图",
       "section_home_hero_desc": "首页顶部的全宽头图，底部渐变羽化融入文章区域；仅在首页默认视图显示，留空则隐藏",
       "home_hero_scene": "矢量场景",
-      "home_hero_scene_desc": "从资产库选择或上传 svg-1 JSON（最大 64 KiB）。保存后使用独立副本。浅色显示晴昼，深色显示星夜，跟随系统时按访客本地时间切换四个时段。下方选择用于预览和默认首屏。",
+      "home_hero_scene_desc": "从资产库选择或上传 svg-1 JSON（最大 64 KiB）。保存后使用独立副本。浅色显示晴昼，深色显示星夜。仅在「跟随系统」模式下，访客当地时间 05:00–08:00 显示晨曦，17:00–19:00 显示晚霞，其余时间跟随系统明暗。下方选择用于预览和默认首屏。",
       "home_hero_scene_remove": "移除场景",
       "home_hero_scene_time": "场景时段",
       "home_hero_scene_invalid": "请选择有效的 svg-1 场景 JSON（最大 64 KiB）",

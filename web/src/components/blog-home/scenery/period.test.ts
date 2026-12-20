@@ -3,24 +3,26 @@ import { periodIndex, scenePeriod } from './period'
 
 it('keeps explicit theme choices independent of the clock', () => {
   for (let hour = 0; hour < 24; hour++) {
-    expect(scenePeriod('light', hour)).toBe('day')
-    expect(scenePeriod('dark', hour)).toBe('night')
+    expect(scenePeriod('light', hour, true)).toBe('day')
+    expect(scenePeriod('dark', hour, false)).toBe('night')
   }
 })
 
-it('only changes automatic scenes at local boundaries', () => {
-  const hours = [0, 4, 5, 7, 8, 16, 17, 18, 19, 23]
-  expect(hours.map(h => scenePeriod('system', h))).toEqual([
-    'night',
-    'night',
+it.each([false, true])('follows system darkness (%s) except at dawn and dusk', (isDark) => {
+  const base = isDark ? 'night' : 'day'
+  const hours = [0, 4, 5, 7, 8, 12, 16, 17, 18, 19, 23]
+  expect(hours.map(h => scenePeriod('system', h, isDark))).toEqual([
+    base,
+    base,
     'dawn',
     'dawn',
-    'day',
-    'day',
+    base,
+    base,
+    base,
     'dusk',
     'dusk',
-    'night',
-    'night',
+    base,
+    base,
   ])
 })
 
@@ -29,10 +31,11 @@ it('supports custom labels and missing periods', () => {
   const day = { night: false, lights: false }
   const night = { night: true, lights: true }
   const times = [twilight, day, twilight, night]
-  expect(periodIndex(times, 'dawn')).toBe(0)
-  expect(periodIndex(times, 'day')).toBe(1)
-  expect(periodIndex(times, 'dusk')).toBe(2)
-  expect(periodIndex(times, 'night')).toBe(3)
-  expect(periodIndex([night, day], 'dusk')).toBe(1)
-  expect(periodIndex([day], 'night')).toBe(-1)
+  expect(periodIndex(times, 'dawn', false)).toBe(0)
+  expect(periodIndex(times, 'day', false)).toBe(1)
+  expect(periodIndex(times, 'dusk', false)).toBe(2)
+  expect(periodIndex(times, 'night', true)).toBe(3)
+  expect(periodIndex([night, day], 'dusk', false)).toBe(1)
+  expect(periodIndex([night, day], 'dawn', true)).toBe(0)
+  expect(periodIndex([day], 'night', true)).toBe(-1)
 })
