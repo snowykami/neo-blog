@@ -48,13 +48,13 @@
 | QQ 音乐 | `qrc`（逐字），`lrc`（行级），翻译（LRC）/ 音译（QRC）随接口返回 | **已实现**：`internal/service/music_qq.go`，按 2.3 匹配，见 7.2a |
 | 酷狗音乐 | `krc`（逐字），`lrc`（行级），翻译 / 音译在 KRC 的 `[language:]` 中 | **已实现**：`internal/service/music_kugou.go`，按 2.3 匹配，见 7.2i |
 
-> AMLL TTML DB 的实际布局（已核对）：`raw-lyrics/{时间戳}-{作者 id}-{hash}.ttml` 为原始文件，`{ncm,qq,am,spotify}-lyrics/{平台 id}.ttml` 为按平台 id 建立的同内容副本，另有 `metadata/raw-lyrics-index.jsonl`（每行 `{metadata, rawLyricFile}`）用于检索。**按 id 取词只需直取副本文件，不需要加载索引**（原来 2.3 的「必须缓存索引」结论作废）。
+> AMLL TTML DB 的实际布局（已核对）：`raw-lyrics/{时间戳}-{作者 id}-{hash}.ttml` 为原始文件（内容一经合入永久不可变，同一首歌可存在多份不同作者的投稿），`{ncm,qq,am,spotify}-lyrics/{平台 id}.ttml` 为构建脚本按文件名前缀时间戳覆盖生成的单份默认副本，另有 `raw-lyrics/version.json` 与 `metadata/raw-lyrics-index.jsonl`（每行 `{metadata, rawLyricFile}`）用于多版本检索。常规未固定曲目继续走直取平台单文件的 v1 快路径；同时后端通过周期任务维护共享的轻量索引，供管理员在同曲多副本间预览并固定具体版本。
 
 ### 2.3 命中与匹配
 
-- **自定义源**：最优先探测（配置了多个时按列表顺序），URL 由各源的地址模板（或 `url_prefix`）与网易云歌曲 id 拼成，命中规则见 2.6。
-- **AMLL 官方库**：按歌曲在各平台的 id 直接拼 `{mirror}/{platform}-lyrics/{id}.ttml`，命中 200 即用（已实测 raw.githubusercontent / jsDelivr / `amlldb.bikonoo.com` 三个镜像均可用；不存在的 id 前两者返回 404，`amlldb.bikonoo.com` 约 5 秒后返回 302）。目前只有网易云 id，取 `ncm-lyrics/{id}.ttml`。
-  - 偏离 StarryPlayer：StarryPlayer 只有一个镜像模板；我们**并发请求全部镜像**，任一命中即采用，其余取消；两个镜像「确定未命中」即记负缓存（各镜像是同一仓库的副本，不必等 `amlldb.bikonoo.com` 约 5～8 秒后才返回的 302）。
+- **自定义源**：默认最优先探测（配置了多个时按列表顺序），URL 由各源的地址模板（或 `url_prefix`）与网易云歌曲 id 拼成，命中规则见 2.6；仅当管理员为单曲显式固定了某个 AMLL `raw-lyrics` 副本（`pinned_ttml_file`）时，该单曲人工选择优先于全局自定义源。
+- **AMLL 官方库**：常规按歌曲在各平台的 id 直接拼 `{mirror}/{platform}-lyrics/{id}.ttml`，命中 200 即用（三个镜像：`api.amllhub.bikonoo.com/api/v1/lyrics`、jsDelivr、raw.githubusercontent；旧域名 `amlldb.bikonoo.com` 已全量 302 迁移至前者，不再直接使用）。当单曲固定了具体的 `raw-lyrics` 副本时，并发直取 `{mirror}/raw-lyrics/{file}` 并存入两级不可变缓存（`music:ttml-raw`，免 24h 后台复核）。目前只有网易云 id，取 `ncm-lyrics/{id}.ttml`。
+  - 偏离 StarryPlayer：StarryPlayer 只有一个镜像模板；我们**并发请求全部镜像**，任一命中即采用，其余取消；两个镜像「确定未命中」即记负缓存。
 - **平台侧**：有该平台 id 时直取；没有时用**标题 + 歌手 + 时长**打分匹配同一录音（当前音乐库只存了网易云 id，QQ / 酷狗的歌词要靠这一步才能用上）。匹配规则（同 StarryPlayer 的 `LyricCandidateMatcher`，`scoreLyricCandidate`）：
   - 归一化：小写，去掉空白、标点与符号。
   - 歌名须相同，或一方包含另一方且较短的一方不少于较长一方的 34%；时长都已知时相差不超过 20 秒，5 秒内为「时长接近」。
@@ -277,13 +277,14 @@
 
 `GET /api/v1/music/song/:id/lyric/ttml`（公开，`:id` 为网易云歌曲 id）
 
-- 后端并发探测：各个自定义源（地址模板或 `{前缀}/{id}.ttml`）与 AMLL TTML DB 全部镜像 `{mirror}/ncm-lyrics/{id}.ttml`；按优先级取第一个命中（自定义源按列表顺序优先，命中后不等后面的来源）。
-- 可选参数 `source=custom|amll`：只取某一来源（`custom` 为全部自定义源，供手动切换使用）；为空时自动选择。
-- 命中：`200`，`{ "source": "custom" | "amll", "name": "命中的自定义源的名称（可能没有）", "ttml": "<tt ...>...</tt>" }`；均未命中：`404`（`lyric_not_found`）。
+- 后端并发探测：若管理员为单曲固定了 AMLL `raw-lyrics` 副本（`pinned_ttml_file`），直接并发从全部镜像拉取 `raw-lyrics/{file}`（优先于全局自定义源）；否则按默认 v1 快路径并发探测各个自定义源（地址模板或 `{前缀}/{id}.ttml`）与 AMLL TTML DB 全部镜像 `{mirror}/ncm-lyrics/{id}.ttml`，按优先级取第一个命中（自定义源按列表顺序优先，命中后不等后面的来源）。
+- 可选参数 `source=custom|amll`：只取某一来源（`custom` 为全部自定义源，供手动切换使用）；为空时自动选择。可选参数 `file=<raw-lyrics 文件名>` 仅管理员可用，按正则白名单校验后直取指定 `raw-lyrics` 副本。
+- 命中：`200`，`{ "source": "custom" | "amll", "name"?: "命中的自定义源的名称", "file"?: "命中的 AMLL 副本文件名", "author"?: "投稿作者", "ttml": "<tt ...>...</tt>" }`；均未命中：`404`（`lyric_not_found`）。
 - 后端只做探测、校验（以 `<` 开头、格式正确的 XML、根元素为 `tt`）与缓存，不把 TTML 转换为其他结构；解析在前端（`lib/lyrics/parse-ttml.ts`）。
+- 管理员多副本检索：`GET /api/v1/music/song/:id/lyric/ttml/variants`（仅管理员）。由周期任务 `tasks.StartAMLLIndexSync`（每 6 小时单实例抢占对比 `raw-lyrics/version.json`，变化时拉取 `metadata/raw-lyrics-index.jsonl` 压缩写入 `sharedstate` 并经 `sharedstate.Notify` 广播各副本热重载；索引不可用时按需降级至 `api.amll.dev/v1/lyrics/search`）提供该歌曲（按 `ncmMusicId` 与匹配到的 `qqMusicId`）全部 AMLL 投稿列表，多于 1 份时附带轻量摘要（行数、声部数、背景人声、翻译、音译）便于对比。
 - 配置：
   - `MUSIC_TTML_URL_PREFIX`（环境变量，可选）或后台配置 `music_ttml_sources`（环境变量优先）：自定义源列表，见 2.6，都未配置时跳过自定义源。自定义源的缓存按完整地址区分，后台改了地址后立即按新地址探测。
-  - AMLL 镜像列表为后端常量（raw.githubusercontent / jsDelivr / `amlldb.bikonoo.com`）。
+  - AMLL 镜像列表为后端常量（`api.amllhub.bikonoo.com/api/v1/lyrics` / jsDelivr / raw.githubusercontent）。
 - 缓存见 2.5。单次请求超时 8 秒（同 StarryPlayer），响应体上限 1 MB，不跟随重定向。
 
 ### 7.2a 新增：QQ 音乐歌词
@@ -397,7 +398,7 @@
 
 ### 7.2n 全站默认歌词来源（管理员选择）
 
-歌词来源标签只对管理员显示（播放器页歌名下方的那一排按钮——歌词来源标签、重新生成 AI 歌词特效、歌词偏移——都是站长的工具，读者看不到）。管理员在菜单里选择来源即设为这首歌的全站默认来源（标题为「切换全站歌词来源」，选「自动」取消），保存在表 `lyric_song_settings`（`PUT /api/v1/music/song/:id/lyric/pin`，仅管理员；读取随 `GET …/lyric/settings` 公开返回 `pin`）。读者没有本地固定的来源，看到的始终是全站的版本。
+歌词来源标签只对管理员显示（播放器页歌名下方的那一排按钮——歌词来源标签、重新生成 AI 歌词特效、歌词偏移——都是站长的工具，读者看不到）。管理员在菜单里选择来源即设为这首歌的全站默认来源（标题为「切换全站歌词来源」，选「自动」取消），保存在表 `lyric_song_settings`（`PUT /api/v1/music/song/:id/lyric/pin`，仅管理员，支持 `kind` 与可选 `ttml_file`；读取随 `GET …/lyric/settings` 公开返回 `pin` 与 `pin_ttml_file`）。当 AMLL TTML DB 对该曲目存在多份投稿时，管理员展开菜单会按需拉取副本列表并展示投稿作者、默认角标与内容摘要（行数、单/多声部、翻译、音译、背景人声），可直接固定具体 `raw-lyrics` 副本（单曲固定副本优先于全局自定义 TTML 源，未固定或老客户端只传 `kind` 时完全沿用原逻辑）。读者与 macOS 灵动岛直接消费全站快照，看到的始终是全站的版本。
 
 - 全站默认来源是后端选择全站歌词版本（7.2o）的第一优先：有歌词时就用它，没有时按质量回退（只升不降）。所有人显示的都是后端选出的全站版本（`contexts/song-lyrics.ts`，播放器页、悬浮小窗、导航栏与文章内的单曲卡、歌词摘录共用；没收到前按歌词缓存快照的来源，都没有时按全站默认来源）。
 - 切换即重新选择：保存后后端立即重新选出全站版本并返回 `{ "kind", "source" }`（`PUT …/lyric/pin` 的返回），前端马上按它显示并重新获取歌词特效；版本有变化时后端开始按新版本生成特效（这份歌词已有标注时直接使用，不重复消耗模型额度；旧版本的标注保留）。当前特效在后台手动编辑过时，切换前先确认（切换后不再显示，切换回原来的来源即恢复）。
@@ -586,7 +587,7 @@ interface ResolvedLyrics {
 ### 8.6 对唱、合唱、背景人声与多行重叠
 
 - **三态演唱者对齐、`ttm:agent` / `ttd:agents` 继承与 StarryPlayer 扩展兼容**：
-  - 声明多声部 `<ttm:agent>` 时优先读取扩展声部属性 `ttd:agents`（支持显式空串表示未分配歌手；不存在该属性时回退标准 `ttm:agent`），并识别 `ttv:members` 组合成员列表以及 `<amll:meta key="starry:extensions:v1"/>`（AMLL 仓库投稿兼容备份，在无原生扩展命名空间时自动恢复歌手表、颜色、摆位与跨音节注音）；若 `<head>` 或正文存在显式 `ttd:position`（支持将摆位载体放在 `ttm:agent` 上，如 `primary`/`left`、`secondary`/`right`、`duet`/`center`），行按显式摆位左/右/居中对齐；未指定摆位时对齐 StarryPlayer 规则：第 `1` 位非 `group` 独唱默认左对齐，其余独唱（含 `type="other"`）默认右对齐（`transform-origin` 置于右侧），`type="group"`、约定合唱 ID（`v1000` / `v2000`）或一行多 ID（如 `ttd:agents="v1 v2 v4 v3"`）默认居中对齐（`transform-origin` 置于中心）。`<p>` 可继承祖先 `<div>` / `<body>` 上的 `ttd:agents` / `ttm:agent`；`<span ttm:role="x-bg">` 上的实名歌手 `ttm:agent` 仅标识和声演唱者、水平对齐**默认跟随所属主唱行**（与 StarryPlayer 一致），仅当 `x-bg` 显式标注了位置（`ttd:position`、摆位载体或 AMLL 匿名对唱站位）时才按标注独立对齐。未实际参演的摆位载体不进入 `agents` 列表，单人纯独唱曲目不产出 `agents` 与行级 `agent` 标识。
+  - 声明多声部 `<ttm:agent>` 时优先读取扩展声部属性 `ttd:agents`（支持显式空串表示未分配歌手；不存在该属性时回退标准 `ttm:agent`），并识别 `ttv:members` 组合成员列表以及 `<amll:meta key="starry:extensions:v2|v1"/>`（优先 v2、回退 v1，兼容 `position`/`singer` 字段；AMLL 仓库投稿兼容备份，在无原生扩展命名空间时自动恢复歌手表、颜色、摆位与跨音节注音），同时兼容 `http://music.apple.com/lyric-ttml-internal` 与 `http://itunes.apple.com/lyric-ttml-extensions` 两种 `itunes` 命名空间 URI；若 `<head>` 或正文存在显式 `ttd:position`（支持将摆位载体放在 `ttm:agent` 上，如 `primary`/`left`、`secondary`/`right`、`duet`/`center`），行按显式摆位左/右/居中对齐；未指定摆位时对齐 StarryPlayer 规则：第 `1` 位非 `group` 独唱默认左对齐，其余独唱（含 `type="other"`，即使在首句先于 `v1` 出场）默认右对齐（`transform-origin` 置于右侧），`type="group"`、约定合唱 ID（`v1000` / `v2000`）或一行多 ID（如 `ttd:agents="v1 v2 v4 v3"`）默认居中对齐（`transform-origin` 置于中心）；Go 后端与前端/macOS 统一将 `x-bg` 内部翻译与音译计入质量评分与多声部顺序。`<p>` 可继承祖先 `<div>` / `<body>` 上的 `ttd:agents` / `ttm:agent`；`<span ttm:role="x-bg">` 上的实名歌手 `ttm:agent` 仅标识和声演唱者、水平对齐**默认跟随所属主唱行**（与 StarryPlayer 一致），仅当 `x-bg` 显式标注了位置（`ttd:position`、摆位载体或 AMLL 匿名对唱站位）时才按标注独立对齐。未实际参演的摆位载体不进入 `agents` 列表，单人纯独唱曲目不产出 `agents` 与行级 `agent` 标识。
   - **多歌手曲目留白**：整首歌存在右对齐对唱、居中合唱或多声部 `agents` 时，非单行条模式下每行主舞台布局宽度收窄至 `85%`，为对侧留出 `15%` 留白（居中时两侧各 `7.5%`）。
 - **多演唱者视觉身份 × AI 特效（参考 StarryPlayer：紧贴句首实心竖条 + 跟随演唱胶囊）**：
   - **身份合并优先级与按需生成门槛**：当 TTML 已自带明确的歌手或对唱标识（具名 `<ttm:name>` / `starry:extensions` 已有歌手名，或已声明多声部对唱标签含无名 `v1`/`v2` 左右对唱）时，常规播放默认**绝不自动触发 AI 生成歌手标识**，仅在管理员通过播放器管理栏「歌手标识」按钮手动触发时才运行 AI 声部检索与对齐（落库标记 `manual: true`）。未手动覆盖时，原生 `<ttm:name>` 与 `ttv:color`（精确十六进制歌手色 `#rrggbb`，同时映射到最近语义色名供舞台洗光使用）严格保持原生定义，仅在未声明 `ttv:color` 时允许 AI `singers` 从 32 色板中协调颜色，且绝不自动注入或覆盖歌手姓名。
