@@ -64,10 +64,43 @@ export async function fetchNcmLyric(id: number, signal?: AbortSignal, refresh?: 
 }
 
 // TTML 歌词：custom 为站长配置的自定义源（name 为命中的源在后台配置的名称，可能没有），amll 为 AMLL TTML DB
+// file / author 为命中指定 AMLL raw-lyrics 副本时的文件名与投稿作者
 export interface MusicTtmlLyric {
   source: 'custom' | 'amll'
   name?: string
+  file?: string
+  author?: string
   ttml: string
+}
+
+export interface MusicTtmlVariantSummary {
+  lines: number
+  agents: number
+  hasBg?: boolean
+  hasTranslation?: boolean
+  hasRomanization?: boolean
+  wordTimed?: boolean
+}
+
+export interface MusicTtmlVariant {
+  file: string
+  createdAt: number
+  author?: string
+  artists?: string[]
+  platform: 'ncm' | 'qq' | string
+  isDefault?: boolean
+  summary?: MusicTtmlVariantSummary
+}
+
+export interface MusicTtmlVariants {
+  pinnedFile?: string
+  variants: MusicTtmlVariant[]
+}
+
+// 管理员获取某首歌在 AMLL TTML DB 中的全部可选 raw-lyrics 副本列表
+export async function fetchTtmlVariants(id: number): Promise<MusicTtmlVariants> {
+  const res = await axiosClient.get<BaseResponse<MusicTtmlVariants>>(`/music/song/${id}/lyric/ttml/variants`, { timeout: 60000 })
+  return res.data.data
 }
 
 // 按网易云歌曲 id 取 TTML 歌词（后端并发探测自定义源与 AMLL 各镜像）；没有时返回 null
@@ -293,10 +326,11 @@ export async function refreshLyricTranslations(
 }
 
 // 歌词的人工设置：各歌词来源（ResolvedLyrics.source）的整体偏移（毫秒，正数让歌词推迟、负数提前），没有设置的来源不出现；
-// pin 为管理员选定的全站默认歌词来源，没有时按质量自动选择
+// pin 为管理员选定的全站默认歌词来源，没有时按质量自动选择；pinTtmlFile 为固定到 AMLL 指定 raw-lyrics 副本时的文件名
 export interface MusicLyricSettings {
   offsets: Partial<Record<LyricSource, number>>
   pin?: LyricSourceKind
+  pinTtmlFile?: string
 }
 
 export async function fetchLyricSettings(id: number): Promise<MusicLyricSettings> {
@@ -310,9 +344,12 @@ export interface MusicLyricVersion {
   source: LyricSource | ''
 }
 
-// 管理员设置全站默认歌词来源，为 null 时取消（恢复按质量自动选择）；返回后端按新设置重新选出的全站歌词版本
-export async function saveLyricPin(id: number, kind: LyricSourceKind | null): Promise<MusicLyricVersion> {
-  const res = await axiosClient.put<BaseResponse<MusicLyricVersion>>(`/music/song/${id}/lyric/pin`, { kind: kind ?? '' })
+// 管理员设置全站默认歌词来源，为 null 时取消（恢复按质量自动选择）；ttmlFile 仅在 kind === 'ttml' 时有效，用于固定到指定的 AMLL 副本
+export async function saveLyricPin(id: number, kind: LyricSourceKind | null, ttmlFile?: string | null): Promise<MusicLyricVersion> {
+  const res = await axiosClient.put<BaseResponse<MusicLyricVersion>>(`/music/song/${id}/lyric/pin`, {
+    kind: kind ?? '',
+    ttmlFile: kind === 'ttml' ? (ttmlFile ?? '') : '',
+  }, { timeout: 60000 })
   return res.data.data
 }
 

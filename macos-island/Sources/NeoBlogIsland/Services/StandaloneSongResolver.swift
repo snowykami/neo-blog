@@ -1465,6 +1465,7 @@ enum StandaloneSongResolver {
             }
             let key: String?
             let singer: String?
+            let position: String?
             let agentIDs: [String]?
             let background: BgEntry?
         }
@@ -1483,7 +1484,7 @@ enum StandaloneSongResolver {
               !encoded.isEmpty,
               let data = Data(base64Encoded: encoded, options: .ignoreUnknownCharacters),
               let payload = try? JSONDecoder().decode(StarryExtPayloadDTO.self, from: data),
-              payload.version == 1 else {
+              payload.version == 1 || payload.version == 2 else {
             return nil
         }
         let agents: [TTMLDeclaredAgent] = (payload.agents ?? []).compactMap { entry in
@@ -1517,7 +1518,7 @@ enum StandaloneSongResolver {
             let joinedMain = line.agentIDs?.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }.joined(separator: " ")
             let joinedBg = line.background?.agentIDs?.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }.joined(separator: " ")
             linesByKey[key] = (
-                position: parseDeclaredPosition(line.singer),
+                position: parseDeclaredPosition(line.position ?? line.singer),
                 hasAgentAttr: line.agentIDs != nil,
                 agentAttr: (joinedMain?.isEmpty == false) ? joinedMain : nil,
                 hasBgAgentAttr: line.background?.agentIDs != nil,
@@ -1573,13 +1574,13 @@ enum StandaloneSongResolver {
         rawLines: [MutableLine],
         xmlDeclared: [TTMLDeclaredAgent],
         hasNativeStarryExtensions: Bool,
-        starryExtensionsEncoded: String?,
+        starryExtensionsEncoded: [String],
         anyPHasAgentsOrPosition: Bool
     ) -> (lines: [MutableLine], agents: [ResolvedTTMLAgent]) {
         var lines = rawLines
         guard !lines.isEmpty else { return (lines, []) }
 
-        let starryExt = hasNativeStarryExtensions ? nil : decodeStarryExtensions(starryExtensionsEncoded)
+        let starryExt = hasNativeStarryExtensions ? nil : starryExtensionsEncoded.lazy.compactMap { decodeStarryExtensions($0) }.first
         let declaredList: [TTMLDeclaredAgent] = {
             guard let extAgents = starryExt?.agents, !extAgents.isEmpty else { return xmlDeclared }
             let extIds = Set(extAgents.map(\.id))
@@ -2046,7 +2047,7 @@ enum StandaloneSongResolver {
     private final class TTMLSAXHandler: NSObject, XMLParserDelegate {
         var declaredAgents: [TTMLDeclaredAgent] = []
         var hasNativeStarryExtensions = false
-        var starryExtensionsEncoded: String? = nil
+        var starryExtensionsEncoded: [String] = []
         var anyPHasAgentsOrPosition = false
         var lines: [MutableLine] = []
 
@@ -2386,10 +2387,14 @@ enum StandaloneSongResolver {
                 ancestryStack.append(Self.makeContainerAttrs(tag: local, dict: attributeDict))
 
             case "meta":
-                if Self.localAttr(attributeDict, "key") == "starry:extensions:v1",
-                   let val = Self.localAttr(attributeDict, "value")?.trimmingCharacters(in: .whitespacesAndNewlines),
+                let metaKey = Self.localAttr(attributeDict, "key")
+                if let val = Self.localAttr(attributeDict, "value")?.trimmingCharacters(in: .whitespacesAndNewlines),
                    !val.isEmpty {
-                    starryExtensionsEncoded = val
+                    if metaKey == "starry:extensions:v2" {
+                        starryExtensionsEncoded.insert(val, at: 0)
+                    } else if metaKey == "starry:extensions:v1" {
+                        starryExtensionsEncoded.append(val)
+                    }
                 }
 
             case "agent":

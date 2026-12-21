@@ -145,7 +145,7 @@ function TrackHero({ track, playing, onCoverClick, className }: { track: MusicTr
         </MarqueeText>
         {admin && (
           <div className="mt-1 flex max-w-full min-w-0 items-center gap-1.5 justify-self-center lg:justify-self-start">
-            <LyricSourceBadge className="min-w-0 shrink" />
+            <LyricSourceBadge key={track.id} className="min-w-0 shrink" />
             <LyricOffsetControl className="shrink-0" />
             <LyricAiRefreshMenu className="shrink-0" />
           </div>

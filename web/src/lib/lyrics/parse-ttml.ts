@@ -157,13 +157,18 @@ function hasNativeStarryExtensions(doc: Document): boolean {
 }
 
 /**
- * 解析 StarryPlayer「扩展属性兼容 AMLL 仓库投稿」导出的 `<amll:meta key="starry:extensions:v1"/>` 备份：
- * 当上游仓库清洗掉 xmlns:ttd/ttv/ttx 等非标命名空间属性时，从中恢复歌手角色表、颜色、组合成员、行摆位与跨音节共享注音
+ * 解析 StarryPlayer「扩展属性兼容 AMLL 仓库投稿」导出的 `<amll:meta key="starry:extensions:v2|v1"/>` 备份：
+ * 优先读取 v2、回退 v1；当上游仓库清洗掉 xmlns:ttd/ttv/ttx 等非标命名空间属性时，从中恢复歌手角色表、颜色、组合成员、行摆位与跨音节共享注音
  */
 function readStarryExtensions(doc: Document): StarryExtensions | undefined {
   if (hasNativeStarryExtensions(doc))
     return undefined
-  const metaEl = childElements(doc.documentElement, 'meta').find(el => attr(el, 'key') === 'starry:extensions:v1')
+  const metas = childElements(doc.documentElement, 'meta')
+  return decodeStarryExtensions(metas.find(el => attr(el, 'key') === 'starry:extensions:v2'))
+    ?? decodeStarryExtensions(metas.find(el => attr(el, 'key') === 'starry:extensions:v1'))
+}
+
+function decodeStarryExtensions(metaEl?: Element): StarryExtensions | undefined {
   const encoded = metaEl ? attr(metaEl, 'value')?.trim() : undefined
   if (!encoded || typeof atob !== 'function')
     return undefined
@@ -182,12 +187,13 @@ function readStarryExtensions(doc: Document): StarryExtensions | undefined {
       lines?: Array<{
         key?: string
         singer?: string
+        position?: string
         agentIDs?: string[]
         main?: { syllables?: StarryExtSyllable[] }
         background?: { agentIDs?: string[], syllables?: StarryExtSyllable[] }
       }>
     }
-    if (payload?.version !== 1)
+    if (payload?.version !== 1 && payload?.version !== 2)
       return undefined
     const agents: DeclaredAgent[] = (payload.agents ?? [])
       .map((entry) => {
@@ -213,7 +219,7 @@ function readStarryExtensions(doc: Document): StarryExtensions | undefined {
         continue
       linesByKey.set(key, {
         key,
-        position: parseDeclaredPosition(line.singer ?? null),
+        position: parseDeclaredPosition(line.position ?? line.singer ?? null),
         agentAttr: Array.isArray(line.agentIDs) ? line.agentIDs.map(s => String(s).trim()).filter(Boolean).join(' ') : undefined,
         bgAgentAttr: Array.isArray(line.background?.agentIDs) ? line.background!.agentIDs!.map(s => String(s).trim()).filter(Boolean).join(' ') : undefined,
         mainSyllables: line.main?.syllables,

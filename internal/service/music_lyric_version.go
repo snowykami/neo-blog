@@ -112,7 +112,7 @@ func (s *MusicService) fetchLyricSource(ctx context.Context, id int64, kind stri
 			result.data, result.outcome = lyric, lyricOutcomeHit
 		}
 	case "ttml":
-		lyric, outcome := probeTTMLSources(ctx, id, []string{musicTTMLSourceCustom, musicTTMLSourceAMLL})
+		lyric, outcome := probePinnedOrDefaultTTML(ctx, id, []string{musicTTMLSourceCustom, musicTTMLSourceAMLL})
 		result.outcome = outcome
 		if lyric != nil {
 			result.data = lyric
@@ -264,8 +264,9 @@ func (s *MusicService) applyLyricVersion(ctx context.Context, id int64, results 
 	defer release()
 	db := repo.GetDB().WithContext(ctx)
 	var pin model.LyricSongSetting
-	if err := db.Where("song_id = ?", id).Limit(1).Find(&pin).Error; err != nil {
-		logrus.Warnf("load lyric pin for song %d failed: %v", id, err)
+	pinErr := db.Where("song_id = ?", id).Limit(1).Find(&pin).Error
+	if pinErr != nil {
+		logrus.Warnf("load lyric pin for song %d failed: %v", id, pinErr)
 	}
 	stored, err := loadLyricVersionRecord(ctx, id)
 	if err != nil {
@@ -276,7 +277,17 @@ func (s *MusicService) applyLyricVersion(ctx context.Context, id int64, results 
 		storedKind = stored.Kind
 	}
 
-	candidates := rankLyricCandidates(collectLyricSources(results))
+	sources := collectLyricSources(results)
+	// 拉取期间可能已换副本。旧正文或 QQ 附带的 TTML 都不能覆盖新固定的快照。
+	file := ""
+	if sources.ttml != nil {
+		file = sources.ttml.File
+	}
+	requested, hasRequest := ctx.Value(lyricJobPinKey{}).(string)
+	if pinErr != nil || file != pin.PinnedTTMLFile || (hasRequest && requested != pin.PinnedTTMLFile) {
+		return lyricSiteVersionOf(stored)
+	}
+	candidates := rankLyricCandidates(sources)
 	chosen, keep := chooseLyricVersion(candidates, func(kind string) lyricOutcome { return lyricKindOutcome(results, kind) }, pin.PinnedKind, storedKind)
 	if keep {
 		return lyricSiteVersionOf(stored)
@@ -521,6 +532,14 @@ func (s *MusicService) runLyricVersionJob(job *lyricVersionJob, id int64, refres
 	ctx, cancel := context.WithTimeout(context.Background(), lyricVersionJobTimeout)
 	defer cancel()
 
+	file, pinErr := pinnedTTMLFile(ctx, id)
+	if pinErr != nil {
+		// 仍推送各来源，避免客户端一直等待。无法核对任务开始时的设置时不覆盖快照。
+		logrus.Warnf("load lyric pin for song %d failed: %v", id, pinErr)
+	} else {
+		ctx = context.WithValue(ctx, lyricJobPinKey{}, file)
+	}
+
 	// 获取函数只取一次：超时的来源仍在后台继续获取（结果进入各自的缓存）
 	fetch := lyricSourceFetch
 	arrived := make(chan lyricSourceResult, len(lyricSourceKinds))
@@ -551,7 +570,7 @@ func (s *MusicService) runLyricVersionJob(job *lyricVersionJob, id int64, refres
 			}
 		}
 	}
-	version = s.applyLyricVersion(ctx, id, results, forcePersist || lyricVersionPersistable(s, ctx, id))
+	version = s.applyLyricVersion(ctx, id, results, pinErr == nil && (forcePersist || lyricVersionPersistable(s, ctx, id)))
 	job.push("decided", version.dto())
 }
 

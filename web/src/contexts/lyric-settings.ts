@@ -18,9 +18,11 @@ type Offsets = Partial<Record<LyricSource, number>>
 
 interface Entry {
   offsets: Offsets
-  // 全站默认歌词来源，没有时为 null；pinTouched 为本页已由管理员修改过（以本地为准）
+  // 全站默认歌词来源，没有时为 null；pinTtmlFile 为固定到具体 AMLL raw-lyrics 副本时的文件名；pinTouched 为本页已由管理员修改过（以本地为准）
   pin: LyricSourceKind | null
+  pinTtmlFile: string | null
   pinTouched: boolean
+  savingPin?: boolean
   started: boolean
   listeners: Set<() => void>
   saveTimer?: ReturnType<typeof setTimeout>
@@ -32,7 +34,7 @@ const entries = new Map<number, Entry>()
 function getEntry(id: number): Entry {
   let entry = entries.get(id)
   if (!entry) {
-    entry = { offsets: EMPTY, pin: null, pinTouched: false, started: false, listeners: new Set() }
+    entry = { offsets: EMPTY, pin: null, pinTtmlFile: null, pinTouched: false, started: false, listeners: new Set() }
     entries.set(id, entry)
   }
   return entry
@@ -49,8 +51,10 @@ function request(id: number, entry: Entry) {
   fetchLyricSettings(id).then((settings) => {
     // 请求期间管理员已在本地调整过的来源以本地为准
     entry.offsets = { ...settings.offsets, ...entry.offsets }
-    if (!entry.pinTouched)
+    if (!entry.pinTouched) {
       entry.pin = settings.pin ?? null
+      entry.pinTtmlFile = settings.pinTtmlFile || null
+    }
     notify(entry)
   }, () => {})
 }
@@ -100,21 +104,40 @@ export function useLyricSitePin(id: number | null): LyricSourceKind | null {
   return useSyncExternalStore(subscribe, () => (valid ? entries.get(id)?.pin ?? null : null), () => null)
 }
 
+/** 订阅一首歌管理员固定的具体 AMLL raw-lyrics 副本文件名，没有时为 null */
+export function useLyricSitePinTtmlFile(id: number | null): string | null {
+  const valid = id != null && id > 0
+  const subscribe = useCallback((listener: () => void) => {
+    if (!valid)
+      return () => {}
+    const entry = getEntry(id)
+    entry.listeners.add(listener)
+    request(id, entry)
+    return () => {
+      entry.listeners.delete(listener)
+    }
+  }, [id, valid])
+  return useSyncExternalStore(subscribe, () => (valid ? entries.get(id)?.pinTtmlFile ?? null : null), () => null)
+}
+
 /**
- * 管理员设置全站默认歌词来源（null 为取消）：立即在本地生效并保存，返回后端按新设置重新选出的全站歌词版本；失败时恢复原值并抛出
+ * 管理员设置全站默认歌词来源（null 为取消，ttmlFile 可选指定 AMLL 副本）：保存成功后更新本地设置，返回新选出的全站歌词版本
  */
-export async function setLyricSitePin(id: number, kind: LyricSourceKind | null): Promise<MusicLyricVersion> {
+export async function setLyricSitePin(id: number, kind: LyricSourceKind | null, ttmlFile?: string | null): Promise<MusicLyricVersion> {
   const entry = getEntry(id)
-  const previous = entry.pin
-  entry.pin = kind
-  entry.pinTouched = true
-  notify(entry)
+  if (entry.savingPin)
+    throw new Error('Lyric pin save in progress')
+  entry.savingPin = true
   try {
-    return await saveLyricPin(id, kind)
-  }
-  catch (error) {
-    entry.pin = previous
+    const nextFile = kind === 'ttml' ? (ttmlFile || null) : null
+    const version = await saveLyricPin(id, kind, nextFile)
+    entry.pin = kind
+    entry.pinTtmlFile = nextFile
+    entry.pinTouched = true
     notify(entry)
-    throw error
+    return version
+  }
+  finally {
+    entry.savingPin = false
   }
 }

@@ -82,6 +82,8 @@ func main() {
 	service.ListenFileLinkChanges()
 	// 公开的文章与页面变化后，各实例作废音乐白名单中文章引用的歌曲
 	service.ListenMusicWhitelistChanges()
+	// AMLL 多副本索引更新后，各实例同步本地只读快照
+	service.ListenAMLLIndexChanges()
 	// 搜索配置在后台更新后，各实例重置客户端并确保目标索引结构就绪
 	service.ListenSearchConfigChanges()
 	// 出站防 SSRF 白名单在后台更新后，各实例重新编译并刷新内存快照
@@ -128,6 +130,8 @@ func main() {
 	tasks.StartJobRecovery()
 	// 启动时预热歌单（网易云返回上千首、1～2MB，现拉十几秒；重启后进程内的歌单缓存会丢）
 	tasks.StartMusicPlaylistWarm()
+	// 定期同步 AMLL TTML DB 多副本索引（单实例抢占更新并广播多副本）
+	tasks.StartAMLLIndexSync()
 	// 定期清理超过保留期的旧版本歌词标注（手动编辑过的保留）
 	tasks.StartLyricAnnotationCleanup()
 	// 站内通知的跨实例广播：任一实例写入通知后唤醒各实例上的 SSE 连接

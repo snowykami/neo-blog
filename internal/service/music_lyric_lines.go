@@ -153,8 +153,10 @@ func ttmlVersion(snapshot *dto.MusicLyricCacheDto) *lyricVersionLines {
 	}
 	version := &lyricVersionLines{Source: source, WordTimed: parsed.WordTimed, Timed: parsed.Lines, Agents: parsed.Agents}
 	if parsed.HasTranslation {
-		version.Translations = parsed.Translations
 		version.Extras++
+	}
+	if parsed.hasMainTranslation {
+		version.Translations = parsed.Translations
 	} else if snapshot.Ncm != nil {
 		version.Translations = alignLyricTranslations(parsed.Lines, firstLyricPart(snapshot.Ncm.Ytlrc, snapshot.Ncm.Tlyric))
 	}
@@ -195,12 +197,13 @@ func lyricHasExtra(lines []lyricTimedLine, raw string, noCJK bool) bool {
 
 // ttmlLyrics TTML 的主唱行与逐行翻译（与 Lines 一一对应，没有翻译的行为空字符串），以及是否自带翻译、音译、逐字时间与多声部独唱列表
 type ttmlLyrics struct {
-	Lines           []lyricTimedLine
-	Translations    []string
-	Agents          []lyricTTMLAgent
-	HasTranslation  bool
-	HasRomanization bool
-	WordTimed       bool
+	Lines              []lyricTimedLine
+	Translations       []string
+	Agents             []lyricTTMLAgent
+	HasTranslation     bool
+	hasMainTranslation bool
+	HasRomanization    bool
+	WordTimed          bool
 }
 
 // ttmlNode 解析 TTML 用的极简文档树：元素（本地名、属性与子节点）或文本节点（name 为空）
@@ -241,7 +244,7 @@ func parseTTMLLyrics(raw string) ttmlLyrics {
 		}
 		begin, beginOK := parseTTMLTime(ttmlAttr(p, "begin"))
 		end, endOK := parseTTMLTime(ttmlAttr(p, "end"))
-		words, background, translation, romanization := readTTMLLine(p)
+		words, background, translation, bgHasTranslation, romanization := readTTMLLine(p)
 		if len(words) == 0 {
 			if text := collapseLyricSpace(ttmlUntimedText(p)); text != "" && beginOK && endOK {
 				words = []ttmlWord{{text: text, start: begin, end: end}}
@@ -263,7 +266,8 @@ func parseTTMLLyrics(raw string) ttmlLyrics {
 		timed.Singer, timed.Agent = resolver.resolve(inheritedAgent)
 		timed.Background = ttmlBackground(background, begin)
 		lines = append(lines, line{timed: timed, translation: translation})
-		result.HasTranslation = result.HasTranslation || translation != ""
+		result.hasMainTranslation = result.hasMainTranslation || translation != ""
+		result.HasTranslation = result.HasTranslation || translation != "" || bgHasTranslation
 		result.HasRomanization = result.HasRomanization || romanization
 		result.WordTimed = result.WordTimed || wordTimed
 		return false
@@ -292,7 +296,7 @@ func parseTTMLLyrics(raw string) ttmlLyrics {
 			if item.timed.Agent == "" {
 				item.timed.Agent = defaultSolo
 			}
-			if item.timed.Agent == defaultSolo {
+			if item.timed.Agent == defaultSolo && !resolver.others[item.timed.Agent] {
 				item.timed.Singer = ""
 			} else {
 				item.timed.Singer = lyricSingerSecond
@@ -353,6 +357,7 @@ const (
 // - Agent 记录原始独唱声部 ID（或 lyricSingerTogether），仅当整首存在多声部（独唱 ≥ 2 或有合唱且有独唱）时由 finalize 返回 Agents 列表
 type ttmlAgentResolver struct {
 	groups      map[string]bool
+	others      map[string]bool
 	names       map[string]string
 	soloSet     map[string]bool
 	usedSolo    map[string]bool
@@ -389,6 +394,7 @@ func readTTMLAgentName(agentNode *ttmlNode) string {
 func newTTMLAgentResolver(root *ttmlNode) *ttmlAgentResolver {
 	r := &ttmlAgentResolver{
 		groups:   map[string]bool{},
+		others:   map[string]bool{},
 		names:    map[string]string{},
 		soloSet:  map[string]bool{},
 		usedSolo: map[string]bool{},
@@ -405,11 +411,17 @@ func newTTMLAgentResolver(root *ttmlNode) *ttmlAgentResolver {
 		if name := readTTMLAgentName(node); name != "" {
 			r.names[id] = name
 		}
-		if ttmlAttr(node, "type") == "group" {
+		agentType := strings.TrimSpace(ttmlAttr(node, "type"))
+		if agentType == "group" {
 			r.groups[id] = true
-		} else if !r.soloSet[id] {
-			r.soloSet[id] = true
-			r.soloOrder = append(r.soloOrder, id)
+		} else {
+			if agentType == "other" {
+				r.others[id] = true
+			}
+			if !r.soloSet[id] {
+				r.soloSet[id] = true
+				r.soloOrder = append(r.soloOrder, id)
+			}
 		}
 		return false
 	})
@@ -527,8 +539,8 @@ func ttmlBackground(words []ttmlWord, lineBegin int64) *lyricBackground {
 	return &lyricBackground{Text: text, Start: start, End: end}
 }
 
-// readTTMLLine 一行的音节、背景人声（x-bg，不算进这一行的音节）的音节、翻译（x-translation）与是否有音译（x-roman）
-func readTTMLLine(p *ttmlNode) (words, background []ttmlWord, translation string, romanization bool) {
+// readTTMLLine 一行的音节、背景人声（x-bg，不算进这一行的音节）的音节、翻译（x-translation）、背景人声是否自带翻译与是否有音译（x-roman）
+func readTTMLLine(p *ttmlNode) (words, background []ttmlWord, translation string, bgHasTranslation, romanization bool) {
 	appendText := func(text string) {
 		if len(words) > 0 {
 			words[len(words)-1].text += text
@@ -557,9 +569,12 @@ func readTTMLLine(p *ttmlNode) (words, background []ttmlWord, translation string
 			romanization = romanization || collapseLyricSpace(ttmlTextContent(child)) != ""
 			continue
 		case "x-bg":
+			bgWords, _, bgTr, nestedBgTr, bgRom := readTTMLLine(child)
 			if background == nil {
-				background, _, _, _ = readTTMLLine(child)
+				background = bgWords
 			}
+			bgHasTranslation = bgHasTranslation || bgTr != "" || nestedBgTr
+			romanization = romanization || bgRom
 			continue
 		}
 		start, startOK := parseTTMLTime(ttmlAttr(child, "begin"))
@@ -570,7 +585,7 @@ func readTTMLLine(p *ttmlNode) (words, background []ttmlWord, translation string
 		}
 		words = append(words, ttmlWord{text: ttmlTextContent(child), start: start, end: max(start, end)})
 	}
-	return words, background, translation, romanization
+	return words, background, translation, bgHasTranslation, romanization
 }
 
 // ttmlUntimedText 没有音节时间的行：直接的文字与没有 role 的子元素的文字
@@ -858,14 +873,30 @@ func readTTMLStarryExtensions(root *ttmlNode) *ttmlStarryExtensions {
 	if hasNativeTTMLStarryExtensions(root) {
 		return nil
 	}
-	encoded := ""
+	encodedV2, encodedV1 := "", ""
 	walkTTML(root, func(node *ttmlNode) bool {
-		if node.name == "meta" && ttmlAttr(node, "key") == "starry:extensions:v1" {
-			encoded = strings.TrimSpace(ttmlAttr(node, "value"))
-			return false
+		if node.name != "meta" {
+			return true
+		}
+		switch ttmlAttr(node, "key") {
+		case "starry:extensions:v2":
+			if encodedV2 == "" {
+				encodedV2 = strings.TrimSpace(ttmlAttr(node, "value"))
+			}
+		case "starry:extensions:v1":
+			if encodedV1 == "" {
+				encodedV1 = strings.TrimSpace(ttmlAttr(node, "value"))
+			}
 		}
 		return true
 	})
+	if ext := decodeTTMLStarryExtensions(encodedV2); ext != nil {
+		return ext
+	}
+	return decodeTTMLStarryExtensions(encodedV1)
+}
+
+func decodeTTMLStarryExtensions(encoded string) *ttmlStarryExtensions {
 	if encoded == "" {
 		return nil
 	}
@@ -896,7 +927,7 @@ func readTTMLStarryExtensions(root *ttmlNode) *ttmlStarryExtensions {
 			} `json:"background"`
 		} `json:"lines"`
 	}
-	if err := json.Unmarshal(rawBytes, &payload); err != nil || payload.Version != 1 {
+	if err := json.Unmarshal(rawBytes, &payload); err != nil || (payload.Version != 1 && payload.Version != 2) {
 		return nil
 	}
 	ext := &ttmlStarryExtensions{

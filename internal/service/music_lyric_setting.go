@@ -44,15 +44,39 @@ func (s *MusicService) GetLyricSettings(ctx context.Context, id int64) (*dto.Mus
 		return nil, errs.Internal("failed_to_get_target", err)
 	}
 	result.Pin = song.PinnedKind
+	result.PinTTMLFile = song.PinnedTTMLFile
 	return result, nil
 }
 
 // SaveLyricPin 设置一首歌的全站默认歌词来源（仅管理员，由路由限制）；kind 为空时取消（恢复按质量自动选择）。
+// 可选传入 ttmlFile（仅当 kind == "ttml" 时有效）以固定到 AMLL TTML DB 的指定 raw-lyrics 副本。
 // 保存后立即重新选择全站歌词版本（见 music_lyric_version.go）并返回；版本有变化时按新版本生成歌词特效
 // （这份歌词已有标注时直接使用，不重复消耗模型额度；旧版本的标注保留，切换回去时仍可使用）
-func (s *MusicService) SaveLyricPin(ctx context.Context, id int64, kind string) (*dto.MusicLyricVersionDto, *errs.ServiceError) {
+func (s *MusicService) SaveLyricPin(ctx context.Context, id int64, kind string, ttmlFile ...string) (*dto.MusicLyricVersionDto, *errs.ServiceError) {
+	file := ""
+	if len(ttmlFile) > 0 {
+		file = ttmlFile[0]
+	}
 	if id <= 0 || (kind != "" && !lyricCacheKinds[kind]) {
 		return nil, errs.NewBadRequest("invalid_request_parameters")
+	}
+	if file != "" {
+		if kind != "ttml" || !IsValidAMLLRawFile(file) {
+			return nil, errs.NewBadRequest("invalid_request_parameters")
+		}
+		found := false
+		for _, variant := range s.songTTMLVariants(ctx, id) {
+			if variant.File == file {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return nil, errs.NewBadRequest("invalid_request_parameters")
+		}
+		if probe := probeRawTTML(ctx, file); probe == nil || probe.ttml == "" || summarizeTTMLVariant(probe.ttml) == nil {
+			return nil, errs.NewNotFound("lyric_not_found")
+		}
 	}
 	db := repo.GetDB().WithContext(ctx)
 	if kind == "" {
@@ -60,10 +84,10 @@ func (s *MusicService) SaveLyricPin(ctx context.Context, id int64, kind string) 
 			return nil, errs.Internal("failed_to_update_target", err)
 		}
 	} else {
-		record := &model.LyricSongSetting{SongID: id, PinnedKind: kind, UpdatedAt: time.Now()}
+		record := &model.LyricSongSetting{SongID: id, PinnedKind: kind, PinnedTTMLFile: file, UpdatedAt: time.Now()}
 		upsert := clause.OnConflict{
 			Columns:   []clause.Column{{Name: "song_id"}},
-			DoUpdates: clause.AssignmentColumns([]string{"pinned_kind", "updated_at"}),
+			DoUpdates: clause.AssignmentColumns([]string{"pinned_kind", "pinned_ttml_file", "updated_at"}),
 		}
 		if err := db.Clauses(upsert).Create(record).Error; err != nil {
 			logrus.Errorf("save lyric pin for song %d failed: %v", id, err)

@@ -388,4 +388,46 @@ describe('解析 TTML 歌词', () => {
       ],
     })
   })
+
+  it('supports starry:extensions:v2 (with v1 fallback) and Colorful Array dual-voice / bg-translation variants', () => {
+    const payloadV2 = {
+      version: 2,
+      agents: [
+        { id: 'v1', kind: 'person', names: [{ text: 'Neuro-sama', kind: 'full' }], color: '#ff66aa' },
+        { id: 'v2', kind: 'person', names: [{ text: 'Evil Neuro', kind: 'full' }], color: '#44aaff' },
+      ],
+      lines: [
+        { key: 'L1', position: 'right', agentIDs: ['v2'] },
+        { key: 'L2', position: 'left', agentIDs: ['v1'] },
+      ],
+    }
+    const encodedV2 = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(payloadV2))))
+    const v2Ttml = `<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata" xmlns:amll="http://www.example.com/ns/amll" xmlns:itunes="http://itunes.apple.com/lyric-ttml-extensions">
+<head><metadata>
+  <ttm:agent type="person" xml:id="v1"/>
+  <ttm:agent type="other" xml:id="v2"/>
+  <amll:meta key="starry:extensions:v2" value="${encodedV2}"/>
+</metadata></head>
+<body dur="4:21.635"><div begin="6.900" end="4:21.635">
+  <p begin="6.900" end="7.933" ttm:agent="v2" itunes:key="L1">
+    <span begin="7.100" end="7.415">Hel</span><span begin="7.415" end="7.933">lo</span>
+    <span ttm:role="x-translation" xml:lang="zh-CN">你好</span>
+  </p>
+  <p begin="30.713" end="33.105" ttm:agent="v1" itunes:key="L2">
+    <span begin="30.713" end="31.400">I'm</span> <span begin="31.400" end="33.105">here</span>
+    <span ttm:role="x-bg" begin="31.800" end="32.900"><span begin="31.800" end="32.900">(Am I real?)</span><span ttm:role="x-translation" xml:lang="zh-CN">我是否真实？</span></span>
+  </p>
+</div></body></tt>`
+    const encodedV1 = btoa(JSON.stringify({ ...payloadV2, version: 1 }))
+    const fallback = v2Ttml.replace(encodedV2, `invalid"/><amll:meta key="starry:extensions:v1" value="${encodedV1}`)
+    expect(parseTtml(fallback, 'ttml-amll')?.agents?.v2?.name).toBe('Evil Neuro')
+    const parsed = parseTtml(v2Ttml, 'ttml-amll')!
+    expect(parsed.agents?.v1).toMatchObject({ id: 'v1', name: 'Neuro-sama', colorHex: '#ff66aa' })
+    expect(parsed.agents?.v2).toMatchObject({ id: 'v2', name: 'Evil Neuro', colorHex: '#44aaff' })
+    expect(parsed.lines.map(l => [l.agent, l.align, l.isDuet, l.isBackground, l.translation])).toEqual([
+      ['v2', 'right', true, false, '你好'],
+      ['v1', 'left', false, false, undefined],
+      ['v1', 'left', false, true, '我是否真实？'],
+    ])
+  })
 })

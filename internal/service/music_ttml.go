@@ -14,9 +14,12 @@ import (
 
 	"github.com/sirupsen/logrus"
 	"github.com/snowykami/neo-blog/internal/dto"
+	"github.com/snowykami/neo-blog/internal/model"
+	"github.com/snowykami/neo-blog/internal/repo"
 	"github.com/snowykami/neo-blog/internal/tools"
 	"github.com/snowykami/neo-blog/pkg/cache"
 	"github.com/snowykami/neo-blog/pkg/errs"
+	"github.com/snowykami/neo-blog/pkg/sharedstate"
 	"golang.org/x/sync/singleflight"
 )
 
@@ -38,13 +41,13 @@ const (
 	musicTTMLHitTTL  = 30 * 24 * time.Hour
 	musicTTMLMissTTL = 72 * time.Hour
 	// 各镜像是同一仓库的副本：这么多个镜像确定未命中时即可断定没有，不再等其余镜像
-	// （amlldb.bikonoo.com 对不存在的文件约 5～8 秒后才返回 302，等它会拖慢每一首没有 TTML 的歌）
 	musicTTMLMissQuorum = 2
 )
 
 // AMLL TTML DB 镜像（仓库 amll-dev/amll-ttml-db），按顺序列出，实际并发请求
+// （amlldb.bikonoo.com 旧地址已 302 迁移至 api.amllhub.bikonoo.com/api/v1/lyrics，后者直接返回 200 / 404）
 var musicTTMLMirrors = []string{
-	"https://amlldb.bikonoo.com",
+	"https://api.amllhub.bikonoo.com/api/v1/lyrics",
 	"https://cdn.jsdelivr.net/gh/amll-dev/amll-ttml-db@main",
 	"https://raw.githubusercontent.com/amll-dev/amll-ttml-db/main",
 }
@@ -97,26 +100,95 @@ func ttmlTargets(id int64, sources []string) []ttmlTarget {
 	return targets
 }
 
-// ClearTTMLCache 清空所有 TTML 探测缓存（含 72 小时确定未命中的负缓存与 QQ 歌曲 TTML 缓存），多副本同步失效
+// ClearTTMLCache 清空所有 TTML 探测缓存（含 72 小时确定未命中的负缓存、QQ 歌曲 TTML 缓存、raw-lyrics 副本缓存与 AMLL 多副本索引），多副本同步失效
 func (s *MusicService) ClearTTMLCache() {
 	musicTTMLCache.Clear()
 	musicQQTTMLCache.Clear()
+	musicRawTTMLCache.Clear()
+	amllIndexAtom.Store(nil)
+	_ = sharedstate.Current().Delete(amllIndexDataKey)
+	sharedstate.Notify(amllIndexNotifyChannel, "")
 }
 
-// GetTTMLLyric 按网易云歌曲 id 取 TTML 歌词。source 为空时自动选择（自定义源优先），也可只取某一来源（用于手动切换，custom 为全部自定义源）
+// 歌词流在任务开始时读取一次，超时或未命中时也能核对当时的固定副本。
+type lyricJobPinKey struct{}
+
+func pinnedTTMLFile(ctx context.Context, id int64) (string, error) {
+	if file, ok := ctx.Value(lyricJobPinKey{}).(string); ok {
+		return file, nil
+	}
+	var setting model.LyricSongSetting
+	err := repo.GetDB().WithContext(ctx).Where("song_id = ?", id).Limit(1).Find(&setting).Error
+	if setting.PinnedKind != "ttml" {
+		return "", err
+	}
+	return setting.PinnedTTMLFile, err
+}
+
+// probePinnedOrDefaultTTML 若管理员为该单曲固定了具体的 AMLL raw-lyrics 副本，则优先直取该副本（优先于全局自定义源）；
+// 否则按默认 v1 快路径并发探测各来源
+func probePinnedOrDefaultTTML(ctx context.Context, id int64, sources []string) (*dto.MusicTTMLDto, lyricOutcome) {
+	pinnedFile, err := pinnedTTMLFile(ctx, id)
+	if err != nil {
+		return nil, lyricOutcomeFailed
+	}
+	if pinnedFile != "" {
+		probe := probeRawTTML(ctx, pinnedFile)
+		if probe == nil {
+			return nil, lyricOutcomeFailed
+		}
+		if probe.ttml != "" {
+			return &dto.MusicTTMLDto{
+				Source: musicTTMLSourceAMLL,
+				File:   pinnedFile,
+				Author: amllVariantAuthor(pinnedFile),
+				TTML:   probe.ttml,
+			}, lyricOutcomeHit
+		}
+		return nil, lyricOutcomeMiss
+	}
+	return probeTTMLSources(ctx, id, sources)
+}
+
+// GetTTMLLyric 按网易云歌曲 id 取 TTML 歌词。source 为空时自动选择（单曲固定的 AMLL 副本优先，其次自定义源 > AMLL 默认副本），
+// 也可只取某一来源（用于手动切换，custom 为全部自定义源）
 func (s *MusicService) GetTTMLLyric(ctx context.Context, id int64, source string) (*dto.MusicTTMLDto, *errs.ServiceError) {
 	if id <= 0 || (source != "" && source != musicTTMLSourceCustom && source != musicTTMLSourceAMLL) {
 		return nil, errs.NewBadRequest("invalid_request_parameters")
+	}
+	if source == musicTTMLSourceCustom {
+		lyric, _ := probeTTMLSources(ctx, id, []string{musicTTMLSourceCustom})
+		if lyric == nil {
+			return nil, errs.NewNotFound("lyric_not_found")
+		}
+		return lyric, nil
 	}
 	sources := []string{musicTTMLSourceCustom, musicTTMLSourceAMLL}
 	if source != "" {
 		sources = []string{source}
 	}
-	lyric, _ := probeTTMLSources(ctx, id, sources)
+	lyric, _ := probePinnedOrDefaultTTML(ctx, id, sources)
 	if lyric == nil {
 		return nil, errs.NewNotFound("lyric_not_found")
 	}
 	return lyric, nil
+}
+
+// GetTTMLLyricFile 按指定的 AMLL raw-lyrics 文件名拉取单份 TTML 副本（仅管理员预览/切换使用）
+func (s *MusicService) GetTTMLLyricFile(ctx context.Context, id int64, file string) (*dto.MusicTTMLDto, *errs.ServiceError) {
+	if id <= 0 || !IsValidAMLLRawFile(file) {
+		return nil, errs.NewBadRequest("invalid_request_parameters")
+	}
+	probe := probeRawTTML(ctx, file)
+	if probe == nil || probe.ttml == "" {
+		return nil, errs.NewNotFound("lyric_not_found")
+	}
+	return &dto.MusicTTMLDto{
+		Source: musicTTMLSourceAMLL,
+		File:   file,
+		Author: amllVariantAuthor(file),
+		TTML:   probe.ttml,
+	}, nil
 }
 
 // probeTTMLSources 各来源并发探测（每个来源自己带缓存与同 id 请求合并），按优先级取第一个命中（没有配置自定义源时跳过）；

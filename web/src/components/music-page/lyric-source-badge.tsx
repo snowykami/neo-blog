@@ -1,20 +1,22 @@
 'use client'
 
+import type { MusicTtmlVariant } from '@/api/music'
 import type { LyricSourceKind } from '@/lib/lyrics/resolve'
 import type { LyricSource, ResolvedLyrics } from '@/lib/lyrics/types'
 import { ChevronDownIcon, LoaderCircleIcon, PinIcon, RotateCwIcon, SparklesIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { fetchTtmlVariants } from '@/api/music'
 import { ConfirmDialog } from '@/components/common/confirm-dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useAuth } from '@/contexts/auth-context'
 import { reloadAnnotations, useLyricAnnotations } from '@/contexts/lyric-annotations'
 import { reloadMotion, useLyricMotionGenerating } from '@/contexts/lyric-motion'
-import { setLyricSitePin, useLyricSitePin } from '@/contexts/lyric-settings'
+import { setLyricSitePin, useLyricSitePin, useLyricSitePinTtmlFile } from '@/contexts/lyric-settings'
 import { useLyricSingersGenerating } from '@/contexts/lyric-singers'
 import { useMusic } from '@/contexts/music-context'
-import { setSongLyricVersion } from '@/contexts/song-lyrics'
+import { reloadSongTtmlSource, setSongLyricVersion } from '@/contexts/song-lyrics'
 import { cn } from '@/lib/utils'
 import { isAdmin } from '@/utils/common/permission'
 import { LyricSourceIcon } from './lyric-source-icons'
@@ -38,11 +40,18 @@ export function lyricSourceLabel(lyrics: Pick<ResolvedLyrics, 'source' | 'source
 }
 
 const AUTO = 'auto'
+const VARIANT_PREFIX = 'ttml-variant:'
+
+interface PendingPinTarget {
+  kind: LyricSourceKind | null
+  ttmlFile?: string | null
+}
 
 /**
  * 歌词来源标签：来源的标志 + 「来源 · 逐字 / 逐行 · 翻译 · 音译」（功能与 StarryPlayer 播放页的歌词标签一致，外观为我们自己的单色标志样式）。
  * 只有管理员看得到（spec 7.2n）：读者不选歌词，一律显示全站版本（管理员为这首歌选定的来源，没有选定时按质量自动选择）。
- * 点击打开菜单：有多个来源时可切换，选择某个来源即设为这首歌的全站默认来源（选「自动」改为按等级选择），
+ * 点击打开菜单：有多个来源时可切换，选择某个来源即设为这首歌的全站默认来源（选「自动」改为按等级选择）；
+ * 若 AMLL TTML DB 中存在同一首歌的多份投稿副本，按需加载并展示副本列表，支持固定具体副本；
  * 并始终可以「重新获取歌词」（重新从所有来源获取，获取失败或歌词不对时使用）；
  * 更高等级的来源仍在请求中时显示加载图标；叠加了 AI 歌词标注时在最前面显示 AI 标志，正在生成时标志呼吸闪烁。
  * 设为全站默认后后端立即按它重新选出全站歌词版本并生成歌词特效；当前的特效在后台手动编辑过时先确认（切换后不再显示，切换回来时恢复）
@@ -54,35 +63,62 @@ export function LyricSourceBadge({ className }: { className?: string }) {
   const admin = !!user && isAdmin({ user })
   const trackId = currentTrack?.id ?? 0
   const sitePin = useLyricSitePin(trackId > 0 ? trackId : null)
+  const sitePinTtmlFile = useLyricSitePinTtmlFile(trackId > 0 ? trackId : null)
   const annotationsEdited = useLyricAnnotations(trackId > 0 ? trackId : null)?.edited ?? false
   const lyricSource = lyrics.source !== 'none' ? lyrics.source : null
   const lyricSingersGenerating = useLyricSingersGenerating(trackId > 0 ? trackId : null, lyricSource)
   const lyricMotionGenerating = useLyricMotionGenerating(trackId > 0 ? trackId : null, lyricSource)
   // 等待确认的全站来源切换（当前特效手动编辑过）
-  const [confirmKind, setConfirmKind] = useState<LyricSourceKind | typeof AUTO | null>(null)
-  // 读者不参与歌词选择：没有这个标签，按全站版本显示即可
+  const [confirmTarget, setConfirmTarget] = useState<PendingPinTarget | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [variants, setVariants] = useState<MusicTtmlVariant[]>([])
+  const [variantsLoading, setVariantsLoading] = useState(false)
+
   if (!admin || lyricStatus === 'loading')
     return null
 
-  const saveSitePin = (kind: LyricSourceKind | null) => {
-    // 设为全站默认：后端返回重新选出的全站版本，按新版本重新取歌词特效
-    setLyricSitePin(trackId, kind)
+  // 切歌时按 track.id 重挂载。每次展开重新获取，包含稍后匹配到的 QQ 投稿。
+  const loadVariants = () => {
+    if (trackId <= 0 || variantsLoading)
+      return
+    setVariantsLoading(true)
+    fetchTtmlVariants(trackId)
+      .then(res => setVariants(res.variants ?? []))
+      .catch(() => setVariants([]))
+      .finally(() => setVariantsLoading(false))
+  }
+
+  const saveSitePin = (target: PendingPinTarget) => {
+    const nextFile = target.kind === 'ttml' ? (target.ttmlFile ?? null) : null
+    // 设为全站默认：后端返回重新选出的全站版本，按新版本重新取歌词特效；同步重新拉取 TTML 正文，避免本地设置缺失时沿用旧副本
+    setSaving(true)
+    setLyricSitePin(trackId, target.kind, nextFile)
       .then((version) => {
+        reloadSongTtmlSource(trackId)
         setSongLyricVersion(trackId, version)
         reloadAnnotations(trackId)
         reloadMotion(trackId)
-        toast.success(t(kind ? 'lyric_site_pin_saved' : 'lyric_site_pin_cleared'))
+        toast.success(t(target.kind ? 'lyric_site_pin_saved' : 'lyric_site_pin_cleared'))
       })
       .catch(() => toast.error(t('lyric_site_pin_failed')))
+      .finally(() => setSaving(false))
   }
 
+  const selected = sitePin === 'ttml' && sitePinTtmlFile
+    ? `${VARIANT_PREFIX}${sitePinTtmlFile}`
+    : (sitePin ?? AUTO)
+
   const selectSource = (value: string) => {
-    const kind = value === AUTO ? null : value as LyricSourceKind
-    if (annotationsEdited && value !== (sitePin ?? AUTO)) {
-      setConfirmKind(kind ?? AUTO)
+    const target: PendingPinTarget = value === AUTO
+      ? { kind: null, ttmlFile: null }
+      : value.startsWith(VARIANT_PREFIX)
+        ? { kind: 'ttml', ttmlFile: value.slice(VARIANT_PREFIX.length) }
+        : { kind: value as LyricSourceKind, ttmlFile: null }
+    if (annotationsEdited && value !== selected) {
+      setConfirmTarget(target)
       return
     }
-    saveSitePin(kind)
+    saveSitePin(target)
   }
 
   const describe = (target: ResolvedLyrics) => {
@@ -100,8 +136,23 @@ export function LyricSourceBadge({ className }: { className?: string }) {
     ].filter(Boolean).join(' · ')
   }
 
-  const switchable = lyricCandidates.length > 1 || sitePin != null
-  const selected = sitePin ?? AUTO
+  const describeVariant = (variant: MusicTtmlVariant) => {
+    const s = variant.summary
+    if (!s)
+      return variant.platform.toUpperCase()
+    return [
+      t('lyric_amll_variant_lines', { count: s.lines }),
+      s.agents > 1
+        ? t('lyric_amll_variant_multi_agents', { count: s.agents })
+        : t('lyric_amll_variant_solo'),
+      s.hasTranslation && t('lyric_badge_translation'),
+      s.hasRomanization && t('lyric_badge_romanization'),
+      s.hasBg && t('lyric_amll_variant_bg'),
+    ].filter(Boolean).join(' · ')
+  }
+
+  const showVariants = variants.length > 1 || sitePinTtmlFile != null
+  const switchable = lyricCandidates.length > 1 || sitePin != null || showVariants
   const pinned = sitePin != null
   const aiActive = lyricAnnotated
     || lyricAnnotationsGenerating
@@ -140,8 +191,9 @@ export function LyricSourceBadge({ className }: { className?: string }) {
 
   return (
     <>
-      <DropdownMenu modal={false}>
+      <DropdownMenu modal={false} onOpenChange={open => open && loadVariants()}>
         <DropdownMenuTrigger
+          disabled={saving}
           title={`${t(switchable ? 'lyric_badge_switch_site' : 'lyric_badge_label')} · ${badgeText}`}
           // className 加在外层：页面用它控制标签在网格中的位置（移动端居中）
           className={cn('inline-flex max-w-full min-w-0 rounded-full focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none', className)}
@@ -149,8 +201,8 @@ export function LyricSourceBadge({ className }: { className?: string }) {
           {badge}
         </DropdownMenuTrigger>
         {/* 播放器页固定为深色界面；下拉菜单渲染在 body 下，单独加 dark。层级高于悬浮播放器的弹层（z-1000） */}
-        <DropdownMenuContent align="start" className="dark z-1001 min-w-56 border-white/10 bg-neutral-900/95 text-white backdrop-blur-xl">
-          {switchable && (
+        <DropdownMenuContent align="start" className="dark z-1001 min-w-60 border-white/10 bg-neutral-900/95 text-white backdrop-blur-xl">
+          {(switchable || variantsLoading) && (
             <>
               <DropdownMenuLabel className="grid text-xs text-white/60">
                 {t('lyric_badge_switch_site')}
@@ -170,12 +222,52 @@ export function LyricSourceBadge({ className }: { className?: string }) {
                     {describe(candidate.lyrics)}
                   </DropdownMenuRadioItem>
                 ))}
+                {showVariants && (
+                  <>
+                    <DropdownMenuSeparator className="bg-white/10" />
+                    <DropdownMenuLabel className="py-1 text-[11px] font-normal text-white/45">
+                      {t('lyric_amll_variants_title')}
+                    </DropdownMenuLabel>
+                    {variants.map(variant => (
+                      <DropdownMenuRadioItem
+                        key={variant.file}
+                        value={`${VARIANT_PREFIX}${variant.file}`}
+                        className="items-start gap-2 text-xs"
+                      >
+                        <LyricSourceIcon source="ttml-amll" className="mt-0.5 size-3.5 shrink-0 text-white/80" />
+                        <span className="grid min-w-0">
+                          <span className="flex items-center gap-1.5">
+                            <span className="truncate font-medium">
+                              {variant.author ? `@${variant.author}` : t('lyric_amll_variant_unknown_author')}
+                            </span>
+                            {variant.isDefault && (
+                              <span className="rounded bg-white/10 px-1 py-0.5 text-[10px] leading-none text-white/60">
+                                {t('lyric_amll_variant_default')}
+                              </span>
+                            )}
+                          </span>
+                          <span className="truncate text-[11px] text-white/50">{describeVariant(variant)}</span>
+                        </span>
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </>
+                )}
               </DropdownMenuRadioGroup>
+              {variantsLoading && (
+                <div className="flex items-center gap-2 px-2 py-1.5 text-[11px] text-white/45">
+                  <LoaderCircleIcon aria-hidden className="size-3 motion-safe:animate-spin" />
+                  {t('lyric_amll_variants_loading')}
+                </div>
+              )}
               <DropdownMenuSeparator className="bg-white/10" />
             </>
           )}
           {/* 重新从所有来源获取（获取失败或歌词不对时）；获取期间显示加载并暂时不可点 */}
-          <DropdownMenuItem disabled={lyricSourcesPending} onSelect={refreshLyrics} className="gap-2 text-xs">
+          <DropdownMenuItem
+            disabled={lyricSourcesPending}
+            onSelect={refreshLyrics}
+            className="gap-2 text-xs"
+          >
             <RotateCwIcon aria-hidden className={cn('size-3.5 shrink-0 text-white/80', lyricSourcesPending && 'motion-safe:animate-spin')} />
             <span className="grid">
               {t('lyric_refresh')}
@@ -185,16 +277,16 @@ export function LyricSourceBadge({ className }: { className?: string }) {
         </DropdownMenuContent>
       </DropdownMenu>
       <ConfirmDialog
-        open={confirmKind != null}
-        onOpenChange={open => !open && setConfirmKind(null)}
+        open={confirmTarget != null}
+        onOpenChange={open => !open && setConfirmTarget(null)}
         title={t('lyric_site_switch_edited_title')}
         description={t('lyric_site_switch_edited_description')}
         confirmLabel={t('lyric_site_switch_confirm')}
         confirmVariant="destructive"
         onConfirm={() => {
-          if (confirmKind != null)
-            saveSitePin(confirmKind === AUTO ? null : confirmKind)
-          setConfirmKind(null)
+          if (confirmTarget != null)
+            saveSitePin(confirmTarget)
+          setConfirmTarget(null)
         }}
       />
     </>

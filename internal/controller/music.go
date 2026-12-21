@@ -201,7 +201,7 @@ func (m *musicType) SongLyricStream(ctx context.Context, c *app.RequestContext) 
 	})
 }
 
-// SongTTMLLyric 歌曲的 TTML 歌词（自定义源 / AMLL TTML DB），没有时返回 404
+// SongTTMLLyric 歌曲的 TTML 歌词（自定义源 / AMLL TTML DB），没有时返回 404；指定 file 预览 AMLL 副本仅管理员可用
 func (m *musicType) SongTTMLLyric(ctx context.Context, c *app.RequestContext) {
 	var req dto.MusicTTMLReq
 	if err := c.BindAndValidate(&req); err != nil {
@@ -212,12 +212,35 @@ func (m *musicType) SongTTMLLyric(ctx context.Context, c *app.RequestContext) {
 	if req.Refresh {
 		ctx = service.WithLyricRefresh(ctx, "ttml", id)
 	}
+	if req.File != "" {
+		if !ctxutils.IsAdmin(ctx) {
+			resps.Forbidden(c, resps.ErrForbidden)
+			return
+		}
+		lyric, svcerr := m.service.GetTTMLLyricFile(ctx, id, req.File)
+		if svcerr != nil {
+			resps.Error(c, svcerr)
+			return
+		}
+		resps.Ok(c, resps.Success, lyric)
+		return
+	}
 	lyric, svcerr := m.service.GetTTMLLyric(ctx, id, req.Source)
 	if svcerr != nil {
 		resps.Error(c, svcerr)
 		return
 	}
 	resps.Ok(c, resps.Success, lyric)
+}
+
+// SongTTMLVariants 歌曲在 AMLL TTML DB 中的全部可选副本与当前固定状态（仅管理员）
+func (m *musicType) SongTTMLVariants(ctx context.Context, c *app.RequestContext) {
+	result, svcerr := m.service.GetTTMLVariants(ctx, ctxutils.GetIDParam(c).Int64)
+	if svcerr != nil {
+		resps.Error(c, svcerr)
+		return
+	}
+	resps.Ok(c, resps.Success, result)
 }
 
 // SongQQLyric 在 QQ 音乐匹配同一首歌并返回它的歌词（逐字 QRC、翻译、音译，以及按 QQ 歌曲收录的 TTML），没有时返回 404
@@ -614,7 +637,7 @@ func (m *musicType) SaveLyricPin(ctx context.Context, c *app.RequestContext) {
 		resps.BadRequest(c, resps.ErrParamInvalid)
 		return
 	}
-	version, svcerr := m.service.SaveLyricPin(ctx, ctxutils.GetIDParam(c).Int64, req.Kind)
+	version, svcerr := m.service.SaveLyricPin(ctx, ctxutils.GetIDParam(c).Int64, req.Kind, req.TTMLFile)
 	if svcerr != nil {
 		resps.Error(c, svcerr)
 		return

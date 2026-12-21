@@ -3070,4 +3070,51 @@ struct BridgeAndEngineTests {
         #expect(placedAfter.first?.isSingerPillVisible == true)
         #expect((placedAfter.first?.pillOpen ?? 0) > 0.95)
     }
+
+    @Test("TTML v1/v2 兼容：支持 starry:extensions:v2 优先解析与 Colorful Array v2 先行双声部")
+    func ttmlV1V2CompatibilityAndColorfulArrayDuet() {
+        let payloadJSON = """
+        {
+          "version": 2,
+          "agents": [
+            { "id": "v1", "kind": "person", "names": [{ "text": "Neuro-sama", "kind": "full" }], "color": "#ff66aa" },
+            { "id": "v2", "kind": "person", "names": [{ "text": "Evil Neuro", "kind": "full" }], "color": "#44aaff" }
+          ],
+          "lines": [
+            { "key": "L1", "position": "right", "agentIDs": ["v2"] },
+            { "key": "L2", "position": "left", "agentIDs": ["v1"] }
+          ]
+        }
+        """
+        let b64 = Data(payloadJSON.utf8).base64EncodedString()
+        let xml = """
+        <tt xmlns="http://www.w3.org/ns/ttml" xmlns:amll="http://www.example.com/ns/amll" xmlns:itunes="http://itunes.apple.com/lyric-ttml-extensions" xmlns:ttm="http://www.w3.org/ns/ttml#metadata" itunes:timing="Word">
+          <head><metadata>
+            <ttm:agent type="person" xml:id="v1"/>
+            <ttm:agent type="other" xml:id="v2"/>
+            <amll:meta key="starry:extensions:v2" value="\(b64)"/>
+          </metadata></head>
+          <body dur="4:21.635"><div begin="6.900" end="4:21.635">
+            <p begin="6.900" end="7.933" itunes:key="L1" ttm:agent="v2">
+              <span begin="7.100" end="7.415">Hel</span><span begin="7.415" end="7.933">lo</span>
+              <span ttm:role="x-translation" xml:lang="zh-CN">你好</span>
+            </p>
+            <p begin="30.713" end="33.105" itunes:key="L2" ttm:agent="v1">
+              <span begin="30.713" end="31.400">I'm</span> <span begin="31.400" end="33.105">here</span>
+              <span ttm:role="x-bg" begin="31.800" end="32.900"><span begin="31.800" end="32.900">(Am I real?)</span><span ttm:role="x-translation" xml:lang="zh-CN">我是否真实？</span></span>
+            </p>
+          </div></body>
+        </tt>
+        """
+        let bundle = StandaloneSongResolver.parseTTMLForTesting(xml: xml)
+        #expect(bundle.lines.count == 3)
+        #expect(bundle.lines[0].isDuet == true)
+        #expect(bundle.lines[0].align == "right")
+        #expect(bundle.lines[0].singerName == "Evil Neuro")
+        #expect(bundle.lines[1].isDuet == false)
+        #expect(bundle.lines[1].align == "left")
+        #expect(bundle.lines[1].singerName == "Neuro-sama")
+        #expect(bundle.lines[2].isBackground == true)
+        #expect(bundle.lines[2].translation == "我是否真实？")
+    }
 }

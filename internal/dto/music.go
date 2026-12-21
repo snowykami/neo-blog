@@ -64,11 +64,40 @@ type MusicLyricDto struct {
 }
 
 // MusicTTMLDto TTML 歌词：source 为 custom（自定义源）或 amll（AMLL TTML DB），name 为命中的自定义源在后台配置的名称（可能为空），
-// ttml 为原文，由前端解析
+// file / author 为命中指定 AMLL raw-lyrics 副本时的文件名与作者（常规直取模式为空），ttml 为原文，由前端解析
 type MusicTTMLDto struct {
 	Source string `json:"source"`
 	Name   string `json:"name,omitempty"`
+	File   string `json:"file,omitempty"`
+	Author string `json:"author,omitempty"`
 	TTML   string `json:"ttml"`
+}
+
+// MusicTTMLVariantSummaryDto 单个 AMLL TTML 副本的轻量内容摘要，供管理员在多版本间对比选择
+type MusicTTMLVariantSummaryDto struct {
+	Lines           int  `json:"lines"`
+	Agents          int  `json:"agents"`
+	HasBg           bool `json:"has_bg,omitempty"`
+	HasTranslation  bool `json:"has_translation,omitempty"`
+	HasRomanization bool `json:"has_romanization,omitempty"`
+	WordTimed       bool `json:"word_timed,omitempty"`
+}
+
+// MusicTTMLVariantDto AMLL TTML DB 中同一首歌的某一份 raw-lyrics 投稿副本
+type MusicTTMLVariantDto struct {
+	Summary   *MusicTTMLVariantSummaryDto `json:"summary,omitempty"`
+	File      string                      `json:"file"`
+	Author    string                      `json:"author,omitempty"`
+	Platform  string                      `json:"platform"`
+	Artists   []string                    `json:"artists,omitempty"`
+	CreatedAt int64                       `json:"created_at"`
+	IsDefault bool                        `json:"is_default,omitempty"`
+}
+
+// MusicTTMLVariantsDto 一首歌在 AMLL TTML DB 中的全部可选副本与当前固定副本
+type MusicTTMLVariantsDto struct {
+	PinnedFile string                `json:"pinned_file,omitempty"`
+	Variants   []MusicTTMLVariantDto `json:"variants"`
 }
 
 // MusicQQLyricDto QQ 音乐歌词：按网易云歌曲的歌名、歌手、时长在 QQ 音乐匹配同一首歌。
@@ -204,9 +233,10 @@ type MusicLyricAnnotationPhrase struct {
 	Styles []string `json:"styles,omitempty"`
 }
 
-// MusicTTMLReq 只取某一来源（手动切换时），为空时自动选择；refresh 同 MusicLyricReq
+// MusicTTMLReq 只取某一来源（手动切换时），为空时自动选择；file 为管理员按需预览指定的 AMLL raw-lyrics 副本文件名；refresh 同 MusicLyricReq
 type MusicTTMLReq struct {
 	Source  string `query:"source"`
+	File    string `query:"file"`
 	Refresh bool   `query:"refresh"`
 }
 
@@ -284,15 +314,19 @@ type MusicChorusDto struct {
 }
 
 // MusicLyricSettingsDto 一首歌的歌词人工设置：offsets 为各歌词来源（ResolvedLyrics.source）的整体偏移（毫秒，正数推迟、负数提前），没有设置的来源不出现；
-// pin 为管理员选定的全站默认歌词来源（ttml / ncm / qq / kugou），没有时为空（按质量自动选择）
+// pin 为管理员选定的全站默认歌词来源（ttml / ncm / qq / kugou），没有时为空（按质量自动选择）；
+// pin_ttml_file 为 pin == "ttml" 时可选固定的具体 AMLL raw-lyrics 副本文件名
 type MusicLyricSettingsDto struct {
-	Offsets map[string]int `json:"offsets"`
-	Pin     string         `json:"pin,omitempty"`
+	Offsets     map[string]int `json:"offsets"`
+	Pin         string         `json:"pin,omitempty"`
+	PinTTMLFile string         `json:"pin_ttml_file,omitempty"`
 }
 
-// MusicLyricPinReq 管理员设置全站默认歌词来源，kind 为空时取消（恢复按质量自动选择）
+// MusicLyricPinReq 管理员设置全站默认歌词来源，kind 为空时取消（恢复按质量自动选择）；
+// ttml_file 仅在 kind == "ttml" 时有效，用于固定到指定的 AMLL raw-lyrics 副本
 type MusicLyricPinReq struct {
-	Kind string `json:"kind"`
+	Kind     string `json:"kind"`
+	TTMLFile string `json:"ttml_file,omitempty"`
 }
 
 // MusicLyricOffsetReq 管理员保存某一歌词来源的整体偏移（毫秒），为 0 时清除

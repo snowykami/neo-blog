@@ -13,7 +13,7 @@ import { parseTtml } from '@/lib/lyrics/parse-ttml'
 import { resolveLyrics } from '@/lib/lyrics/resolve'
 import { withRomanizationWords } from '@/lib/lyrics/romanization'
 import { registerClientSongLyricsCacheClearer } from '@/lib/music/lyrics-cache-bust'
-import { useLyricOffsets, useLyricSitePin } from './lyric-settings'
+import { useLyricOffsets, useLyricSitePin, useLyricSitePinTtmlFile } from './lyric-settings'
 
 /**
  * 全站共用的歌词来源（见 spec 2.3、2.4、7.4）：按网易云歌曲 id 获取并缓存，播放器页、悬浮播放器、导航栏、
@@ -47,6 +47,7 @@ interface Entry {
   failed: Set<SourceKey>
   // 歌词流进行中
   streaming: boolean
+  ttmlRevision: number
 }
 
 // 最多缓存的歌曲数，超出时淘汰最久未使用且没有组件在用的
@@ -61,7 +62,7 @@ function getEntry(id: number): Entry {
     entries.set(id, existing)
     return existing
   }
-  const entry: Entry = { sources: {}, listeners: new Set(), started: new Set(), failed: new Set(), streaming: false }
+  const entry: Entry = { sources: {}, listeners: new Set(), started: new Set(), failed: new Set(), streaming: false, ttmlRevision: 0 }
   entries.set(id, entry)
   for (const [key, old] of entries) {
     if (entries.size <= MAX_ENTRIES)
@@ -83,6 +84,8 @@ function settle<K extends SourceKey>(entry: Entry, key: K, value: SongLyricSourc
 }
 
 function request<K extends SourceKey>(entry: Entry, key: K, load: () => Promise<SongLyricSources[K]>, then?: (value: SongLyricSources[K]) => void) {
+  const revision = entry.ttmlRevision
+  const outdated = () => (key === 'ttml' || key === 'cache') && revision !== entry.ttmlRevision
   entry.started.add(key)
   if (entry.failed.has(key)) {
     // 重试：先回到请求中
@@ -91,9 +94,13 @@ function request<K extends SourceKey>(entry: Entry, key: K, load: () => Promise<
     entry.listeners.forEach(listener => listener())
   }
   load().then((value) => {
+    if (outdated())
+      return
     settle(entry, key, value)
     then?.(value)
   }, () => {
+    if (outdated())
+      return
     settle(entry, key, null as SongLyricSources[K], true)
     then?.(null as SongLyricSources[K])
   })
@@ -122,6 +129,7 @@ let streamUnavailable = false
  * refresh 时保留当前的快照（重新获取前已有的结果），不用后端推送的快照替换。流在 done 之前中断时，没到达的来源改用各来源的接口
  */
 function streamSources(id: number, entry: Entry, keys: LyricSourceKey[], refresh = false) {
+  const revision = entry.ttmlRevision
   entry.streaming = true
   const retrying = keys.filter(key => entry.failed.has(key))
   for (const key of keys) {
@@ -142,17 +150,18 @@ function streamSources(id: number, entry: Entry, keys: LyricSourceKey[], refresh
     switch (event.event) {
       case 'cache':
         received.add('cache')
-        if (!refresh)
+        if (!refresh && revision === entry.ttmlRevision)
           settle(entry, 'cache', event.cache)
         break
       case 'source':
         received.add(event.kind)
         // 只更新这次要获取的来源；重新获取时某个来源失败，沿用之前的结果（见 refreshSongLyrics 的快照）
-        if (keys.includes(event.kind))
+        if (keys.includes(event.kind) && (event.kind !== 'ttml' || revision === entry.ttmlRevision))
           settle(entry, event.kind, event.data as SongLyricSources[typeof event.kind], event.failed)
         break
       case 'decided':
-        settle(entry, 'decided', event.version.kind ? event.version : null)
+        if (revision === entry.ttmlRevision)
+          settle(entry, 'decided', event.version.kind ? event.version : null)
         break
     }
   }
@@ -168,7 +177,7 @@ function streamSources(id: number, entry: Entry, keys: LyricSourceKey[], refresh
     if (!received.has('cache') && entry.sources.cache === undefined)
       request(entry, 'cache', () => fetchLyricCache(id))
     for (const key of keys) {
-      if (!received.has(key))
+      if (!received.has(key) && (key !== 'ttml' || revision === entry.ttmlRevision))
         requestSource(id, entry, key, refresh)
     }
   })
@@ -203,6 +212,7 @@ export function refreshSongLyrics(id: number) {
   const entry = getEntry(id)
   if (entry.streaming)
     return
+  entry.ttmlRevision++
   const previous = entry.sources
   const cached = previous.cache ?? null
   entry.sources = {
@@ -232,9 +242,22 @@ export function setSongLyricVersion(id: number, version: MusicLyricVersion) {
   settle(getEntry(id), 'decided', version.kind ? version : null)
 }
 
+/** 管理员切换或取消单曲固定的 AMLL raw-lyrics 副本后，立即重新拉取最新 TTML 正文替换当前舞台 */
+export function reloadSongTtmlSource(id: number) {
+  if (id <= 0)
+    return
+  const entry = getEntry(id)
+  entry.ttmlRevision++
+  const cache = entry.sources.cache
+  entry.sources = { ...entry.sources, ttml: undefined, cache: cache ? { ...cache, ttml: undefined } : null }
+  entry.listeners.forEach(listener => listener())
+  request(entry, 'ttml', () => fetchTtmlLyric(id))
+}
+
 function clearEntryTtmlCache(entry: Entry) {
   if (entry.streaming)
     return
+  entry.ttmlRevision++
   const nextSources = { ...entry.sources }
   delete nextSources.ttml
   delete nextSources.decided
@@ -335,7 +358,8 @@ function useResolvedSongLyricsInternal(id: number | null, track: LyricTrackInfo 
   const qqLyrics = useMemo(() => platformToLyrics(qqParsed, 'qq', trackInfo), [qqParsed, trackInfo])
   const kugouLyrics = useMemo(() => platformToLyrics(kugouParsed, 'kugou', trackInfo), [kugouParsed, trackInfo])
   // TTML：按网易云歌曲收录的优先，其次是按匹配到的 QQ 歌曲收录的
-  const ttmlText = sources?.ttml?.ttml ?? qq?.ttml ?? null
+  const pinnedFile = useLyricSitePinTtmlFile(id)
+  const ttmlText = sources?.ttml?.ttml ?? (pinnedFile ? null : qq?.ttml ?? null)
   const ttmlKind = sources?.ttml?.source === 'custom' ? 'ttml-custom' : 'ttml-amll'
   // 自定义源有多个时，标签显示命中的源的名称
   const ttmlName = sources?.ttml?.source === 'custom' ? sources.ttml.name : undefined
