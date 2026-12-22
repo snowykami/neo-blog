@@ -435,6 +435,14 @@ func ExtractContentExternalURLs(content string) map[string]struct{} {
 				break
 			}
 		}
+		if componentName == "bilibiliVideo" {
+			var props struct {
+				BVID string `json:"bvid"`
+			}
+			if json.Unmarshal([]byte(dataProps), &props) == nil && bilibiliID.MatchString(props.BVID) {
+				addURL(bilibiliURL(props.BVID))
+			}
+		}
 		if componentName == "linkCard" && dataProps != "" {
 			var props struct {
 				URL string `json:"url"`
@@ -461,13 +469,17 @@ func extractSidebarURLSet(raw any) map[string]struct{} {
 		Type  string `json:"type"`
 		Name  string `json:"name"`
 		Props struct {
-			URL string `json:"url"`
+			BVID string `json:"bvid"`
+			URL  string `json:"url"`
 		} `json:"props"`
 	}
 	if json.Unmarshal(data, &cards) != nil {
 		return result
 	}
 	for _, card := range cards {
+		if card.Type == "component" && card.Name == "bilibiliVideo" && bilibiliID.MatchString(card.Props.BVID) {
+			result[bilibiliURL(card.Props.BVID)] = struct{}{}
+		}
 		if card.Type == "component" && card.Name == "linkCard" && card.Props.URL != "" {
 			if norm, _, err := NormalizeLinkPreviewURL(card.Props.URL); err == nil {
 				result[norm] = struct{}{}

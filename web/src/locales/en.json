@@ -5043,6 +5043,23 @@
         "language": "highlight.js language name; leave empty for plain text"
       }
     },
+    "bilibiliVideo": {
+      "play": "Play video",
+      "name": "Bilibili video",
+      "description": "Enter a BV ID or video link. Drag the handles or set the times to select a clip from the first part.",
+      "fields": {
+        "bvid": "BV ID",
+        "start": "Start time",
+        "end": "End time"
+      },
+      "range": "Clip range",
+      "preview": "Preview clip",
+      "reset": "Full video",
+      "invalid": "The end must follow the start and stay within the video duration.",
+      "failed": "Could not load the video",
+      "retry": "Retry",
+      "open": "Open on Bilibili"
+    },
     "githubRepo": {
       "name": "GitHub repository",
       "description": "Show a repository's description, language and stars",

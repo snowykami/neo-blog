@@ -20,6 +20,7 @@ func registerMiscRoutes(group *route.RouterGroup) {
 		miscGroup.GET("/indexnow-key", miscController.GetIndexNowKey)   // 用于校验并返回站长配置的 IndexNow 验证文件内容
 		// 前端服务端缓存的失效标签版本号：前端每个实例每隔几秒轮询一次，只暴露各类数据最近一次变化的版本
 		miscGroup.GET("/cache-tags", miscController.GetCacheTags)
+		miscGroup.GET("/bilibili/video", controller.GetBilibiliVideo)
 		// 文章内 GitHub 仓库卡：只返回公开仓库信息，后端缓存
 		miscGroup.GET("/github/repos/:owner/:repo", controller.Github.Repo)
 		// 外链预览与链接卡片：访客按公开内容 URL 白名单访问，编辑者可直接预览

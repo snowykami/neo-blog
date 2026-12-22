@@ -6,6 +6,7 @@ import type { RuntimeContentComponentSpec } from './runtime'
 export const CONTENT_COMPONENT_LOADERS: Record<string, RuntimeContentComponentSpec> = {
   alert: { version: 1, load: () => import('@/components/ui/alert.content-view') },
   badges: { version: 1, load: () => import('@/components/ui/badge.content-view') },
+  bilibiliVideo: { version: 1, load: () => import('@/components/content-components/bilibili-video/bilibili-video') },
   callout: { version: 1, load: () => import('@/components/content-components/callout/callout') },
   card: { version: 1, load: () => import('@/components/ui/card.content-view') },
   chart: { version: 1, load: () => import('@/components/ui/chart.content-view') },

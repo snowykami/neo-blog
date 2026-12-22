@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>B 站视频直连测试 · neo-blog</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f6fa;color:#202434;font:15px/1.6 system-ui,sans-serif}
+main{max-width:850px;margin:5vh auto;padding:0 20px}
+header,form,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+h1{font-size:26px;margin:8px 0}
+small,a{color:#6251bf;font-weight:600}
+p,footer{color:#656c80;font-size:14px;margin:6px 0 18px}
+form{margin:20px 0}
+input,select,button{font:inherit;border:1px solid #d9ddea;border-radius:10px;background:white;padding:9px 12px;min-width:0;color:inherit}
+#bv{flex:1 1 240px}
+#part{width:72px}
+button{cursor:pointer}
+button:hover{border-color:#6650cf}
+button[type=submit]{color:white;background:#6049c7}
+#stage{aspect-ratio:16/9;background:#171928;border-radius:15px;overflow:hidden;display:grid;grid-template-rows:minmax(0,1fr);place-items:center;color:#c3c5d6}
+video,iframe{width:100%;height:100%;border:0;display:block;min-height:0}
+footer{margin:12px 0 20px}
+#status{overflow-wrap:anywhere}
+section{background:white;border:1px solid #e1e4ed;border-radius:14px;padding:16px 20px}
+ol{margin:8px 0 0;padding:0;list-style:none;color:#535b70;font-size:14px;overflow-wrap:anywhere}
+li{padding:5px 0;border-top:1px solid #eef0f6}
+time{font:13px monospace;color:#818aa0;margin-right:12px}
+</style>
+<main>
+<header><h1>B 站视频直连测试</h1><small>neo-blog / 视频原型</small></header>
+<p>匿名解析 · 浏览器直连 CDN · 直连失败时切换官方播放器</p>
+<form>
+<input id="bv" aria-label="BV 号或视频链接" value="BV1tnSAzFEhX" placeholder="BV 号或 bilibili.com 视频链接" required>
+<label>P <input type="number" id="part" min="1" value="1" required></label>
+<select id="quality" aria-label="请求画质"><option value="80">1080P</option><option value="64" selected>720P</option><option value="16">360P</option></select>
+<button type="submit">测试直连</button><button type="button" id="official">官方播放器</button>
+</form>
+<div id="stage">选择播放方式开始验证</div>
+<footer><span id="status" role="status">尚未请求 B 站</span><a id="link" target="_blank" rel="noopener noreferrer" hidden>在 B 站打开 ↗</a></footer>
+<section><strong>本次请求记录</strong><ol aria-live="polite"></ol></section>
+</main>
+<script>
+const $ = s => document.querySelector(s)
+let session
+function log(message) {
+  const li = document.createElement('li')
+  const time = document.createElement('time')
+  time.textContent = new Date().toLocaleTimeString('zh-CN', {hour12:false})
+  li.append(time, message)
+  $('ol').append(li)
+}
+$('#bv').oninput = () => {
+  try {
+    $('#part').value = new URL($('#bv').value).searchParams.get('p') || 1
+  } catch { $('#part').value = 1 }
+}
+async function run(direct) {
+  const bvid = $('#bv').value.trim().match(/(?:^|\/)(BV[a-zA-Z0-9]{10})(?=$|[/?#])/)?.[1]
+  if (!bvid || !$('form').reportValidity()) {
+    $('#status').textContent = '请检查 BV 号和分 P'
+    return
+  }
+  session?.abort()
+  session = new AbortController()
+  const {signal} = session
+  const args = new URLSearchParams({bvid, p:$('#part').value})
+  $('#link').href = 'https://www.bilibili.com/video/' + bvid + '/?p=' + args.get('p')
+  $('#link').hidden = false
+  $('ol').replaceChildren()
+  const stage = $('#stage')
+  const status = $('#status')
+  stage.replaceChildren()
+  let timer
+  let embedded = false
+  function stopVideo() {
+    clearTimeout(timer)
+    const video = stage.querySelector('video')
+    if (!video) return
+    video.onerror = null
+    video.pause()
+    video.removeAttribute('src')
+    video.load()
+  }
+  function embed(reason) {
+    if (signal.aborted || embedded) return
+    embedded = true
+    stopVideo()
+    if (reason) log('直连失败 · ' + reason)
+    const frame = document.createElement('iframe')
+    frame.title = 'B 站官方播放器'
+    frame.allow = 'fullscreen; picture-in-picture'
+    frame.allowFullscreen = true
+    frame.src = 'https://player.bilibili.com/player.html?' + args + '&autoplay=0&danmaku=0'
+    stage.replaceChildren(frame)
+    status.textContent = '官方播放器 · 请点击播放确认'
+    log('已请求官方 iframe，跨域页面的实际播放状态需手动确认')
+  }
+  if (!direct) return embed()
+  if (location.protocol === 'file:') return embed('请先运行本地 server.mjs 并通过 HTTP 打开页面')
+  status.textContent = '正在查询视频信息…'
+  const quality = $('#quality')
+  log('匿名请求 ' + bvid + ' · P' + args.get('p') + ' · 目标 ' + quality.selectedOptions[0].text)
+  try {
+    const response = await fetch('/resolve?' + args + '&qn=' + quality.value, {signal, headers:{'X-Demo':'1'}})
+    const result = await response.json()
+    if (signal.aborted) return
+    if (!response.ok) return embed(result.error)
+    log(result.title + ' · 画质代码 ' + result.quality + ' · ' + new URL(result.src).hostname)
+    const video = document.createElement('video')
+    video.controls = video.muted = video.playsInline = true
+    status.textContent = '浏览器正在直连 CDN…'
+    video.onloadedmetadata = () => {
+      if (signal.aborted || embedded) return
+      log('读到媒体信息 · ' + video.videoWidth + ' × ' + video.videoHeight)
+    }
+    video.addEventListener('playing', () => {
+      if (signal.aborted || embedded) return
+      clearTimeout(timer)
+      status.textContent = '直连成功 · ' + video.videoWidth + ' × ' + video.videoHeight
+      log('原生 video 已开始播放，可拖动进度条测试跳转')
+    }, {once:true})
+    video.onseeked = () => {
+      if (!signal.aborted && !embedded) log('跳转完成 · ' + video.currentTime.toFixed(1) + ' 秒')
+    }
+    video.onerror = () => embed('媒体错误 ' + video.error?.code + '，详情见浏览器网络面板')
+    signal.addEventListener('abort', stopVideo, {once:true})
+    stage.replaceChildren(video)
+    video.src = result.src
+    timer = setTimeout(() => embed('等待播放超过 15 秒'),15000)
+    await video.play()
+  } catch (error) {
+    if (signal.aborted || embedded) return
+    if (error.name === 'NotAllowedError') {
+      clearTimeout(timer)
+      status.textContent = '浏览器限制自动播放，请手动点击播放'
+    } else embed(error.message)
+  }
+}
+$('form').onsubmit = e => { e.preventDefault(); run(true) }
+$('#official').onclick = () => run(false)
+</script>
+</html>

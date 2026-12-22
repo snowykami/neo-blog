@@ -5043,6 +5043,23 @@
         "language": "highlight.js の言語名（空欄でプレーンテキスト）"
       }
     },
+    "bilibiliVideo": {
+      "play": "動画を再生",
+      "name": "Bilibili 動画",
+      "description": "BV 番号または動画リンクを入力し、スライダーの両端または時刻で最初のパートの範囲を指定します。",
+      "fields": {
+        "bvid": "BV 番号",
+        "start": "開始時間",
+        "end": "終了時間"
+      },
+      "range": "動画の範囲",
+      "preview": "プレビュー",
+      "reset": "全編に戻す",
+      "invalid": "終了時間は開始時間より後で、動画の長さ以内にしてください。",
+      "failed": "動画を読み込めませんでした",
+      "retry": "再試行",
+      "open": "Bilibili で開く"
+    },
     "githubRepo": {
       "name": "GitHub リポジトリカード",
       "description": "リポジトリの説明・言語・スター数を表示",

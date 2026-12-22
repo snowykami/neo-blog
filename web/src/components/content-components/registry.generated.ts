@@ -2,6 +2,7 @@
 // 新增组件：在组件旁添加 <名称>.content.ts(x) 并默认导出 defineContentComponent(...)，然后运行 pnpm gen:content
 import type { ContentComponentEntry } from './types'
 import commonLinkPreviewCard from '@/components/common/link-preview-card.content'
+import contentComponentsBilibiliVideo from '@/components/content-components/bilibili-video/bilibili-video.content'
 import contentComponentsCallout from '@/components/content-components/callout/callout.content'
 import contentComponentsCodeTabs from '@/components/content-components/code-tabs/code-tabs.content'
 import contentComponentsGithubRepo from '@/components/content-components/github-repo/github-repo.content'
@@ -22,6 +23,7 @@ import uiTabs from '@/components/ui/tabs.content'
 
 export const GENERATED_CONTENT_COMPONENTS: ContentComponentEntry[] = [
   { path: 'common/link-preview-card', def: commonLinkPreviewCard },
+  { path: 'content-components/bilibili-video', def: contentComponentsBilibiliVideo },
   { path: 'content-components/callout', def: contentComponentsCallout },
   { path: 'content-components/code-tabs', def: contentComponentsCodeTabs },
   { path: 'content-components/github-repo', def: contentComponentsGithubRepo },

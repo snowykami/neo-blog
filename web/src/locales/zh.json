@@ -5043,6 +5043,23 @@
         "language": "highlight.js 语言名，留空为纯文本"
       }
     },
+    "bilibiliVideo": {
+      "play": "播放视频",
+      "name": "B 站视频",
+      "description": "输入 BV 号或视频链接，拖动滑块两端或选择时间来引用片段。默认播放第一分 P。",
+      "fields": {
+        "bvid": "BV 号",
+        "start": "开始时间",
+        "end": "结束时间"
+      },
+      "range": "选择视频片段",
+      "preview": "预览片段",
+      "reset": "恢复全片",
+      "invalid": "结束时间必须晚于开始时间，且不能超出视频时长。",
+      "failed": "视频加载失败",
+      "retry": "重试",
+      "open": "在 B 站打开"
+    },
     "githubRepo": {
       "name": "GitHub 仓库卡",
       "description": "展示仓库简介、语言与 Star 数",
