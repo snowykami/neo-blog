@@ -307,7 +307,7 @@ func TestMCPOAuth21EndToEnd(t *testing.T) {
 		"client_id":             {pubClient.ClientID},
 		"redirect_uri":          {dynamicCallback},
 		"response_type":         {"code"},
-		"scope":                 {"posts:read posts:write ai_agents:write"},
+		"scope":                 {"posts:read posts:write ai_agents:write pages:read pages:write translations:read translations:write navigation:write taxonomy:write"},
 		"code_challenge":        {challenge},
 		"code_challenge_method": {"S256"},
 		"resource":              {mcpEndpoint},
@@ -324,8 +324,8 @@ func TestMCPOAuth21EndToEnd(t *testing.T) {
 	_ = json.NewDecoder(infoResp.Body).Decode(&infoWrapper)
 	_ = infoResp.Body.Close()
 	if infoResp.StatusCode != http.StatusOK ||
-		strings.Join(infoWrapper.Data.GrantedScopes, ",") != "posts:read,posts:write" ||
-		strings.Join(infoWrapper.Data.UnavailableScopes, ",") != "ai_agents:write" {
+		strings.Join(infoWrapper.Data.GrantedScopes, ",") != "posts:read,posts:write,pages:read,pages:write,translations:read,translations:write" ||
+		strings.Join(infoWrapper.Data.UnavailableScopes, ",") != "ai_agents:write,navigation:write,taxonomy:write" {
 		t.Fatalf("unexpected authorize info scope intersection: %+v", infoWrapper.Data)
 	}
 
@@ -354,7 +354,7 @@ func TestMCPOAuth21EndToEnd(t *testing.T) {
 			"client_id":             pubClient.ClientID,
 			"redirect_uri":          dynamicCallback,
 			"response_type":         "code",
-			"scope":                 "posts:read posts:write",
+			"scope":                 "posts:read posts:write pages:read pages:write",
 			"state":                 "ok_state_1",
 			"code_challenge":        codeChallengeVal,
 			"code_challenge_method": "S256",
@@ -476,6 +476,19 @@ func TestMCPOAuth21EndToEnd(t *testing.T) {
 		t.Fatalf("connect MCP with OAuth access token: %v", err)
 	}
 	defer session.Close()
+
+	pageRes, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "create_page", Arguments: map[string]any{"title": "OAuth page", "slug": "oauth-page", "content": "Private body"}})
+	if err != nil || pageRes.IsError {
+		t.Fatalf("create_page: %v %s", err, contentText(pageRes))
+	}
+	pageRes, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "get_page", Arguments: map[string]any{"slug_or_id": "oauth-page"}})
+	if err != nil || pageRes.IsError || !strings.Contains(contentText(pageRes), "Private body") {
+		t.Fatalf("get_page: %v %s", err, contentText(pageRes))
+	}
+	pageRes, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "publish_page", Arguments: map[string]any{"page_id": 1}})
+	if err != nil || !pageRes.IsError || !strings.Contains(contentText(pageRes), constant.ScopePagesPublish) {
+		t.Fatalf("publish_page without scope: %v %s", err, contentText(pageRes))
+	}
 
 	createRes, err := session.CallTool(ctx, &mcp.CallToolParams{
 		Name:      "create_post",

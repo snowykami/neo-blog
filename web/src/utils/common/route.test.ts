@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { getPagePreviewUrl, getPageViewUrl, getPostPreviewUrl, getPostUrl, getPostViewUrl, getTargetViewUrl, getUserUrl, isConsolePreviewPath, withCommentAnchor } from './route'
+import { getLabelUrl, getPagePreviewUrl, getPageViewUrl, getPostPreviewUrl, getPostUrl, getPostViewUrl, getTargetViewUrl, getUserUrl, isConsolePreviewPath, withCommentAnchor } from './route'
+
+describe('getLabelUrl', () => {
+  it('标签值中的加号和查询分隔符原样传到筛选参数', () => {
+    const slug = 'C++ & Go#1'
+    const url = new URL(getLabelUrl({ slug, name: 'test' }), 'https://example.org')
+    expect([...url.searchParams]).toEqual([['label', slug]])
+    expect(url.hash).toBe('')
+  })
+})
 
 describe('getPostUrl', () => {
   it('前台地址优先用 slug，不带任何查询参数', () => {

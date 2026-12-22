@@ -165,12 +165,24 @@ const (
 	ScopeAIAgentsRead  = "ai_agents:read"  // 查找、读取 AI 用户的资料、性格档案与运行记录（仅管理员）
 	ScopeAIAgentsWrite = "ai_agents:write" // 按导入文件新建或更新 AI 用户、试运行（仅管理员）
 
+	ScopePagesRead         = "pages:read"         // 读取公开页面及有权查看的私密页面和草稿
+	ScopePagesWrite        = "pages:write"        // 创建私密页面、编辑页面草稿与元信息
+	ScopePagesPublish      = "pages:publish"      // 发布或取消发布页面、修改公开页面元信息
+	ScopeNavigationWrite   = "navigation:write"   // 管理导航显示、文件夹、链接和顺序（立即生效）
+	ScopeTranslationsRead  = "translations:read"  // 读取有权编辑的内容译文
+	ScopeTranslationsWrite = "translations:write" // 保存或删除人工译文（公开内容立即生效）
+	ScopeTaxonomyWrite     = "taxonomy:write"     // 新增、修改或删除全站标签与分类
+
 	ScopeFriendsRead  = "friends:read"  // 跨站读取友链（含非公开私有分组，仅管理员）
 	ScopeFriendsWrite = "friends:write" // 管理友链与分组（仅管理员）
 )
 
 // APITokenScopes 全部可选的 API Token 权限范围
-var APITokenScopes = []string{ScopePostsRead, ScopePostsWrite, ScopePostsPublish, ScopeFilesWrite, ScopeAIAgentsRead, ScopeAIAgentsWrite, ScopeFriendsRead, ScopeFriendsWrite}
+var APITokenScopes = []string{
+	ScopePostsRead, ScopePostsWrite, ScopePostsPublish, ScopeFilesWrite,
+	ScopeAIAgentsRead, ScopeAIAgentsWrite, ScopeFriendsRead, ScopeFriendsWrite,
+	ScopePagesRead, ScopePagesWrite, ScopePagesPublish, ScopeNavigationWrite, ScopeTranslationsRead, ScopeTranslationsWrite, ScopeTaxonomyWrite,
+}
 
 // AI 用户：由 Agent 驱动、与普通用户同权限的账号（users.is_ai = true）
 const (

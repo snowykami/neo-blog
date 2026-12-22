@@ -310,11 +310,16 @@ func findUnique(text, find string) (int, error) {
 	case strings.TrimSpace(find) == "":
 		return 0, errors.New("find_text must not be empty")
 	case n == 0:
-		return 0, errors.New("find_text was not found in the current draft: someone may have changed that part, or the text was not copied exactly. Call get_post (same content_format) and copy the text verbatim")
+		return 0, errors.New("find_text was not found in the current draft: someone may have changed that part, or the text was not copied exactly. Call get_post or get_page (same content_format) and copy the text verbatim")
 	case n > 1:
 		return 0, fmt.Errorf("find_text matches %d places in the draft; include more of the surrounding text so it matches exactly one", n)
 	}
-	return strings.Index(text, find), nil
+	start := strings.Index(text, find)
+	// strings.Count 不计重叠匹配（如 aaa 中的 aa）。
+	if strings.Contains(text[start+1:], find) {
+		return 0, errors.New("find_text has overlapping matches; include more surrounding text")
+	}
+	return start, nil
 }
 
 // applyMarkdownPatch 在正文的 Markdown 中查找 findText（必须唯一），只把命中的顶层块换成替换后的 Markdown 转出的 HTML，
@@ -342,6 +347,9 @@ func applyMarkdownPatch(content, findText, replacement string) (string, string, 
 		return "", "", errors.New("find_text must include some of the post's text, not only blank lines")
 	}
 	regionFrom, regionTo := blocks[first].from, blocks[last].to
+	if start < regionFrom || end > regionTo {
+		return "", "", errors.New("find_text must not start or end inside a block separator; include text on both sides")
+	}
 	region := markdown[regionFrom:start] + replacement + markdown[end:regionTo]
 	regionHTML := ""
 	if strings.TrimSpace(region) != "" {

@@ -120,7 +120,7 @@ export function getCategoryUrl<T extends { slug: string }>(category: T): string 
 }
 
 export function getLabelUrl<T extends { slug: string, name: string }>(label: T): string {
-  return `/?label=${label.slug || label.name}`
+  return `/?${new URLSearchParams({ label: label.slug || label.name })}`
 }
 
 export function getPageUrl<T extends { slug?: string | null, id?: string | number | null }>(page: T): string {

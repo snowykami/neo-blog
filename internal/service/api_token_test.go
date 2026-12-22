@@ -60,12 +60,12 @@ func TestHashAPIToken(t *testing.T) {
 
 // 生效权限 = Token 权限范围 ∩ 用户角色；普通用户不能写入或发布文章，只有管理员能管理 AI 用户
 func TestEffectiveScopes(t *testing.T) {
-	all := []string{constant.ScopePostsRead, constant.ScopePostsWrite, constant.ScopePostsPublish, constant.ScopeFilesWrite, constant.ScopePostsRead, constant.ScopeAIAgentsRead, constant.ScopeAIAgentsWrite, constant.ScopeFriendsRead, constant.ScopeFriendsWrite}
+	all := append(slices.Clone(constant.APITokenScopes), constant.ScopePostsRead)
 	cases := map[constant.Role][]string{
-		constant.RoleUser:   {constant.ScopePostsRead, constant.ScopeFilesWrite},
-		constant.RoleEditor: {constant.ScopePostsRead, constant.ScopePostsWrite, constant.ScopePostsPublish, constant.ScopeFilesWrite},
-		constant.RoleAdmin:  {constant.ScopePostsRead, constant.ScopePostsWrite, constant.ScopePostsPublish, constant.ScopeFilesWrite, constant.ScopeAIAgentsRead, constant.ScopeAIAgentsWrite, constant.ScopeFriendsRead, constant.ScopeFriendsWrite},
-		"unknown":           {constant.ScopePostsRead, constant.ScopeFilesWrite},
+		constant.RoleUser:   {constant.ScopePostsRead, constant.ScopeFilesWrite, constant.ScopePagesRead},
+		constant.RoleEditor: {constant.ScopePostsRead, constant.ScopePostsWrite, constant.ScopePostsPublish, constant.ScopeFilesWrite, constant.ScopePagesRead, constant.ScopePagesWrite, constant.ScopePagesPublish, constant.ScopeTranslationsRead, constant.ScopeTranslationsWrite},
+		constant.RoleAdmin:  constant.APITokenScopes,
+		"unknown":           {constant.ScopePostsRead, constant.ScopeFilesWrite, constant.ScopePagesRead},
 	}
 	for role, want := range cases {
 		if got := EffectiveScopes(all, role); !slices.Equal(got, want) {

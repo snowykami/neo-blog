@@ -51,9 +51,12 @@ func TestApplyMarkdownPatch(t *testing.T) {
 		t.Fatalf("delete everything: %q %v", out, err)
 	}
 	for name, c := range map[string]struct{ src, find, want string }{
-		"not found": {`<p>a</p>`, "zzz", "was not found"},
-		"ambiguous": {`<p>same</p><p>same</p>`, "same", "matches 2 places"},
-		"blank":     {`<p>a</p><p>b</p>`, "\n\n", "must not be empty"},
+		"leading separator":  {"<p>A</p><p>B</p>", "\n\nB", "block separator"},
+		"trailing separator": {"<p>A</p><p>B</p>", "A\n\n", "block separator"},
+		"overlap":            {"<p>aaa</p>", "aa", "overlapping"},
+		"not found":          {`<p>a</p>`, "zzz", "was not found"},
+		"ambiguous":          {`<p>same</p><p>same</p>`, "same", "matches 2 places"},
+		"blank":              {`<p>a</p><p>b</p>`, "\n\n", "must not be empty"},
 	} {
 		if _, _, err := applyMarkdownPatch(c.src, c.find, "x"); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want %q", name, err, c.want)

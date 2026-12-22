@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/snowykami/neo-blog/internal/dto"
 	"github.com/snowykami/neo-blog/internal/model"
@@ -14,7 +15,12 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-type pageRepo struct{}
+type pageRepo struct{ expectedUpdatedAt *time.Time }
+
+func (p pageRepo) IfUnchanged(at *time.Time) *pageRepo {
+	p.expectedUpdatedAt = at
+	return &p
+}
 
 var Page = &pageRepo{}
 
@@ -134,13 +140,13 @@ func (p *pageRepo) SavePage(page *model.Page, columns []string, detachChildren .
 	var err error
 	if shouldDetach {
 		err = GetDB().Transaction(func(tx *gorm.DB) error {
-			if err := updatePageTx(tx, page, columns); err != nil {
+			if err := p.updatePageTx(tx, page, columns); err != nil {
 				return err
 			}
 			return tx.Model(&model.Page{}).Where("parent_id = ?", page.ID).Update("parent_id", nil).Error
 		})
 	} else {
-		err = updatePageTx(GetDB(), page, columns)
+		err = p.updatePageTx(GetDB(), page, columns)
 	}
 	if err == nil && (shouldDetach || touchesPublicColumns(columns, false)) {
 		TouchCacheTags(CacheTagPages)
@@ -160,7 +166,7 @@ func (p *pageRepo) SavePageWithDraftVersion(page *model.Page, expected uint64, c
 			return err
 		}
 		page.DraftVersion = expected + 1
-		if err := updatePageTx(tx, page, columns); err != nil {
+		if err := p.updatePageTx(tx, page, columns); err != nil {
 			return err
 		}
 		if shouldDetach {
@@ -175,7 +181,7 @@ func (p *pageRepo) SavePageWithDraftVersion(page *model.Page, expected uint64, c
 }
 
 // updatePageTx 按列更新页面
-func updatePageTx(tx *gorm.DB, page *model.Page, columns []string) error {
+func (p *pageRepo) updatePageTx(tx *gorm.DB, page *model.Page, columns []string) error {
 	if len(columns) == 0 {
 		return nil
 	}
@@ -186,7 +192,15 @@ func updatePageTx(tx *gorm.DB, page *model.Page, columns []string) error {
 	if (slices.Contains(columns, "content") || slices.Contains(columns, "title")) && !page.LanguageManual && page.Language == "" {
 		selected = append(selected, "language")
 	}
-	return tx.Model(page).Omit(omitted...).Select(selected).Updates(page).Error
+	q := tx.Model(page).Omit(omitted...).Select(selected)
+	if p.expectedUpdatedAt != nil {
+		q = q.Where("updated_at = ?", *p.expectedUpdatedAt)
+	}
+	result := q.Updates(page)
+	if result.Error == nil && p.expectedUpdatedAt != nil && result.RowsAffected == 0 {
+		return ErrDraftVersionConflict
+	}
+	return result.Error
 }
 
 // ListPages includePrivate 为 false 时只列公开页面（前台）；为 true 时是后台管理视图，含私密页面，按 req.UserID 限定作者
@@ -254,13 +268,26 @@ func (p *pageRepo) GetPagesMetaByIDs(ids []uint) ([]PostMeta, error) {
 	return metas, nil
 }
 
+var ErrNavigationChanged = errors.New("navigation entries changed")
+
 // ReorderNavPages 按传入 ID 顺序批量重排导航顺序（10, 20, 30...）并刷新页面缓存标签
-func (p *pageRepo) ReorderNavPages(ids []uint) error {
+func (p *pageRepo) ReorderNavPages(ids []uint, requireComplete bool) error {
 	if len(ids) == 0 {
 		return nil
 	}
-	defer TouchCacheTags(CacheTagPages)
-	return GetDB().Transaction(func(tx *gorm.DB) error {
+	err := GetDB().Transaction(func(tx *gorm.DB) error {
+		// MCP 提交完整顺序，避免漏项与新序号冲突。后台编辑者仍可仅调整自己的页面。
+		if requireComplete {
+			var current []uint
+			if err := tx.Model(&model.Page{}).Clauses(clause.Locking{Strength: "UPDATE"}).Where("show_in_nav = ?", true).Order("id").Pluck("id", &current).Error; err != nil {
+				return err
+			}
+			expected := slices.Clone(ids)
+			slices.Sort(expected)
+			if !slices.Equal(current, expected) {
+				return ErrNavigationChanged
+			}
+		}
 		for idx, id := range ids {
 			if err := tx.Model(&model.Page{}).Where("id = ?", id).UpdateColumn("nav_order", (idx+1)*10).Error; err != nil {
 				return err
@@ -268,4 +295,8 @@ func (p *pageRepo) ReorderNavPages(ids []uint) error {
 		}
 		return nil
 	})
+	if err == nil {
+		TouchCacheTags(CacheTagPages)
+	}
+	return err
 }

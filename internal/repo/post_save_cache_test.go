@@ -95,6 +95,19 @@ func TestContentSaveInvalidatesOnlyPublicChanges(t *testing.T) {
 		check("page version conflict", CacheTagPages, false, func() error {
 			return Page.SavePageWithDraftVersion(page, page.DraftVersion+5, []string{"content"})
 		}, ErrDraftVersionConflict)
+		// MCP 读取之后页面状态有变化，元信息和正文写入都应拒绝，版本号也不能推进。
+		stale := page.UpdatedAt.Add(-time.Minute)
+		check("page stale metadata", CacheTagPages, false, func() error {
+			return Page.IfUnchanged(&stale).SavePage(page, []string{"title"})
+		}, ErrDraftVersionConflict)
+		before := page.DraftVersion
+		check("page stale draft", CacheTagPages, false, func() error {
+			copy := *page
+			return Page.IfUnchanged(&stale).SavePageWithDraftVersion(&copy, before, []string{"draft_content"})
+		}, ErrDraftVersionConflict)
+		if current, err := Page.GetPageByID(page.ID); err != nil || current.DraftVersion != before {
+			t.Fatalf("stale save advanced draft: %+v %v", current, err)
+		}
 		check("page title", CacheTagPages, true, func() error {
 			page.Title = "新页面标题"
 			return Page.SavePage(page, []string{"title"})

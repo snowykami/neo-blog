@@ -36,6 +36,13 @@ const SCOPE_DESC_KEYS = {
   'ai_agents:write': 'scope_ai_agents_write',
   'friends:read': 'scope_friends_read',
   'friends:write': 'scope_friends_write',
+  'pages:read': 'scope_pages_read',
+  'pages:write': 'scope_pages_write',
+  'pages:publish': 'scope_pages_publish',
+  'navigation:write': 'scope_navigation_write',
+  'translations:read': 'scope_translations_read',
+  'translations:write': 'scope_translations_write',
+  'taxonomy:write': 'scope_taxonomy_write',
 } as const satisfies Record<APITokenScope, string>
 
 function isSafeCallbackRedirect(rawUrl: string): boolean {

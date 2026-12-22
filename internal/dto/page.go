@@ -43,6 +43,8 @@ type PageDto struct {
 }
 
 type CreateOrUpdatePageReq struct {
+	// MCP 基于读取时的页面类型和公开状态鉴权，保存时校验同一快照。
+	ExpectedUpdatedAt *time.Time `json:"-" form:"-" query:"-"`
 	// 以下字段覆盖 PageBaseDto 同名字段，用指针区分“未传”与“零值”，避免只保存草稿时把私密、导航设置重置
 	IsPrivate    *bool   `json:"is_private"`
 	ShowInNav    *bool   `json:"show_in_nav"`

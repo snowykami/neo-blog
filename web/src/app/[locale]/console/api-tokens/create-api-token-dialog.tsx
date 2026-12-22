@@ -115,7 +115,7 @@ export function CreateAPITokenDialog({ onCreated }: { onCreated: () => void }) {
           {t('create')}
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         {createdToken
           ? <CreatedToken token={createdToken} onDone={() => setOpen(false)} />
           : (

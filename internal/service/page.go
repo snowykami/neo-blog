@@ -349,10 +349,11 @@ func (p *PageService) UpdatePage(ctx context.Context, req *dto.CreateOrUpdatePag
 	// 文件夹改为其他类型时，在同一事务内将其原有子页面移回顶层，避免出现孤儿嵌套
 	detachChildren := oldKind == model.PageKindFolder && newKind != model.PageKindFolder
 	// 写入正文时草稿版本号加一；读取之后有其他写入则拒绝，不覆盖对方的修改
+	writer := repo.Page.IfUnchanged(req.ExpectedUpdatedAt)
 	if contentWrite {
-		err = repo.Page.SavePageWithDraftVersion(page, baseVersion, columns, detachChildren)
+		err = writer.SavePageWithDraftVersion(page, baseVersion, columns, detachChildren)
 	} else {
-		err = repo.Page.SavePage(page, columns, detachChildren)
+		err = writer.SavePage(page, columns, detachChildren)
 	}
 	if err != nil {
 		if errors.Is(err, repo.ErrDraftVersionConflict) {
@@ -570,7 +571,11 @@ func (p *PageService) ReorderNavPages(ctx context.Context, req *dto.ReorderPageN
 			}
 		}
 	}
-	if err := repo.Page.ReorderNavPages(uniqueIDs); err != nil {
+	_, viaToken := ctxutils.GetAPIToken(ctx)
+	if err := repo.Page.ReorderNavPages(uniqueIDs, viaToken); err != nil {
+		if errors.Is(err, repo.ErrNavigationChanged) {
+			return errs.NewConflict("navigation_changed")
+		}
 		return errs.Internal("failed_to_update_target", err).WithResource("page")
 	}
 	return nil
