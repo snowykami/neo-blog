@@ -5,10 +5,17 @@ import type {
   ContentTranslationTargetType,
   PublicContentTranslationResp,
   TaxonomyTranslateBatchResp,
+  TranslationTargetType,
 } from '@/models/translation'
 import axiosClient from './client'
 
-function basePath(targetType: ContentTranslationTargetType, id: number): string {
+function basePath(targetType: TranslationTargetType, id: number): string {
+  if (targetType === 'page_meta')
+    return `/page/p/${id}/metadata-translations`
+  if (targetType === 'category')
+    return `/post/c/${id}/translations`
+  if (targetType === 'label')
+    return `/label/l/${id}/translations`
   return targetType === 'post' ? `/post/p/${id}/translations` : `/page/p/${id}/translations`
 }
 
@@ -75,9 +82,9 @@ export async function triggerPublicContentTranslation(
   return res.data
 }
 
-/** 后台编辑器：列出某文章或页面的全部语言译文 */
+/** 后台编辑器：列出指定对象的全部语言译文 */
 export async function listContentTranslationsForEdit(
-  targetType: ContentTranslationTargetType,
+  targetType: TranslationTargetType,
   id: number,
 ): Promise<BaseResponse<ContentTranslationListResp>> {
   const res = await axiosClient.get(basePath(targetType, id))
@@ -101,7 +108,7 @@ export async function generateContentTranslationForEdit(
 
 /** 后台编辑器：人工保存 / 精修指定语言译文 */
 export async function saveContentTranslationManual(
-  targetType: ContentTranslationTargetType,
+  targetType: TranslationTargetType,
   id: number,
   lang: string,
   data: { title: string, description: string, content: string, sourceLang?: string },
@@ -115,7 +122,7 @@ export async function saveContentTranslationManual(
 
 /** 后台编辑器：删除指定语言译文 */
 export async function deleteContentTranslationForEdit(
-  targetType: ContentTranslationTargetType,
+  targetType: TranslationTargetType,
   id: number,
   lang: string,
 ): Promise<BaseResponse<null>> {

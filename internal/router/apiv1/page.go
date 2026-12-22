@@ -42,6 +42,9 @@ func registerPageRoutes(group *route.RouterGroup) {
 		// AI 写作：编辑器内帮写 / 润色（SSE 流式），以及一键生成候选标题
 		postGroup.POST("/p/:id/ai-write", controller.AIWrite.Stream(constant.TargetTypePage))
 		postGroup.POST("/p/:id/ai-titles", controller.AIWrite.Titles(constant.TargetTypePage))
+		postGroup.GET("/p/:id/metadata-translations", controller.ContentTranslation.ListForEdit(constant.TargetTypePageMeta))
+		postGroup.PUT("/p/:id/metadata-translations/:lang", controller.ContentTranslation.SaveManual(constant.TargetTypePageMeta))
+		postGroup.DELETE("/p/:id/metadata-translations/:lang", controller.ContentTranslation.DeleteForEdit(constant.TargetTypePageMeta))
 		// 多语言译文：列表、原文语言设置、AI 生成/重翻、人工精修保存、删除
 		postGroup.GET("/p/:id/translations", controller.ContentTranslation.ListForEdit(constant.TargetTypePage))
 		postGroup.PUT("/p/:id/translations/source-language", controller.ContentTranslation.UpdateSourceLanguage(constant.TargetTypePage))

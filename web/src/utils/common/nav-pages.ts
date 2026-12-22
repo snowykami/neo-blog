@@ -5,9 +5,10 @@ export function toNavPages(pages: PageModel[] | undefined | null): PageModel[] {
   return (pages || [])
     .filter(page => page.showInNav && !page.isPrivate)
     .sort((a, b) => a.navOrder - b.navOrder || a.id - b.id)
-    .map(({ id, title, slug, showInNav, openInNewTab, isPrivate, navOrder, icon, kind, linkUrl, parentId }) => ({
+    .map(({ id, title, titleTranslated, slug, showInNav, openInNewTab, isPrivate, navOrder, icon, kind, linkUrl, parentId }) => ({
       id,
       title,
+      titleTranslated,
       slug,
       showInNav,
       openInNewTab: Boolean(openInNewTab),

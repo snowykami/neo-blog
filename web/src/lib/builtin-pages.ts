@@ -95,12 +95,12 @@ export function matchBuiltinPage(page: Pick<PageModel, 'kind' | 'linkUrl'>): Bui
  * - 若管理员手动改为了个性化标题（如「左邻右舍」「雪风歌单」），则原样保留自定义标题。
  */
 export function resolveBuiltinPageLabel(
-  page: Pick<PageModel, 'kind' | 'linkUrl' | 'title'>,
+  page: Pick<PageModel, 'kind' | 'linkUrl' | 'title' | 'titleTranslated'>,
   routeT: (key: BuiltinPageRouteKey) => string,
 ): string {
   const preset = matchBuiltinPage(page)
   const rawTitle = (page.title || '').trim()
-  if (!preset)
+  if (!preset || page.titleTranslated)
     return rawTitle
   if (!rawTitle || preset.defaultTitles.includes(rawTitle.toLowerCase()))
     return routeT(preset.routeTitleKey)

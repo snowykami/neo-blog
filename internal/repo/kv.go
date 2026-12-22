@@ -176,6 +176,11 @@ func (k *kvRepo) changed(key string) {
 		fn(key)
 	}
 	sharedstate.Notify(kvChangedChannel, key)
+	// AI 开关同时影响公开文章、分类标签与导航中机器译文的可见性。
+	if key == "ai_content_translation_enabled" {
+		TouchCacheTags(CacheTagSite, CacheTagPosts, CacheTagPages)
+		return
+	}
 	TouchCacheTags(CacheTagSite)
 }
 

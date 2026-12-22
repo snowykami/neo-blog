@@ -134,6 +134,20 @@ func TestTaxonomyTranslateAutoOnPostAndOverlayAndCleanup(t *testing.T) {
 		t.Fatalf("expected extra label translation saved, got %+v, err=%v", extraRow, err)
 	}
 
+	// 批量重翻等待 AI 返回期间，管理员删除的译文不能被迟到的结果重建。
+	s.complete = func(ctx context.Context, cfg tools.AIConfig, system, user string) (string, error) {
+		if e := s.DeleteForEdit(adminCtx, constant.TargetTypeLabel, extraLabelID, "en"); e != nil {
+			return "", e
+		}
+		return mockTaxonomyComplete(ctx, cfg, system, user)
+	}
+	if _, e := s.TranslateAllTaxonomyForAdmin(adminCtx, "en", true); e != nil {
+		t.Fatal(e)
+	}
+	if row, err := repo.ContentTranslation.Get(adminCtx, constant.TargetTypeLabel, extraLabelID, "en"); err != nil || row != nil {
+		t.Fatalf("deleted translation recreated: %+v %v", row, err)
+	}
+
 	// 3.5 重命名标签/分类后，旧的自动译文应因 SourceHash 不匹配而自动降级回当前原名，不再返回过期译名
 	if _, svcerr := NewLabelService().UpdateLabel(adminCtx, &dto.UpdateLabelReq{
 		ID:        labelID,

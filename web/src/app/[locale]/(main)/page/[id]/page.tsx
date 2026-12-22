@@ -106,7 +106,7 @@ export async function generateMetadata({
     getCachedSiteInfo(),
     getTranslations('Common'),
   ])
-  const translation = rawPage.kind === 'content' ? await getCachedPageTranslation(rawPage.id, locale) : null
+  const translation = rawPage.kind === 'content' || rawPage.kind === 'html' ? await getCachedPageTranslation(rawPage.id, locale) : null
   const page = applyPageTranslation(rawPage, translation)
   const title = page.title || t('untitled')
   const description = pageMetaDescription(page) || title
@@ -133,7 +133,7 @@ export default async function Page({
   const locale = resolveRouteLocale(rawLocale)
   setRequestLocale(locale)
   const rawPage = await getExistingPage(id)
-  const translation = rawPage.kind === 'content' ? await getCachedPageTranslation(rawPage.id, locale) : null
+  const translation = rawPage.kind === 'content' || rawPage.kind === 'html' ? await getCachedPageTranslation(rawPage.id, locale) : null
   const page = applyPageTranslation(rawPage, translation)
   return (
     <PageView

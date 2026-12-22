@@ -1,10 +1,11 @@
 export type ContentTranslationTargetType = 'post' | 'page'
+export type TranslationTargetType = ContentTranslationTargetType | 'page_meta' | 'label' | 'category'
 
 export const CONTENT_TRANSLATION_LANGUAGES = ['zh', 'zh-tw', 'en', 'ja', 'ko'] as const
 export type ContentTranslationLang = (typeof CONTENT_TRANSLATION_LANGUAGES)[number]
 
 export interface ContentTranslation {
-  targetType: ContentTranslationTargetType
+  targetType: TranslationTargetType
   targetId: number
   targetLang: string
   sourceLang: string
@@ -21,7 +22,7 @@ export interface ContentTranslation {
 }
 
 export interface ContentTranslationListResp {
-  targetType: ContentTranslationTargetType
+  targetType: TranslationTargetType
   targetId: number
   currentSourceHash: string
   sourceLanguage: string

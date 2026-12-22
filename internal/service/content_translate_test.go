@@ -161,13 +161,16 @@ func TestContentTranslateHashStaleAnonymousAndManualProtection(t *testing.T) {
 		t.Fatalf("manual translation should not be overwritten by public trigger, got %d calls", calls)
 	}
 
-	// 6. 关闭总开关后，GetPublic 不再返回译文
+	// 6. 关闭 AI 后人工译文仍可读
 	if err := repo.KV.SetKV("ai_content_translation_enabled", false); err != nil {
 		t.Fatalf("disable translation: %v", err)
 	}
+	if written, err := repo.ContentTranslation.Upsert(anonCtx, &model.ContentTranslation{TargetType: constant.TargetTypePage, TargetID: page.ID, TargetLang: "en", Title: "late AI"}, nil); err != nil || written {
+		t.Fatalf("AI overwrote manual translation: %v %v", written, err)
+	}
 	pubOff, svcerr := s.GetPublic(anonCtx, constant.TargetTypePage, page.ID, "en")
-	if svcerr != nil || pubOff.Translation != nil || len(pubOff.AvailableLanguages) != 0 {
-		t.Fatalf("expected empty public translation when disabled, got: %+v, err=%v", pubOff, svcerr)
+	if svcerr != nil || pubOff.Translation == nil || !pubOff.Translation.IsManual || len(pubOff.AvailableLanguages) != 1 || pubOff.CanTrigger {
+		t.Fatalf("expected manual translation when AI disabled, got: %+v, err=%v", pubOff, svcerr)
 	}
 }
 
@@ -272,5 +275,153 @@ func TestDetectContentLanguageAndBatchOverlay(t *testing.T) {
 	}
 	if neighbors.Prev.Title != "原标题" {
 		t.Fatalf("original neighbors cache should not be mutated")
+	}
+}
+
+func TestManualMetadataTranslationsWithoutAI(t *testing.T) {
+	author, admin, _, post, _ := setupEditTest(t)
+	if err := repo.KV.SetKV("ai_content_translation_enabled", false); err != nil {
+		t.Fatal(err)
+	}
+	s := NewContentTranslateService()
+	ctx := context.Background()
+	for _, kind := range []string{model.PageKindFolder, model.PageKindLink, model.PageKindHTML} {
+		page := model.Page{UserID: post.UserID, PageBase: model.PageBase{Title: "导航", Slug: "nav-" + kind, Kind: kind, Description: "原简介"}}
+		if err := repo.GetDB().Create(&page).Error; err != nil {
+			t.Fatal(err)
+		}
+		req := &dto.SaveContentTranslationReq{ID: page.ID, TargetLang: "en", Title: "Explore", Content: "unexpected"}
+		if _, e := s.SaveManual(author, constant.TargetTypePageMeta, req); e == nil {
+			t.Fatal("metadata accepted body")
+		}
+		req.Content = ""
+		editor := author
+		if kind == model.PageKindHTML {
+			if _, e := s.SaveManual(author, constant.TargetTypePageMeta, req); e == nil {
+				t.Fatal("non-admin changed HTML metadata")
+			}
+			editor = admin
+		}
+		if _, e := s.SaveManual(editor, constant.TargetTypePageMeta, req); e != nil {
+			t.Fatal(e)
+		}
+		pub, e := s.GetPublic(ctx, constant.TargetTypePage, page.ID, "en")
+		if e != nil || pub.CanTrigger || pub.Translation == nil || pub.Translation.Title != "Explore" {
+			t.Fatalf("%s: %+v %v", kind, pub, e)
+		}
+		orig := &dto.PageDto{ID: page.ID, Language: "en", PageBaseDto: dto.PageBaseDto{Kind: kind, Title: page.Title, Description: page.Description}}
+		got := ApplyPageListTranslations(ctx, []*dto.PageDto{orig}, "en")[0]
+		if got.Title != "Explore" || !got.TitleTranslated || got.Description != page.Description || orig.Title != page.Title {
+			t.Fatalf("navigation: %+v", got)
+		}
+		if _, err := repo.ContentTranslation.Upsert(ctx, &model.ContentTranslation{TargetType: constant.TargetTypePageMeta, TargetID: page.ID, Title: "AI", TargetLang: "ja"}, nil); err != nil {
+			t.Fatal(err)
+		}
+		pub, e = s.GetPublic(ctx, constant.TargetTypePage, page.ID, "ja")
+		if e != nil || pub.Translation != nil || len(pub.AvailableLanguages) != 1 || pub.AvailableLanguages[0] != "en" {
+			t.Fatalf("AI visibility: %+v %v", pub, e)
+		}
+	}
+	labelID, e := NewLabelService().CreateLabel(admin, &dto.CreateLabelReq{LabelBase: dto.LabelBase{Name: "标签", Slug: "manual-label"}})
+	if e != nil {
+		t.Fatal(e)
+	}
+	catID, e := NewCategoryService().CreateCategory(admin, &dto.CategoryDto{Name: "分类", Slug: "manual-category"})
+	if e != nil {
+		t.Fatal(e)
+	}
+	for kind, id := range map[string]uint{constant.TargetTypeLabel: labelID, constant.TargetTypeCategory: catID} {
+		req := &dto.SaveContentTranslationReq{ID: id, TargetLang: "en", Title: "Notes"}
+		if kind == constant.TargetTypeCategory {
+			req.Description = "Articles"
+		}
+		if _, e := s.SaveManual(author, kind, req); e == nil {
+			t.Fatal("non-admin saved taxonomy")
+		}
+		if _, e := s.SaveManual(admin, kind, req); e != nil {
+			t.Fatal(e)
+		}
+		if _, err := repo.ContentTranslation.Upsert(ctx, &model.ContentTranslation{TargetType: kind, TargetID: id, Title: "AI", TargetLang: "en"}, nil); err != nil {
+			t.Fatal(err)
+		}
+		list, e := s.ListForEdit(admin, kind, id)
+		if e != nil || len(list.Translations) != 1 || !list.Translations[0].IsManual || list.AIAvailable {
+			t.Fatalf("list: %+v %v", list, e)
+		}
+		if kind == constant.TargetTypeCategory {
+			got := ApplyCategoryListTranslations(ctx, []dto.CategoryDto{{ID: id, Name: "分类", Slug: "manual-category"}}, "en")[0]
+			if got.Name != "Notes" || got.Description != "Articles" || got.Slug != "manual-category" {
+				t.Fatal(got)
+			}
+		} else {
+			got := ApplyLabelListTranslations(ctx, []dto.LabelDto{{ID: id, LabelBase: dto.LabelBase{Name: "标签"}}}, "en")[0]
+			if got.Name != "Notes" {
+				t.Fatal(got)
+			}
+		}
+		if e := s.DeleteForEdit(author, kind, id, "en"); e == nil {
+			t.Fatal("non-admin deleted taxonomy")
+		}
+		if e := s.DeleteForEdit(admin, kind, id, "en"); e != nil {
+			t.Fatal(e)
+		}
+		if row, err := repo.ContentTranslation.Get(ctx, kind, id, "en"); err != nil || row != nil {
+			t.Fatalf("delete: %+v %v", row, err)
+		}
+	}
+}
+
+func TestPageTranslationScopeAndConcurrentRewrite(t *testing.T) {
+	author, _, _, post, _ := setupEditTest(t)
+	s := NewContentTranslateService()
+	page := model.Page{UserID: post.UserID, PageBase: model.PageBase{Title: "原文", Slug: "scope-switch", Kind: model.PageKindContent}}
+	if err := repo.GetDB().Create(&page).Error; err != nil {
+		t.Fatal(err)
+	}
+	req := &dto.SaveContentTranslationReq{ID: page.ID, TargetLang: "en", Title: "Title", Content: "<p>Original</p>"}
+	if _, e := s.SaveManual(author, constant.TargetTypePage, req); e != nil {
+		t.Fatal(e)
+	}
+	old, err := repo.ContentTranslation.Get(author, constant.TargetTypePage, page.ID, "en")
+	if err != nil || old == nil {
+		t.Fatal(err)
+	}
+	rewritten := *old
+	rewritten.ID = 0
+	rewritten.Content = "<p>AI</p>"
+	rewritten.IsManual = false
+	if ok, err := repo.ContentTranslation.Upsert(author, &rewritten, old); err != nil || !ok {
+		t.Fatalf("rewrite: %v %v", ok, err)
+	}
+	previous, err := repo.ContentTranslation.Get(author, constant.TargetTypePage, page.ID, "en")
+	if err != nil || previous == nil || previous.IsManual {
+		t.Fatal("rewrite failed")
+	}
+	if _, e := s.SaveManual(author, constant.TargetTypePage, req); e != nil {
+		t.Fatal(e)
+	}
+	if ok, err := repo.ContentTranslation.Upsert(author, &rewritten, previous); err != nil || ok {
+		t.Fatalf("stale rewrite: %v %v", ok, err)
+	}
+	change := func(kind string) {
+		if err := repo.GetDB().Model(&page).Update("kind", kind).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	change(model.PageKindFolder)
+	req.Content = ""
+	if _, e := s.SaveManual(author, constant.TargetTypePageMeta, req); e != nil {
+		t.Fatal(e)
+	}
+	change(model.PageKindContent)
+	if _, e := s.SaveManual(author, constant.TargetTypePageMeta, req); e == nil {
+		t.Fatal("stale metadata form accepted")
+	}
+	if e := s.DeleteForEdit(author, constant.TargetTypePageMeta, page.ID, "en"); e == nil {
+		t.Fatal("stale delete accepted")
+	}
+	list, e := s.ListForEdit(author, constant.TargetTypePage, page.ID)
+	if e != nil || len(list.Translations) != 1 || list.Translations[0].Content != "<p>Original</p>" {
+		t.Fatalf("lost original: %+v %v", list, e)
 	}
 }

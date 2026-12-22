@@ -158,7 +158,7 @@ export function EditorTranslationSheet({
           continue
         setBusyLang(lang)
         try {
-          const res = await generateContentTranslationForEdit(target, docId, lang, true)
+          const res = await generateContentTranslationForEdit(target, docId, lang)
           if (res.data && !res.data.sameLanguage)
             okCount++
         }

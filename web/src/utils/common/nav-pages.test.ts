@@ -1,5 +1,6 @@
 import type { PageModel } from '@/models/page'
 import { describe, expect, it } from 'vitest'
+import { resolveBuiltinPageLabel } from '@/lib/builtin-pages'
 import { buildNavPageTree, toNavPages } from './nav-pages'
 
 function makePage(overrides: Partial<PageModel> & { id: number, title: string }): PageModel {
@@ -29,6 +30,16 @@ function makePage(overrides: Partial<PageModel> & { id: number, title: string })
 }
 
 describe('buildNavPageTree', () => {
+  it('下拉菜单保留作者指定的译名，未翻译的内置链接仍使用界面语言', () => {
+    const link = makePage({ id: 2, title: 'Links', kind: 'link', linkUrl: '/friends', parentId: 1 })
+    const [folder] = buildNavPageTree(toNavPages([
+      makePage({ id: 1, title: 'Explore', kind: 'folder', titleTranslated: true }),
+      { ...link, titleTranslated: true },
+    ]))
+    expect(folder.page.title).toBe('Explore')
+    expect(resolveBuiltinPageLabel(folder.children![0], () => 'Friends')).toBe('Links')
+    expect(resolveBuiltinPageLabel(link, () => 'Friends')).toBe('Friends')
+  })
   it('按 navOrder 混排顶层页面与文件夹，并收纳子页面', () => {
     const pages = toNavPages([
       makePage({ id: 1, title: '友链', kind: 'link', linkUrl: '/links', navOrder: 10 }),

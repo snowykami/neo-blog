@@ -8,6 +8,7 @@ import { deleteCategory, getCategories } from '@/api/post'
 import { DeleteButtonWithPopconfirm } from '@/components/common/delete-button-with-popconfirm'
 
 import { CreateOrUpdateCategoryDialogWithButton } from '@/components/console/common/create-label-and-category'
+import { MetadataTranslations } from '@/components/console/common/metadata-translations'
 import { TaxonomyBatchTranslateButton } from '@/components/console/common/taxonomy-batch-translate-button'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
@@ -136,6 +137,7 @@ function CategoryItem({ category, canManage, onChange }: { category: Category, c
             category={category}
             onSaved={onChange}
           />
+          <MetadataTranslations target="category" id={category.id} title={category.name} description={category.description} />
           <DeleteButtonWithPopconfirm name={category.name} onDelete={handleDelete} />
         </div>
       )}

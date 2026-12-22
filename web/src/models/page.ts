@@ -50,6 +50,7 @@ export interface PageModel {
   userId: number
   user: User
   title: string
+  titleTranslated?: boolean
   slug: string
   description: string
   cover: string

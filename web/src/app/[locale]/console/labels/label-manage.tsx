@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { deleteLabel, getLabels } from '@/api/label'
 import { DeleteButtonWithPopconfirm } from '@/components/common/delete-button-with-popconfirm'
 import { CreateOrUpdateLabelDialogWithButton } from '@/components/console/common/create-label-and-category'
+import { MetadataTranslations } from '@/components/console/common/metadata-translations'
 import { TaxonomyBatchTranslateButton } from '@/components/console/common/taxonomy-batch-translate-button'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
@@ -117,6 +118,7 @@ function LabelItem({ label, canManage, onChange }: { label: Label, canManage: bo
             label={label}
             onLabelCreated={onChange}
           />
+          <MetadataTranslations target="label" id={label.id} title={label.name} />
           <DeleteButtonWithPopconfirm name={label.name} onDelete={handleDelete} />
         </div>
       )}

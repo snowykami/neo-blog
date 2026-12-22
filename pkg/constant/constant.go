@@ -29,6 +29,7 @@ const (
 	DefaultSitemapLimit        = 5000
 	TargetTypePost             = "post"
 	TargetTypePage             = "page"
+	TargetTypePageMeta         = "page_meta" // 非正文页面的标题与简介，切换页面类型时与正文译文隔离
 	TargetTypeComment          = "comment"
 	TargetTypeLabel            = "label"
 	TargetTypeCategory         = "category"

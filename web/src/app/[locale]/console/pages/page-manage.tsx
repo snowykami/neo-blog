@@ -30,6 +30,7 @@ import { PAGE_ICON_NONE, resolvePageNavIcon } from '@/components/common/page-ico
 import { PageSizeSelector } from '@/components/common/page-size-selector'
 import { PaginationController } from '@/components/common/pagination'
 import { SortableDragHandle, SortableList } from '@/components/common/sortable-list'
+import { MetadataTranslations } from '@/components/console/common/metadata-translations'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -225,6 +226,9 @@ const PageItem = memo(({
               <Eye className="size-4" />
             </a>
           </Button>
+        )}
+        {page.kind !== 'content' && (page.kind !== 'html' || isAdminUser) && (
+          <MetadataTranslations target="page_meta" id={page.id} title={page.title} description={page.description} />
         )}
         <PageDropdownMenu
           page={page}

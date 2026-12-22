@@ -42,7 +42,7 @@ func isTaxonomyTranslationFresh(tr model.ContentTranslation, name, description s
 
 // ApplyLabelListTranslations 按目标语言为标签列表批量叠加已缓存译名（浅拷贝，不污染进程内共享缓存，保留 slug 不变）
 func ApplyLabelListTranslations(ctx context.Context, labels []dto.LabelDto, rawLang string) []dto.LabelDto {
-	if len(labels) == 0 || !tools.GetAIContentTranslationEnabled() {
+	if len(labels) == 0 {
 		return labels
 	}
 	targetLang := NormalizeContentTargetLang(rawLang)
@@ -55,7 +55,7 @@ func ApplyLabelListTranslations(ctx context.Context, labels []dto.LabelDto, rawL
 			ids = append(ids, l.ID)
 		}
 	}
-	transMap, err := repo.ContentTranslation.MapByTargets(ctx, constant.TargetTypeLabel, ids, targetLang)
+	transMap, err := repo.ContentTranslation.ForDisplay(tools.GetAIContentTranslationEnabled()).MapByTargets(ctx, constant.TargetTypeLabel, ids, targetLang)
 	if err != nil || len(transMap) == 0 {
 		return labels
 	}
@@ -71,7 +71,7 @@ func ApplyLabelListTranslations(ctx context.Context, labels []dto.LabelDto, rawL
 
 // ApplyCategoryListTranslations 按目标语言为分类列表批量叠加已缓存译名与译文简介（浅拷贝，保留 slug 不变）
 func ApplyCategoryListTranslations(ctx context.Context, categories []dto.CategoryDto, rawLang string) []dto.CategoryDto {
-	if len(categories) == 0 || !tools.GetAIContentTranslationEnabled() {
+	if len(categories) == 0 {
 		return categories
 	}
 	targetLang := NormalizeContentTargetLang(rawLang)
@@ -84,7 +84,7 @@ func ApplyCategoryListTranslations(ctx context.Context, categories []dto.Categor
 			ids = append(ids, c.ID)
 		}
 	}
-	transMap, err := repo.ContentTranslation.MapByTargets(ctx, constant.TargetTypeCategory, ids, targetLang)
+	transMap, err := repo.ContentTranslation.ForDisplay(tools.GetAIContentTranslationEnabled()).MapByTargets(ctx, constant.TargetTypeCategory, ids, targetLang)
 	if err != nil || len(transMap) == 0 {
 		return categories
 	}
@@ -105,7 +105,7 @@ func ApplyCategoryListTranslations(ctx context.Context, categories []dto.Categor
 
 // ApplyPostTaxonomyTranslations 按目标语言为一组文章的标签与分类批量叠加已缓存译名（最多 2 次 IN 查询，浅拷贝不污染缓存）
 func ApplyPostTaxonomyTranslations(ctx context.Context, posts []*dto.PostDto, rawLang string) []*dto.PostDto {
-	if len(posts) == 0 || !tools.GetAIContentTranslationEnabled() {
+	if len(posts) == 0 {
 		return posts
 	}
 	targetLang := NormalizeContentTargetLang(rawLang)
@@ -140,12 +140,12 @@ func ApplyPostTaxonomyTranslations(ctx context.Context, posts []*dto.PostDto, ra
 
 	var labelMap, catMap map[uint]model.ContentTranslation
 	if len(labelIDs) > 0 {
-		if m, err := repo.ContentTranslation.MapByTargets(ctx, constant.TargetTypeLabel, labelIDs, targetLang); err == nil {
+		if m, err := repo.ContentTranslation.ForDisplay(tools.GetAIContentTranslationEnabled()).MapByTargets(ctx, constant.TargetTypeLabel, labelIDs, targetLang); err == nil {
 			labelMap = m
 		}
 	}
 	if len(catIDs) > 0 {
-		if m, err := repo.ContentTranslation.MapByTargets(ctx, constant.TargetTypeCategory, catIDs, targetLang); err == nil {
+		if m, err := repo.ContentTranslation.ForDisplay(tools.GetAIContentTranslationEnabled()).MapByTargets(ctx, constant.TargetTypeCategory, catIDs, targetLang); err == nil {
 			catMap = m
 		}
 	}
@@ -211,7 +211,7 @@ func ApplyPostTaxonomyTranslations(ctx context.Context, posts []*dto.PostDto, ra
 
 // loadPostTaxonomyTranslations 读取某篇文章关联的标签与分类在指定语言下的已缓存译名（只读，不触发 AI）
 func loadPostTaxonomyTranslations(ctx context.Context, postID uint, targetLang string) (map[uint]string, string) {
-	if postID == 0 || targetLang == "" || !tools.GetAIContentTranslationEnabled() {
+	if postID == 0 || targetLang == "" {
 		return nil, ""
 	}
 	post, err := repo.Post.GetPostByID(postID)
@@ -228,7 +228,7 @@ func loadPostTaxonomyTranslations(ctx context.Context, postID uint, targetLang s
 				labelByID[l.ID] = l
 			}
 		}
-		if m, err := repo.ContentTranslation.MapByTargets(ctx, constant.TargetTypeLabel, ids, targetLang); err == nil && len(m) > 0 {
+		if m, err := repo.ContentTranslation.ForDisplay(tools.GetAIContentTranslationEnabled()).MapByTargets(ctx, constant.TargetTypeLabel, ids, targetLang); err == nil && len(m) > 0 {
 			labelNames = make(map[uint]string, len(m))
 			for id, tr := range m {
 				if l, ok := labelByID[id]; ok && tr.Title != "" && isTaxonomyTranslationFresh(tr, l.Name, "") {
@@ -242,7 +242,7 @@ func loadPostTaxonomyTranslations(ctx context.Context, postID uint, targetLang s
 	}
 	var categoryName string
 	if post.Category != nil && post.Category.ID > 0 {
-		if row, err := repo.ContentTranslation.Get(ctx, constant.TargetTypeCategory, post.Category.ID, targetLang); err == nil && row != nil {
+		if row, err := repo.ContentTranslation.ForDisplay(tools.GetAIContentTranslationEnabled()).Get(ctx, constant.TargetTypeCategory, post.Category.ID, targetLang); err == nil && row != nil {
 			if row.Title != "" && isTaxonomyTranslationFresh(*row, post.Category.Name, post.Category.Description) {
 				categoryName = row.Title
 			}
@@ -292,7 +292,7 @@ func (s *ContentTranslateService) translateTaxonomyBatch(
 	}
 	defer release()
 
-	// 按类型分别批量查询已有译文，过滤掉最新缓存与（非 force 时的）人工译文
+	// 按类型分别批量查询已有译文，始终跳过人工译文，非强制时也跳过最新缓存
 	var labelIDs, catIDs []uint
 	for _, it := range items {
 		if it.TargetType == constant.TargetTypeLabel {
@@ -310,7 +310,11 @@ func (s *ContentTranslateService) translateTaxonomyBatch(
 		return 0, 0, len(items), errs.Internal("failed_to_get_translation", err)
 	}
 
-	pending := make([]taxonomyItem, 0, len(items))
+	type pendingItem struct {
+		previous *model.ContentTranslation
+		taxonomyItem
+	}
+	pending := make([]pendingItem, 0, len(items))
 	for _, it := range items {
 		if strings.TrimSpace(it.Name) == "" {
 			skipped++
@@ -323,11 +327,15 @@ func (s *ContentTranslateService) translateTaxonomyBatch(
 		} else {
 			ex, ok = catExisting[it.TargetID]
 		}
-		if ok && !force && (ex.SourceHash == it.SourceHash || ex.IsManual) {
+		if ok && (ex.IsManual || (!force && ex.SourceHash == it.SourceHash)) {
 			skipped++
 			continue
 		}
-		pending = append(pending, it)
+		entry := pendingItem{taxonomyItem: it}
+		if ok {
+			entry.previous = &ex
+		}
+		pending = append(pending, entry)
 	}
 	if len(pending) == 0 {
 		return 0, 0, skipped, nil
@@ -388,8 +396,13 @@ func (s *ContentTranslateService) translateTaxonomyBatch(
 			Content:     "",
 			IsManual:    false,
 		}
-		if err := repo.ContentTranslation.Upsert(lockCtx, row); err != nil {
+		written, err := repo.ContentTranslation.Upsert(lockCtx, row, it.previous)
+		if err != nil {
 			logrus.WithError(err).Warnf("failed to upsert taxonomy translation (%s:%d -> %s)", it.TargetType, it.TargetID, targetLang)
+			continue
+		}
+		if !written {
+			skipped++
 			continue
 		}
 		anySaved = true

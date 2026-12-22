@@ -45,5 +45,7 @@ func TestCacheTagVersions(t *testing.T) {
 			return Friend.CreateGroup(&model.FriendGroup{Name: "Test Group", Slug: "test-group-tag", IsPublic: true})
 		})
 		changed(CacheTagSite, func() error { return KV.SetKV("cache_tag_test", "v") })
+		changed(CacheTagPosts, func() error { return KV.SetKV("ai_content_translation_enabled", false) })
+		changed(CacheTagPages, func() error { return KV.SetKV("ai_content_translation_enabled", true) })
 	})
 }

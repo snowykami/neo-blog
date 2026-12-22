@@ -144,8 +144,10 @@ func (p *PageService) DeletePage(ctx context.Context, pageID uint) *errs.Service
 	if err := repo.Revision.DeleteByTarget(constant.TargetTypePage, pageID); err != nil {
 		logrus.Warnf("delete revisions of page %d failed: %v", pageID, err)
 	}
-	if err := repo.ContentTranslation.DeleteByTarget(ctx, constant.TargetTypePage, pageID); err != nil {
-		logrus.Warnf("delete translations of page %d failed: %v", pageID, err)
+	for _, kind := range []string{constant.TargetTypePage, constant.TargetTypePageMeta} {
+		if err := repo.ContentTranslation.DeleteByTarget(ctx, kind, pageID); err != nil {
+			logrus.Warnf("delete %s translations of page %d failed: %v", kind, pageID, err)
+		}
 	}
 	if err := NewPageHTMLService().DeleteAllForPage(ctx, pageID); err != nil {
 		logrus.Warnf("delete html versions of page %d failed: %v", pageID, err)

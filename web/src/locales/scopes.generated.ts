@@ -179,6 +179,7 @@ export const SCOPES = {
   ],
   'console/categories': [
     'Console.categories',
+    'Console.editor',
     'Console.labels',
     'Translation',
   ],
@@ -219,6 +220,7 @@ export const SCOPES = {
   ],
   'console/labels': [
     'Console.categories',
+    'Console.editor',
     'Console.labels',
     'Translation',
   ],

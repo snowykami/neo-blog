@@ -56,6 +56,23 @@ func TestTaxonomyRoutePermissions(t *testing.T) {
 			t.Fatalf("editor create %s = %d", kind.create, status)
 		}
 		item := fmt.Sprintf(kind.item, data["id"])
+		translations := item + "/translations"
+		english := translations + "/en"
+		body := map[string]string{"title": "Go language"}
+		for method, path := range map[string]string{http.MethodGet: translations, http.MethodPut: english, http.MethodDelete: english} {
+			if status, _ := call(method, path, editorCookie, body); status != http.StatusForbidden {
+				t.Fatalf("editor %s %s = %d, want 403", method, path, status)
+			}
+		}
+		if status, saved := call(http.MethodPut, english, adminCookie, body); status != http.StatusOK || saved["title"] != body["title"] || saved["is_manual"] != true {
+			t.Fatalf("admin save %s = %d, %v", english, status, saved)
+		}
+		if status, list := call(http.MethodGet, translations, adminCookie, nil); status != http.StatusOK || list["ai_available"] != false || list["translations"] == nil {
+			t.Fatalf("admin list %s = %d, %v", translations, status, list)
+		}
+		if status, _ := call(http.MethodDelete, english, adminCookie, nil); status != http.StatusOK {
+			t.Fatalf("admin delete %s = %d", english, status)
+		}
 		if status, _ := call(http.MethodPut, item, editorCookie, map[string]any{"name": "Golang", "slug": "golang"}); status != http.StatusForbidden {
 			t.Fatalf("editor rename %s = %d, want 403", item, status)
 		}

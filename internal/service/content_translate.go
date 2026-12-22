@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -113,6 +114,66 @@ type contentSnapshot struct {
 	TargetID       uint
 	LanguageManual bool
 	IsPublic       bool
+	MetadataOnly   bool
+	AdminOnly      bool
+}
+
+func metadataSnapshot(kind string, id uint, title, description string) *contentSnapshot {
+	return &contentSnapshot{
+		TargetType:   kind,
+		TargetID:     id,
+		Title:        title,
+		Description:  description,
+		SourceHash:   model.ContentTranslationSourceHash(title, description, ""),
+		MetadataOnly: true,
+	}
+}
+
+func (s *ContentTranslateService) editableSnapshot(ctx context.Context, kind string, id uint) (*contentSnapshot, *errs.ServiceError) {
+	if kind != constant.TargetTypeLabel && kind != constant.TargetTypeCategory {
+		ownerType := kind
+		if kind == constant.TargetTypePageMeta {
+			ownerType = constant.TargetTypePage
+		}
+		if e := NewEditSessionService().checkEditPermission(ctx, ownerType, id); e != nil {
+			return nil, e
+		}
+		snap, e := s.loadSnapshot(ownerType, id, false)
+		if e != nil {
+			return nil, e
+		}
+		if snap.TargetType != kind {
+			return nil, errs.NewConflict("page_not_translatable")
+		}
+		if snap.AdminOnly && !ctxutils.IsAdmin(ctx) {
+			return nil, errs.NewForbidden("permission_denied")
+		}
+		return snap, nil
+	}
+	if !ctxutils.IsAdmin(ctx) {
+		return nil, errs.NewForbidden("permission_denied")
+	}
+	if id == 0 {
+		return nil, errs.NewBadRequest("invalid_request_parameters")
+	}
+	var err error
+	if kind == constant.TargetTypeLabel {
+		var label *model.Label
+		label, err = repo.Label.GetLabelByID(id)
+		if err == nil {
+			return metadataSnapshot(kind, id, label.Name, ""), nil
+		}
+	} else {
+		var category *model.Category
+		category, err = repo.Category.GetByID(id)
+		if err == nil {
+			return metadataSnapshot(kind, id, category.Name, category.Description), nil
+		}
+	}
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, errs.NewNotFound("target_not_found")
+	}
+	return nil, errs.Internal("failed_to_get_target", err)
 }
 
 func (s *ContentTranslateService) loadSnapshot(targetType string, targetID uint, requirePublic bool) (*contentSnapshot, *errs.ServiceError) {
@@ -158,7 +219,9 @@ func (s *ContentTranslateService) loadSnapshot(targetType string, targetID uint,
 			return nil, errs.NewNotFound("page_not_found")
 		}
 		if model.NormalizePageKind(page.Kind) != model.PageKindContent {
-			return nil, errs.NewBadRequest("page_not_translatable")
+			snap := metadataSnapshot(constant.TargetTypePageMeta, targetID, page.Title, page.Description)
+			snap.AdminOnly = page.Kind == model.PageKindHTML
+			return snap, nil
 		}
 		lang := page.Language
 		if lang == "" {
@@ -238,8 +301,10 @@ func touchContentTranslationCacheTag(targetType string) {
 	switch targetType {
 	case constant.TargetTypePost:
 		repo.TouchCacheTags(repo.CacheTagPosts)
-	case constant.TargetTypePage:
+	case constant.TargetTypePage, constant.TargetTypePageMeta:
 		repo.TouchCacheTags(repo.CacheTagPages)
+	case constant.TargetTypeLabel, constant.TargetTypeCategory:
+		repo.InvalidatePostCache()
 	}
 }
 
@@ -256,16 +321,6 @@ func (s *ContentTranslateService) GetPublic(ctx context.Context, targetType stri
 	snap, svcerr := s.loadSnapshot(targetType, targetID, true)
 	if svcerr != nil {
 		return nil, svcerr
-	}
-	if !tools.GetAIContentTranslationEnabled() {
-		return &dto.PublicContentTranslationResp{
-			TargetType:         targetType,
-			TargetID:           targetID,
-			TargetLang:         targetLang,
-			Translation:        nil,
-			AvailableLanguages: []string{},
-			CanTrigger:         false,
-		}, nil
 	}
 	// 目标语言与原文语言相同时忽略正文历史残留译文，但仍返回该文章关联标签/分类的已缓存译名，与文章列表保持一致
 	if snap.Language != "" && snap.Language == targetLang {
@@ -285,11 +340,12 @@ func (s *ContentTranslateService) GetPublic(ctx context.Context, targetType stri
 			CanTrigger:         false,
 		}, nil
 	}
-	row, err := repo.ContentTranslation.Get(ctx, targetType, targetID, targetLang)
+	reader := repo.ContentTranslation.ForDisplay(tools.GetAIContentTranslationEnabled())
+	row, err := reader.Get(ctx, snap.TargetType, targetID, targetLang)
 	if err != nil {
 		return nil, errs.Internal("failed_to_get_translation", err)
 	}
-	langs, err := repo.ContentTranslation.ListLanguagesByTarget(ctx, targetType, targetID)
+	langs, err := reader.ListLanguagesByTarget(ctx, snap.TargetType, targetID)
 	if err != nil {
 		return nil, errs.Internal("failed_to_list_translations", err)
 	}
@@ -304,6 +360,7 @@ func (s *ContentTranslateService) GetPublic(ctx context.Context, targetType stri
 	}
 	if row != nil {
 		d := s.toDto(row, snap.SourceHash)
+		d.TargetType = targetType
 		d.LabelNames = labelNames
 		d.CategoryName = categoryName
 		transDto = &d
@@ -316,7 +373,7 @@ func (s *ContentTranslateService) GetPublic(ctx context.Context, targetType stri
 		LabelNames:         labelNames,
 		CategoryName:       categoryName,
 		AvailableLanguages: langs,
-		CanTrigger:         s.canUserTriggerPublic(ctx),
+		CanTrigger:         !snap.MetadataOnly && s.canUserTriggerPublic(ctx),
 	}, nil
 }
 
@@ -334,6 +391,9 @@ func (s *ContentTranslateService) TriggerPublic(ctx context.Context, targetType 
 	snap, svcerr := s.loadSnapshot(targetType, targetID, true)
 	if svcerr != nil {
 		return nil, svcerr
+	}
+	if snap.MetadataOnly {
+		return nil, errs.NewBadRequest("page_not_translatable")
 	}
 
 	// 已知原文语言与目标语言一致时直接短路，0 LLM 调用，同时跳过可能残留的同语言旧译文
@@ -438,7 +498,7 @@ func (s *ContentTranslateService) TriggerPublic(ctx context.Context, targetType 
 		}
 	}
 
-	res, svcerr := s.translateAndSave(lockCtx, cfg, snap, targetLang, userID)
+	res, svcerr := s.translateAndSave(lockCtx, cfg, snap, targetLang, userID, existing)
 	releaseOnce()
 	if svcerr != nil {
 		return nil, svcerr
@@ -452,10 +512,7 @@ func (s *ContentTranslateService) TriggerPublic(ctx context.Context, targetType 
 
 // ListForEdit 后台编辑器查看某文章 / 页面的全部语言译文与过期状态
 func (s *ContentTranslateService) ListForEdit(ctx context.Context, targetType string, targetID uint) (*dto.ContentTranslationListResp, *errs.ServiceError) {
-	if svcerr := NewEditSessionService().checkEditPermission(ctx, targetType, targetID); svcerr != nil {
-		return nil, svcerr
-	}
-	snap, svcerr := s.loadSnapshot(targetType, targetID, false)
+	snap, svcerr := s.editableSnapshot(ctx, targetType, targetID)
 	if svcerr != nil {
 		return nil, svcerr
 	}
@@ -475,7 +532,7 @@ func (s *ContentTranslateService) ListForEdit(ctx context.Context, targetType st
 		SourceLanguageManual: snap.LanguageManual,
 		SupportedLanguages:   slices.Clone(ContentTranslateLanguages),
 		Translations:         items,
-		AIAvailable:          s.aiReady(),
+		AIAvailable:          !snap.MetadataOnly && s.aiReady(),
 	}, nil
 }
 
@@ -487,6 +544,9 @@ func (s *ContentTranslateService) UpdateSourceLanguage(ctx context.Context, targ
 	snap, svcerr := s.loadSnapshot(targetType, targetID, false)
 	if svcerr != nil {
 		return "", false, svcerr
+	}
+	if snap.MetadataOnly {
+		return "", false, errs.NewBadRequest("page_not_translatable")
 	}
 	trimmed := strings.TrimSpace(rawLang)
 	var finalLang string
@@ -549,6 +609,9 @@ func (s *ContentTranslateService) GenerateForEdit(ctx context.Context, targetTyp
 	if svcerr != nil {
 		return nil, svcerr
 	}
+	if snap.MetadataOnly {
+		return nil, errs.NewBadRequest("page_not_translatable")
+	}
 
 	lockCtx, cancel := context.WithTimeout(ctx, contentTranslateTimeout)
 	defer cancel()
@@ -566,23 +629,21 @@ func (s *ContentTranslateService) GenerateForEdit(ctx context.Context, targetTyp
 	defer releaseOnce()
 
 	userID, _ := ctxutils.GetCurrentUserID(ctx)
-	if !force {
-		existing, err := repo.ContentTranslation.Get(lockCtx, targetType, targetID, targetLang)
-		if err != nil {
-			return nil, errs.Internal("failed_to_get_translation", err)
+	existing, err := repo.ContentTranslation.Get(lockCtx, targetType, targetID, targetLang)
+	if err != nil {
+		return nil, errs.Internal("failed_to_get_translation", err)
+	}
+	if !force && existing != nil && (existing.IsManual || existing.SourceHash == snap.SourceHash) {
+		releaseOnce()
+		d := s.toDto(existing, snap.SourceHash)
+		if targetType == constant.TargetTypePost {
+			s.ensurePostTaxonomyTranslations(lockCtx, cfg, snap.TargetID, targetLang, userID)
+			d.LabelNames, d.CategoryName = loadPostTaxonomyTranslations(lockCtx, snap.TargetID, targetLang)
 		}
-		if existing != nil && existing.SourceHash == snap.SourceHash {
-			releaseOnce()
-			d := s.toDto(existing, snap.SourceHash)
-			if targetType == constant.TargetTypePost {
-				s.ensurePostTaxonomyTranslations(lockCtx, cfg, snap.TargetID, targetLang, userID)
-				d.LabelNames, d.CategoryName = loadPostTaxonomyTranslations(lockCtx, snap.TargetID, targetLang)
-			}
-			return &d, nil
-		}
+		return &d, nil
 	}
 
-	res, svcerr := s.translateAndSave(lockCtx, cfg, snap, targetLang, userID)
+	res, svcerr := s.translateAndSave(lockCtx, cfg, snap, targetLang, userID, existing)
 	releaseOnce()
 	if svcerr != nil {
 		return nil, svcerr
@@ -599,7 +660,8 @@ func (s *ContentTranslateService) SaveManual(ctx context.Context, targetType str
 	if req == nil || req.ID == 0 {
 		return nil, errs.NewBadRequest("invalid_request_parameters")
 	}
-	if svcerr := NewEditSessionService().checkEditPermission(ctx, targetType, req.ID); svcerr != nil {
+	snap, svcerr := s.editableSnapshot(ctx, targetType, req.ID)
+	if svcerr != nil {
 		return nil, svcerr
 	}
 	targetLang := NormalizeContentTargetLang(req.TargetLang)
@@ -609,9 +671,14 @@ func (s *ContentTranslateService) SaveManual(ctx context.Context, targetType str
 	if utf8.RuneCountInString(req.Content) > contentTranslateMaxManualContent {
 		return nil, errs.NewBadRequest("content_too_long")
 	}
-	snap, svcerr := s.loadSnapshot(targetType, req.ID, false)
-	if svcerr != nil {
-		return nil, svcerr
+	if snap.MetadataOnly {
+		title, description := strings.TrimSpace(req.Title), strings.TrimSpace(req.Description)
+		if req.Content != "" || (title == "" && description == "") || (targetType == constant.TargetTypeLabel && description != "") {
+			return nil, errs.NewBadRequest("invalid_request_parameters")
+		}
+		if utf8.RuneCountInString(title) > taxonomyTranslateNameMaxLen || utf8.RuneCountInString(description) > taxonomyTranslateDescMaxLen {
+			return nil, errs.NewBadRequest("content_too_long")
+		}
 	}
 	sourceLang := normalizeLangCode(req.SourceLang)
 	safeContent, err := sanitizeTranslationHTML(req.Content)
@@ -629,7 +696,7 @@ func (s *ContentTranslateService) SaveManual(ctx context.Context, targetType str
 		Content:     safeContent,
 		IsManual:    true,
 	}
-	if err := repo.ContentTranslation.Upsert(ctx, row); err != nil {
+	if _, err := repo.ContentTranslation.Upsert(ctx, row, nil); err != nil {
 		return nil, errs.Internal("failed_to_save_translation", err)
 	}
 	touchContentTranslationCacheTag(targetType)
@@ -644,7 +711,7 @@ func (s *ContentTranslateService) SaveManual(ctx context.Context, targetType str
 
 // DeleteForEdit 后台编辑器删除某语言译文
 func (s *ContentTranslateService) DeleteForEdit(ctx context.Context, targetType string, targetID uint, rawLang string) *errs.ServiceError {
-	if svcerr := NewEditSessionService().checkEditPermission(ctx, targetType, targetID); svcerr != nil {
+	if _, svcerr := s.editableSnapshot(ctx, targetType, targetID); svcerr != nil {
 		return svcerr
 	}
 	targetLang := NormalizeContentTargetLang(rawLang)
@@ -664,6 +731,7 @@ func (s *ContentTranslateService) translateAndSave(
 	snap *contentSnapshot,
 	targetLang string,
 	userID uint,
+	previous *model.ContentTranslation,
 ) (*dto.ContentTranslationDto, *errs.ServiceError) {
 	// 解析 HTML 并提取可翻译的文本节点（跳过代码块、公式与自定义组件）
 	roots, textNodes, err := parseHTMLTranslatableNodes(snap.Content)
@@ -766,14 +834,17 @@ func (s *ContentTranslateService) translateAndSave(
 		Content:     outHTML,
 		IsManual:    false,
 	}
-	if err := repo.ContentTranslation.Upsert(ctx, row); err != nil {
+	written, err := repo.ContentTranslation.Upsert(ctx, row, previous)
+	if err != nil {
 		return nil, errs.Internal("failed_to_save_translation", err)
+	}
+	if !written {
+		return nil, errs.NewConflict("translation_conflict")
 	}
 	if sourceLang != "" {
 		rememberContentLanguage(snap.TargetType, snap.TargetID, sourceLang)
 	}
 	touchContentTranslationCacheTag(snap.TargetType)
-
 	saved, err := repo.ContentTranslation.Get(ctx, snap.TargetType, snap.TargetID, targetLang)
 	if err != nil || saved == nil {
 		d := s.toDto(row, snap.SourceHash)
@@ -1140,7 +1211,7 @@ func sanitizeTranslationHTML(fragment string) (string, error) {
 
 // ApplyPostListTranslations 按目标语言为公开文章列表批量叠加已缓存的译文（浅拷贝 DTO，不污染进程内共享缓存）
 func ApplyPostListTranslations(ctx context.Context, posts []*dto.PostDto, rawLang string) []*dto.PostDto {
-	if len(posts) == 0 || !tools.GetAIContentTranslationEnabled() {
+	if len(posts) == 0 {
 		return posts
 	}
 	targetLang := NormalizeContentTargetLang(rawLang)
@@ -1153,7 +1224,7 @@ func ApplyPostListTranslations(ctx context.Context, posts []*dto.PostDto, rawLan
 			ids = append(ids, p.ID)
 		}
 	}
-	transMap, err := repo.ContentTranslation.MapByTargets(ctx, constant.TargetTypePost, ids, targetLang)
+	transMap, err := repo.ContentTranslation.ForDisplay(tools.GetAIContentTranslationEnabled()).MapByTargets(ctx, constant.TargetTypePost, ids, targetLang)
 	if err != nil {
 		return ApplyPostTaxonomyTranslations(ctx, posts, targetLang)
 	}
@@ -1187,7 +1258,7 @@ func ApplyPostListTranslations(ctx context.Context, posts []*dto.PostDto, rawLan
 
 // ApplyPostNeighborsTranslations 按目标语言为上一篇、下一篇与相关推荐批量叠加译文（浅拷贝，不污染缓存）
 func ApplyPostNeighborsTranslations(ctx context.Context, resp *dto.PostNeighborsResp, rawLang string) *dto.PostNeighborsResp {
-	if resp == nil || !tools.GetAIContentTranslationEnabled() {
+	if resp == nil {
 		return resp
 	}
 	targetLang := NormalizeContentTargetLang(rawLang)
@@ -1206,7 +1277,7 @@ func ApplyPostNeighborsTranslations(ctx context.Context, resp *dto.PostNeighbors
 			ids = append(ids, r.ID)
 		}
 	}
-	transMap, err := repo.ContentTranslation.MapByTargets(ctx, constant.TargetTypePost, ids, targetLang)
+	transMap, err := repo.ContentTranslation.ForDisplay(tools.GetAIContentTranslationEnabled()).MapByTargets(ctx, constant.TargetTypePost, ids, targetLang)
 	if err != nil || len(transMap) == 0 {
 		return resp
 	}
@@ -1244,7 +1315,7 @@ func ApplyPostNeighborsTranslations(ctx context.Context, resp *dto.PostNeighbors
 
 // ApplyPostCardTranslations 按目标语言为正文「文章引用」卡片批量叠加译文
 func ApplyPostCardTranslations(ctx context.Context, cards []dto.PostCardDto, rawLang string) []dto.PostCardDto {
-	if len(cards) == 0 || !tools.GetAIContentTranslationEnabled() {
+	if len(cards) == 0 {
 		return cards
 	}
 	targetLang := NormalizeContentTargetLang(rawLang)
@@ -1257,7 +1328,7 @@ func ApplyPostCardTranslations(ctx context.Context, cards []dto.PostCardDto, raw
 			ids = append(ids, c.ID)
 		}
 	}
-	transMap, err := repo.ContentTranslation.MapByTargets(ctx, constant.TargetTypePost, ids, targetLang)
+	transMap, err := repo.ContentTranslation.ForDisplay(tools.GetAIContentTranslationEnabled()).MapByTargets(ctx, constant.TargetTypePost, ids, targetLang)
 	if err != nil || len(transMap) == 0 {
 		return cards
 	}
@@ -1278,7 +1349,7 @@ func ApplyPostCardTranslations(ctx context.Context, cards []dto.PostCardDto, raw
 
 // ApplyRandomPostSlotsTranslations 按目标语言为随机三槽漫游卡片与滚轮标题批量叠加译文
 func ApplyRandomPostSlotsTranslations(ctx context.Context, resp *dto.RandomPostSlotsResp, rawLang string) *dto.RandomPostSlotsResp {
-	if resp == nil || (len(resp.Picks) == 0 && len(resp.ReelIDs) == 0) || !tools.GetAIContentTranslationEnabled() {
+	if resp == nil || (len(resp.Picks) == 0 && len(resp.ReelIDs) == 0) {
 		return resp
 	}
 	targetLang := NormalizeContentTargetLang(rawLang)
@@ -1303,7 +1374,7 @@ func ApplyRandomPostSlotsTranslations(ctx context.Context, resp *dto.RandomPostS
 	for _, id := range resp.ReelIDs {
 		addID(id)
 	}
-	transMap, err := repo.ContentTranslation.MapByTargets(ctx, constant.TargetTypePost, ids, targetLang)
+	transMap, err := repo.ContentTranslation.ForDisplay(tools.GetAIContentTranslationEnabled()).MapByTargets(ctx, constant.TargetTypePost, ids, targetLang)
 	if err != nil || len(transMap) == 0 {
 		return resp
 	}
@@ -1332,21 +1403,33 @@ func ApplyRandomPostSlotsTranslations(ctx context.Context, resp *dto.RandomPostS
 
 // ApplyPageListTranslations 按目标语言为公开页面列表（含顶栏导航菜单）批量叠加译文
 func ApplyPageListTranslations(ctx context.Context, pages []*dto.PageDto, rawLang string) []*dto.PageDto {
-	if len(pages) == 0 || !tools.GetAIContentTranslationEnabled() {
+	if len(pages) == 0 {
 		return pages
 	}
 	targetLang := NormalizeContentTargetLang(rawLang)
 	if targetLang == "" {
 		return pages
 	}
-	ids := make([]uint, 0, len(pages))
+	ids := make(map[string][]uint)
 	for _, p := range pages {
-		if p != nil && p.ID > 0 {
-			ids = append(ids, p.ID)
+		if p == nil || p.ID == 0 {
+			continue
+		}
+		kind := constant.TargetTypePage
+		if model.NormalizePageKind(p.Kind) != model.PageKindContent {
+			kind = constant.TargetTypePageMeta
+		}
+		ids[kind] = append(ids[kind], p.ID)
+	}
+	reader := repo.ContentTranslation.ForDisplay(tools.GetAIContentTranslationEnabled())
+	transMap := make(map[uint]model.ContentTranslation)
+	for kind, group := range ids {
+		rows, err := reader.MapByTargets(ctx, kind, group, targetLang)
+		if err == nil {
+			maps.Copy(transMap, rows)
 		}
 	}
-	transMap, err := repo.ContentTranslation.MapByTargets(ctx, constant.TargetTypePage, ids, targetLang)
-	if err != nil || len(transMap) == 0 {
+	if len(transMap) == 0 {
 		return pages
 	}
 	out := make([]*dto.PageDto, len(pages))
@@ -1355,13 +1438,14 @@ func ApplyPageListTranslations(ctx context.Context, pages []*dto.PageDto, rawLan
 			continue
 		}
 		tr, ok := transMap[p.ID]
-		if !ok || (p.Language != "" && p.Language == targetLang) {
+		if !ok || (model.NormalizePageKind(p.Kind) == model.PageKindContent && p.Language == targetLang) {
 			out[i] = p
 			continue
 		}
 		cp := *p
 		if tr.Title != "" {
 			cp.Title = tr.Title
+			cp.TitleTranslated = true
 		}
 		if tr.Description != "" {
 			cp.Description = tr.Description
