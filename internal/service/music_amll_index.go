@@ -74,10 +74,10 @@ type amllVariantRecord struct {
 
 // amllIndexSnapshot 内存与共享状态中的紧凑索引快照：按网易云 ID、QQ mid 与文件名索引全部 raw-lyrics 投稿
 type amllIndexSnapshot struct {
-	Commit string                         `json:"c"`
 	ByNCM  map[string][]amllVariantRecord `json:"n"`
 	ByQQ   map[string][]amllVariantRecord `json:"q"`
 	ByFile map[string]amllVariantRecord   `json:"-"`
+	Commit string                         `json:"c"`
 }
 
 func (s *amllIndexSnapshot) buildFileLookup() {
