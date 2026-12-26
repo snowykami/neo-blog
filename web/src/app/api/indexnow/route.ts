@@ -3,6 +3,7 @@ import process from 'node:process'
 import { connection } from 'next/server'
 
 const INDEXNOW_KEY_RE = /^[a-z0-9-]{8,128}$/i
+const INDEXNOW_KEY_PATH_RE = /^\/([a-z0-9-]{8,128})\.txt$/i
 const INDEXNOW_FETCH_TIMEOUT_MS = 2500
 
 function resolveBackendOrigin(): string {
@@ -14,7 +15,10 @@ function resolveBackendOrigin(): string {
 
 export async function GET(request: NextRequest) {
   await connection()
-  const key = request.nextUrl.searchParams.get('key')?.trim() ?? ''
+  // standalone rewrite 的请求 URL 可能仍为原始路径，目标 query 不一定出现在 NextRequest 中。
+  // 根路径文件名优先，避免查询参数让错误文件名通过其他有效 key 的验证。
+  const key = INDEXNOW_KEY_PATH_RE.exec(request.nextUrl.pathname)?.[1]
+    ?? request.nextUrl.searchParams.get('key')?.trim() ?? ''
   if (!INDEXNOW_KEY_RE.test(key)) {
     return new Response('Not Found', {
       status: 404,
