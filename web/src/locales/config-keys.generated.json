@@ -423,6 +423,8 @@
     "section_weather_desc",
     "seo_allow_indexing",
     "seo_allow_indexing_desc",
+    "seo_alternate_names",
+    "seo_alternate_names_desc",
     "seo_baidu_verification",
     "seo_baidu_verification_desc",
     "seo_bing_verification",

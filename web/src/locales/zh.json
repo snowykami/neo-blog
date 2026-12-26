@@ -1409,6 +1409,8 @@
       "section_seo_verification_desc": "填写各搜索引擎站长平台的 HTML 标签验证码（仅填 content 值，无需粘贴完整 meta 标签），留空不输出",
       "section_seo_indexing": "抓取与索引策略",
       "section_seo_indexing_desc": "管理全站索引开关、多语言重复内容收敛策略、站点地图（sitemap.xml）与 robots.txt 自定义规则",
+      "seo_alternate_names": "站点别名（alternateName）",
+      "seo_alternate_names_desc": "同一网站的其他常用名称，每项填写一个，例如 Snowykami Blog；仅用于首页 WebSite 结构化数据，不修改主站名或多语言索引策略，留空不输出",
       "seo_home_title": "首页 SEO 标题",
       "seo_home_title_desc": "首页完整的网页标题（title）文本；留空时默认继承站点名称（若填有站长签名则组合为「站点名 - 签名」），避免弱语义的「首页 - 站点名」",
       "seo_home_description": "首页 SEO 描述",

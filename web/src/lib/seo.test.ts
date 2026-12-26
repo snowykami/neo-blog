@@ -80,6 +80,7 @@ describe('seo helpers', () => {
       ...fallbackSiteInfo,
       baseUrl: 'https://blog.sfkm.me/',
       metadata: { ...fallbackSiteInfo.metadata, name: 'Snowykami\'s Blog', icon: '/icon.png' },
+      seo: { ...fallbackSiteInfo.seo, alternateNames: ['Snowykami 空间站'] },
       owner: {
         ...fallbackSiteInfo.owner,
         name: 'Snowykami 空间站',
@@ -118,6 +119,23 @@ describe('seo helpers', () => {
     expect(invalidBaseLd.potentialAction).toBeUndefined()
     expect((invalidBaseLd.author as Record<string, unknown>).url).toBeUndefined()
     expect((invalidBaseLd.publisher as Record<string, unknown>).logo).toBeUndefined()
+  })
+
+  it('normalizes site aliases without changing the primary name or locale indexing policy', () => {
+    const site = {
+      ...fallbackSiteInfo,
+      metadata: { ...fallbackSiteInfo.metadata, name: 'Snowykami 的空间站' },
+      seo: {
+        ...fallbackSiteInfo.seo,
+        alternateNames: [' Snowykami Blog ', 'snowykami blog', '', 'Snowykami 的空间站', 'Snowykami\'s Blog'],
+      },
+    }
+    const ld = buildHomeJsonLd(site)
+    expect(ld.name).toBe('Snowykami 的空间站')
+    expect(ld.alternateName).toEqual(['Snowykami Blog', 'Snowykami\'s Blog'])
+    expect(buildSeoRobots('en', site)).toEqual(expect.objectContaining({ index: false }))
+    expect(buildHomeJsonLd({ ...site, seo: { ...site.seo, alternateNames: [] } }).alternateName).toBeUndefined()
+    expect(buildHomeJsonLd({ ...site, seo: undefined }).alternateName).toBeUndefined()
   })
 
   it('builds verification meta object for Google, Bing, and Baidu', () => {

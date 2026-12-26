@@ -101,6 +101,7 @@ var sections = []*Section{
 
 	// ---- SEO 与订阅 ----
 	{Tab: "seo", Key: "seo_meta", Title: "section_seo_meta", Description: "section_seo_meta_desc", Items: []*Item{
+		{Key: "seo_alternate_names", Type: TypeStringList, Label: "seo_alternate_names", Description: "seo_alternate_names_desc", Placeholder: "Snowykami Blog", Default: []string{}, siteInfoPath: path("seo.alternate_names")},
 		{Key: "seo_home_title", Type: TypeString, Label: "seo_home_title", Description: "seo_home_title_desc", PlaceholderKey: "seo_inherit_site_placeholder", Default: "", siteInfoPath: path("seo.home_title")},
 		{Key: "seo_twitter_handle", Type: TypeString, Label: "seo_twitter_handle", Description: "seo_twitter_handle_desc", Placeholder: "@username", Default: "", siteInfoPath: path("seo.twitter_handle")},
 		{Key: "seo_twitter_card", Type: TypeEnum, Label: "seo_twitter_card", Description: "seo_twitter_card_desc", Options: options([]string{"summary_large_image", "summary"}, "seo_twitter_card_"), Default: "summary_large_image", siteInfoPath: path("seo.twitter_card")},

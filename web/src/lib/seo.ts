@@ -107,9 +107,9 @@ export function buildHomeJsonLd(
     seenAlt.add(key)
     alternateNames.push(trimmed)
   }
-  // 仅输出品牌/站长别名，不把裸域名放进 alternateName（避免 Google Site Names 回退采纳域名）
-  if (ownerName)
-    pushAlt(ownerName)
+  // 网站别名独立于站长姓名；不改变主站名，也不影响语言页面的索引策略。
+  for (const name of siteInfo?.seo?.alternateNames ?? [])
+    pushAlt(name)
 
   const sameAs: string[] = []
   const seenSameAs = new Set<string>()

@@ -53,6 +53,7 @@ func (s *MiscService) GetSiteInfo() map[string]any {
 	}
 	// SEO 配置写入综合总开关后的实际生效值（关闭全站索引时 sitemap_enabled 同步为 false）
 	info["seo"] = dto.SEOSettingsDto{
+		AlternateNames:     config.Strings("seo_alternate_names"),
 		HomeTitle:          config.String("seo_home_title"),
 		HomeDescription:    config.String("seo_home_description"),
 		OgImage:            config.String("seo_og_image"),

@@ -107,6 +107,7 @@ export type SeoLocaleIndexMode = 'canonical_default' | 'noindex_follow' | 'indep
  * 全站 SEO 与订阅配置（后台「全局配置 → SEO」配置，留空项自动继承站点基础配置）
  */
 export interface SeoSettings {
+  alternateNames?: string[]
   homeTitle?: string
   homeDescription?: string
   ogImage?: string
@@ -286,6 +287,7 @@ export const fallbackSiteInfo: SiteInfo = {
     like: true,
   },
   seo: {
+    alternateNames: [],
     homeTitle: '',
     homeDescription: '',
     ogImage: '',

@@ -1409,6 +1409,8 @@
       "section_seo_verification_desc": "Enter verification tokens from search engine webmaster portals (token value only, without the full meta tag). Leave blank to omit",
       "section_seo_indexing": "Crawling & Indexing Policy",
       "section_seo_indexing_desc": "Control global search indexing, multi-locale duplicate consolidation, sitemap.xml generation, and custom robots.txt rules",
+      "seo_alternate_names": "Site alternate names (alternateName)",
+      "seo_alternate_names_desc": "Other names for the same website, one per entry, such as Snowykami Blog. Used only in homepage WebSite structured data; does not change the primary name or language indexing policy. Leave empty to omit.",
       "seo_home_title": "Homepage SEO title",
       "seo_home_title_desc": "Full document title for the homepage. Leave blank to inherit the site name (combined with owner motto if set) instead of a generic \"Home - Site Name\"",
       "seo_home_description": "Homepage SEO description",

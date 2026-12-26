@@ -1409,6 +1409,8 @@
       "section_seo_verification_desc": "各検索エンジンのウェブマスターツールで確認用の content 値のみを入力します（meta タグ全体は不要）。空欄の場合は出力しません",
       "section_seo_indexing": "クロール・インデックス方針",
       "section_seo_indexing_desc": "サイト全体のインデックス許可、多言語ページの重複正規化、sitemap.xml 生成、および robots.txt の追加ルールを管理します",
+      "seo_alternate_names": "サイト別名（alternateName）",
+      "seo_alternate_names_desc": "同じサイトの別名を1項目ずつ入力します（例：Snowykami Blog）。ホームの WebSite 構造化データにのみ使用し、主サイト名や言語別のインデックス設定は変更しません。空欄の場合は出力しません。",
       "seo_home_title": "ホーム SEO タイトル",
       "seo_home_title_desc": "トップページの title 全文。空欄の場合はサイト名（一言設定時は「サイト名 - 一言」）を継承し、「ホーム - サイト名」のような弱いタイトルを避けます",
       "seo_home_description": "ホーム SEO 説明文",

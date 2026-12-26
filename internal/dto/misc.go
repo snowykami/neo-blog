@@ -172,20 +172,21 @@ type MeilisearchIndexStatDto struct {
 
 // SEOSettingsDto 前台站点信息中的 SEO 与订阅配置快照（与后台全局配置 SEO 页签一一对应）
 type SEOSettingsDto struct {
-	HomeTitle          string `json:"home_title"`
-	HomeDescription    string `json:"home_description"`
-	OgImage            string `json:"og_image"`
-	TwitterHandle      string `json:"twitter_handle"`
-	TwitterCard        string `json:"twitter_card"` // summary_large_image | summary
-	GoogleVerification string `json:"google_verification"`
-	BingVerification   string `json:"bing_verification"`
-	BaiduVerification  string `json:"baidu_verification"`
-	RobotsExtraRules   string `json:"robots_extra_rules"`
-	SitemapLocaleMode  string `json:"sitemap_locale_mode"` // default_only | all_locales
-	LocaleIndexMode    string `json:"locale_index_mode"`   // canonical_default | noindex_follow | independent
-	AllowIndexing      bool   `json:"allow_indexing"`
-	SitemapEnabled     bool   `json:"sitemap_enabled"`
-	RssEnabled         bool   `json:"rss_enabled"`
+	AlternateNames     []string `json:"alternate_names"`
+	HomeTitle          string   `json:"home_title"`
+	HomeDescription    string   `json:"home_description"`
+	OgImage            string   `json:"og_image"`
+	TwitterHandle      string   `json:"twitter_handle"`
+	TwitterCard        string   `json:"twitter_card"` // summary_large_image | summary
+	GoogleVerification string   `json:"google_verification"`
+	BingVerification   string   `json:"bing_verification"`
+	BaiduVerification  string   `json:"baidu_verification"`
+	RobotsExtraRules   string   `json:"robots_extra_rules"`
+	SitemapLocaleMode  string   `json:"sitemap_locale_mode"` // default_only | all_locales
+	LocaleIndexMode    string   `json:"locale_index_mode"`   // canonical_default | noindex_follow | independent
+	AllowIndexing      bool     `json:"allow_indexing"`
+	SitemapEnabled     bool     `json:"sitemap_enabled"`
+	RssEnabled         bool     `json:"rss_enabled"`
 }
 
 // RssPostItemDto RSS 订阅源单篇文章条目

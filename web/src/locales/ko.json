@@ -1409,6 +1409,8 @@
       "section_seo_verification_desc": "각 검색 엔진 웹마스터 도구의 HTML 태그 인증 코드(content 값만 입력)를 설정합니다. 비워 두면 출력하지 않습니다",
       "section_seo_indexing": "크롤링 및 색인 정책",
       "section_seo_indexing_desc": "전체 사이트 색인 허용 여부, 다국어 중복 콘텐츠 통합 정책, sitemap.xml 및 robots.txt 사용자 정의 규칙을 관리합니다",
+      "seo_alternate_names": "사이트 별칭 (alternateName)",
+      "seo_alternate_names_desc": "같은 웹사이트의 다른 이름을 항목별로 입력하세요(예: Snowykami Blog). 홈페이지 WebSite 구조화 데이터에만 사용하며 기본 사이트 이름이나 언어별 색인 정책은 변경하지 않습니다. 비워 두면 출력하지 않습니다.",
       "seo_home_title": "홈페이지 SEO 제목",
       "seo_home_title_desc": "홈페이지의 전체 title 텍스트입니다. 비워 두면 사이트 이름(한줄 소개가 있으면 함께 조합)을 상속하여 \"홈 - 사이트명\" 같은 약한 제목을 방지합니다",
       "seo_home_description": "홈페이지 SEO 설명",

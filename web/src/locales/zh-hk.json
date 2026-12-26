@@ -1409,6 +1409,8 @@
       "section_seo_verification_desc": "填寫各搜尋引擎站長平台的 HTML 標籤驗證碼（僅填 content 值，無需貼上完整 meta 標籤），留空不輸出",
       "section_seo_indexing": "檢索與索引策略",
       "section_seo_indexing_desc": "管理全站索引開關、多語言重複內容收斂策略、網站地圖（sitemap.xml）與 robots.txt 自訂規則",
+      "seo_alternate_names": "網站別名（alternateName）",
+      "seo_alternate_names_desc": "同一網站的其他常用名稱，每項填寫一個，例如 Snowykami Blog；僅用於首頁 WebSite 結構化資料，不修改主站名或多語言索引策略，留空不輸出",
       "seo_home_title": "首頁 SEO 標題",
       "seo_home_title_desc": "首頁完整的網頁標題（title）文字；留空時預設繼承網站名稱（若填有站長簽名則組合為「網站名 - 簽名」），避免弱語意的「首頁 - 網站名」",
       "seo_home_description": "首頁 SEO 描述",
