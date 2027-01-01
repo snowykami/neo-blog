@@ -8,8 +8,6 @@ import { BUILTIN_THEME_MAP } from './index'
  *
  * 背景：节日主题按日期自动触发，一年只有几天能看到效果，改配色时几乎没法验证。
  * 所以给管理员留一个「强制指定当前主题」的开关，把选择存进 cookie（按站点路径共享，打开任何页面都生效）：
- * - 只在客户端应用（ThemeProvider 挂载后按 cookie 覆盖布局按日期算出的主题）：服务端读这个 cookie 会让根布局依赖它；
- *   代价是预览时会先闪一下日期主题，仅调试场景，可以接受；
  * - 只在当前登录用户是管理员时生效（见 canPreviewTheme）：普通用户、访客手写了 cookie 也不会被应用。
  *   这只是界面层面的限制——预览本来就只改本浏览器的外观，不涉及任何数据或权限，所以不需要后端再判一次；
  * - 与「节日主题开关」（localStorage 的 theme-pack）互相独立：预览只决定「用哪一个主题」，
@@ -72,7 +70,7 @@ export function canPreviewTheme(user?: Pick<User, 'role'> | null): boolean {
  * - 当前用户不是管理员（见 canPreviewTheme）→ 忽略 cookie，用传入的主题
  * - 'never' → 不套节日主题
  * - 具体主题 id → 用它
- * - 自动 / 未设置 → 用传入的（布局按日期算出的）主题
+ * - 自动 / 未设置 → 用传入的（按日期算出的）主题
  */
 export function resolvePreviewThemeClient(fallback: ThemeDefinition | null, user?: Pick<User, 'role'> | null): { theme: ThemeDefinition | null, override: boolean } {
   if (!canPreviewTheme(user))

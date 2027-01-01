@@ -3,11 +3,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
+let authLoading = false
 let mockActiveTheme: ThemeDefinition | null = null
-const loadEffectStyles = vi.fn()
 
 vi.mock('@/contexts/auth-context', () => ({
-  useAuth: () => ({ user: null }),
+  useAuth: () => ({ user: { role: 'admin' }, loading: authLoading }),
+}))
+
+vi.mock('@/contexts/site-info-context', () => ({
+  useSiteInfo: () => ({ siteInfo: { sceneParticles: { mode: 'rain' } } }),
+}))
+vi.mock('@/lib/visitor-weather', () => ({ readCachedVisitorWeather: () => null }))
+vi.mock('next-intl', () => ({
+  useLocale: () => 'zh-CN',
+  useTranslations: (scope: string) => Object.assign(
+    (key: string, args?: { name: string }) => `${scope}.${key} ${args?.name ?? ''}`,
+    { has: () => true },
+  ),
 }))
 
 vi.mock('@/themes', async (importOriginal) => {
@@ -18,25 +30,12 @@ vi.mock('@/themes', async (importOriginal) => {
   }
 })
 
-function makeTheme(effect?: ThemeDefinition['effect']): ThemeDefinition {
-  return {
-    id: effect ? `theme-${effect}` : 'theme-plain',
-    tokens: { hue: 340 },
-    ...(effect ? { effect } : {}),
-  }
-}
-
-describe('theme-context 动效样式按需加载', () => {
+describe('节日与用户外观相互独立', () => {
   let host: HTMLDivElement
   let unmountCurrent: (() => void) | null = null
 
   beforeEach(() => {
-    vi.resetModules()
-    loadEffectStyles.mockClear()
-    vi.doMock('@/themes/effect-styles', () => {
-      loadEffectStyles()
-      return {}
-    })
+    authLoading = false
     mockActiveTheme = null
     localStorage.clear()
     document.cookie = ''
@@ -55,7 +54,7 @@ describe('theme-context 动效样式按需加载', () => {
     host.remove()
   })
 
-  async function mountProvider(initialTheme: ThemeDefinition | null) {
+  async function mountProvider() {
     if (unmountCurrent) {
       unmountCurrent()
       unmountCurrent = null
@@ -79,7 +78,6 @@ describe('theme-context 动效样式按需加载', () => {
     await React.act(async () => {
       root.render(
         React.createElement(ThemeProvider, {
-          theme: initialTheme,
           children: React.createElement(Probe),
         }),
       )
@@ -91,70 +89,82 @@ describe('theme-context 动效样式按需加载', () => {
     }
   }
 
-  it('无主题或未配置 effect 时不加载动效样式', async () => {
-    await mountProvider(null)
-    expect(loadEffectStyles).not.toHaveBeenCalled()
-
-    vi.resetModules()
-    vi.doMock('@/themes/effect-styles', () => {
-      loadEffectStyles()
-      return {}
-    })
-    mockActiveTheme = makeTheme(undefined)
-    await mountProvider(mockActiveTheme)
-    expect(loadEffectStyles).not.toHaveBeenCalled()
+  it('登录确认前不展示常驻雨，确认圣诞后直接展示雪，关闭节日才恢复雨', async () => {
+    const React = await import('react')
+    const { createRoot } = await import('react-dom/client')
+    const { ThemeProvider, useTheme } = await import('./theme-context')
+    const { SceneParticlesProvider, useSceneParticles } = await import('./scene-particles-context')
+    const { BUILTIN_THEME_MAP } = await import('@/themes')
+    mockActiveTheme = BUILTIN_THEME_MAP.get('christmas')!
+    authLoading = true
+    const history: Array<string | null> = []
+    let toggle: ReturnType<typeof useTheme>['setEnabled']
+    function Probe() {
+      toggle = useTheme().setEnabled
+      history.push(useSceneParticles().kind)
+      return null
+    }
+    const root = createRoot(host)
+    unmountCurrent = () => React.act(() => root.unmount())
+    const render = () => root.render(React.createElement(ThemeProvider, {
+      children: React.createElement(SceneParticlesProvider, { children: React.createElement(Probe) }),
+    }))
+    await React.act(render)
+    expect(history.at(-1)).toBeNull()
+    authLoading = false
+    await React.act(render)
+    expect(history).not.toContain('rain')
+    expect(history.at(-1)).toBe('snow')
+    await React.act(() => toggle(false))
+    expect(history.at(-1)).toBe('rain')
   })
 
-  it('用户关闭主题偏好时首屏不加载动效样式，重新开启后按需加载', async () => {
-    const stars = makeTheme('stars')
-    mockActiveTheme = stars
+  it('后台可预览仅有问候的教师节，清明保持静默', async () => {
+    const React = await import('react')
+    const { createRoot } = await import('react-dom/client')
+    const { ThemeProvider } = await import('./theme-context')
+    const { ThemePackPreviewField } = await import('@/components/console/theme-pack-preview')
+    const { writePreviewCookie } = await import('@/themes/preview')
+    const root = createRoot(host)
+    unmountCurrent = () => React.act(() => root.unmount())
+    for (const id of ['teachers-day', 'qingming']) {
+      writePreviewCookie(id)
+      await React.act(() => root.render(React.createElement(ThemeProvider, {
+        key: id,
+        children: React.createElement(ThemePackPreviewField),
+      })))
+      if (id === 'teachers-day')
+        expect(host.textContent).toContain('TopbarIsland.holiday ThemePack.names.teachers-day')
+      else
+        expect(host.textContent).not.toContain('TopbarIsland.holiday')
+    }
+    writePreviewCookie(null)
+  })
+
+  it('跨年、管理员预览和节日开关都不改根节点外观', async () => {
+    const { BUILTIN_THEME_MAP } = await import('@/themes')
+    const { writePreviewCookie } = await import('@/themes/preview')
+    mockActiveTheme = BUILTIN_THEME_MAP.get('new-year')!
+    const root = document.documentElement
+    root.className = 'h-full dark'
+    root.style.colorScheme = 'dark'
+    root.dataset.userColor = 'violet'
     localStorage.setItem('theme-pack', 'off')
-
-    const { act, getApi } = await mountProvider(stars)
-    expect(loadEffectStyles).not.toHaveBeenCalled()
+    const { act, getApi } = await mountProvider()
     expect(getApi().enabled).toBe(false)
-    expect(document.documentElement.getAttribute('data-theme-effect')).toBeNull()
-
-    await act(async () => {
-      getApi().setEnabled(true)
-    })
-    await vi.dynamicImportSettled()
-    expect(loadEffectStyles).toHaveBeenCalledTimes(1)
+    await act(async () => getApi().setEnabled(true))
     expect(getApi().enabled).toBe(true)
-    expect(document.documentElement.getAttribute('data-theme-effect')).toBe('stars')
-  })
-
-  it('refreshTheme 切换主题时派发 theme-pack-change 同步明暗模式', async () => {
-    const onPackChange = vi.fn()
-    window.addEventListener('theme-pack-change', onPackChange)
-    mockActiveTheme = {
-      id: 'halloween',
-      tokens: { hue: 45 },
-      mode: 'dark',
-    }
-    try {
-      await mountProvider(null)
-      expect(onPackChange).toHaveBeenCalled()
-      expect(document.documentElement.getAttribute('data-theme-mode')).toBe('dark')
-    }
-    finally {
-      window.removeEventListener('theme-pack-change', onPackChange)
-    }
-  })
-
-  it('启用带 effect 的主题时自动加载动效样式且幂等不重复触发', async () => {
-    const flicker = makeTheme('flicker')
-    mockActiveTheme = flicker
-
-    const { act, getApi } = await mountProvider(flicker)
-    expect(loadEffectStyles).toHaveBeenCalledTimes(1)
-    expect(document.documentElement.getAttribute('data-theme-effect')).toBe('flicker')
-
-    await act(async () => {
-      getApi().refreshTheme()
-      getApi().setEnabled(true)
-    })
-    await vi.dynamicImportSettled()
-    expect(loadEffectStyles).toHaveBeenCalledTimes(1)
+    expect(getApi().theme?.id).toBe('new-year')
+    writePreviewCookie('never')
+    await act(async () => getApi().refreshTheme())
+    expect(getApi().theme).toBeNull()
+    writePreviewCookie('christmas')
+    await act(async () => getApi().refreshTheme())
+    expect(getApi().theme?.particle).toBe('snow')
+    writePreviewCookie(null)
+    expect(root.className).toBe('h-full dark')
+    expect(root.style.colorScheme).toBe('dark')
+    expect(root.dataset.userColor).toBe('violet')
+    expect(root.hasAttribute('data-theme')).toBe(false)
   })
 })

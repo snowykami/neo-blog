@@ -31,7 +31,7 @@ export function MainShell({
   return (
     // 交互动效遵循系统「减少动态效果」设置
     <MotionConfig reducedMotion="user">
-      {/* 全站背景层：底色 / 背景图 / 节日装饰；内容区压在其上（z-10），因此永不遮挡点击 */}
+      {/* 全站背景层：底色 / 背景图 / 蒙版；内容区压在其上（z-10），因此永不遮挡点击 */}
       <PageBackgroundProvider>
         <PageBackground />
         <div className="relative z-10 flex min-h-screen flex-col">

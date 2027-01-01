@@ -1068,7 +1068,7 @@
       "page_background_enabled": "启用自定义背景",
       "page_background_enabled_desc": "关闭时使用纯色背景（主题色派生的底色）",
       "page_background_decorations": "显示节日装饰",
-      "page_background_decorations_desc": "节日期间在正文两侧留白处显示插画；窄屏（<1536px）自动隐藏",
+      "page_background_decorations_desc": "在首页动态风景中显示节日细节，例如中秋满月和新春灯笼。",
       "page_background_image": "背景图",
       "page_background_image_desc": "填了就铺满博客的非内容区（内容卡片浮在其上），清空即回到纯色背景",
       "page_background_blur": "高斯模糊",
@@ -4817,7 +4817,6 @@
     "title": "节日主题",
     "enable": "开启节日主题",
     "disable": "关闭节日主题",
-    "color_override_hint": "节日主题生效中，关闭后切换自定义配色",
     "names": {
       "spring-festival": "春节",
       "lantern-festival": "元宵节",
@@ -4833,7 +4832,6 @@
       "childrens-day": "儿童节",
       "national-day": "国庆节",
       "teachers-day": "教师节",
-      "double-eleven": "双十一",
       "programmers-day": "程序员节"
     }
   },

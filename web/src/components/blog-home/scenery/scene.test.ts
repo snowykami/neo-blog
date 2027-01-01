@@ -30,6 +30,17 @@ it('only renders allowlisted primitives and keeps labels out of markup', () => {
   expect(svg).toContain('transform="translate(-295.5 0)" data-motion=')
   expect(svg).not.toMatch(/<script|<animate|NaN/)
   expect(renderStaticScene('{}')).toBeNull()
+
+  // 共享的 SVG 资源不带用户节日状态，夜景和桥梁只提供默认隐藏的细节。
+  expect(svg).not.toContain('data-holiday=')
+  const night = renderStaticScene(JSON.stringify({
+    ...data,
+    times: [{ ...data.times[0], night: true }],
+    layers: [sky, { type: 'viaduct', x: 0, y: 0 }],
+  }))
+  for (const detail of ['new-year', 'mid-autumn', 'lantern'])
+    expect(night).toContain(`data-holiday="${detail}" display="none"`)
+
   const url = sceneUrl({ scene: source })
   expect(url).not.toContain('script')
   expect(sceneUrl({ scene: source, height: 'immersive' })).not.toBe(url)

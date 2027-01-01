@@ -1068,7 +1068,7 @@
       "page_background_enabled": "カスタム背景を有効にする",
       "page_background_enabled_desc": "オフの場合はテーマ色から生成した単色背景を使用します",
       "page_background_decorations": "季節の装飾を表示",
-      "page_background_decorations_desc": "季節期間中に本文両側の余白へイラストを表示します。1536px 未満では非表示",
+      "page_background_decorations_desc": "ホームの風景に中秋の満月や春節の提灯など、季節の演出を加えます。",
       "page_background_image": "背景画像",
       "page_background_image_desc": "設定するとコンテンツカードの背後（非コンテンツ領域）を覆います。空にすると単色背景に戻ります",
       "page_background_blur": "ガウスぼかし",
@@ -4817,7 +4817,6 @@
     "title": "季節テーマ",
     "enable": "季節テーマを有効にする",
     "disable": "季節テーマを無効にする",
-    "color_override_hint": "祝日テーマが有効です。カスタム配色を使うにはオフにしてください",
     "names": {
       "spring-festival": "春節",
       "lantern-festival": "元宵節",
@@ -4833,7 +4832,6 @@
       "childrens-day": "こどもの日",
       "national-day": "国慶節",
       "teachers-day": "教師の日",
-      "double-eleven": "ダブルイレブン",
       "programmers-day": "プログラマーの日"
     }
   },

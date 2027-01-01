@@ -1068,7 +1068,7 @@
       "page_background_enabled": "사용자 지정 배경 사용",
       "page_background_enabled_desc": "끄면 테마 색상에서 파생된 단색 배경을 사용합니다",
       "page_background_decorations": "시즌 장식 표시",
-      "page_background_decorations_desc": "시즌 기간에 본문 양옆 여백에 일러스트를 표시합니다. 1536px 미만에서는 숨김",
+      "page_background_decorations_desc": "홈 화면의 풍경에 한가위 보름달이나 설날 등불 같은 계절 장식을 표시합니다.",
       "page_background_image": "배경 이미지",
       "page_background_image_desc": "설정하면 콘텐츠 카드 뒤(비콘텐츠 영역)를 채웁니다. 비우면 단색 배경으로 돌아갑니다",
       "page_background_blur": "가우시안 블러",
@@ -4817,7 +4817,6 @@
     "title": "시즌 테마",
     "enable": "시즌 테마 켜기",
     "disable": "시즌 테마 끄기",
-    "color_override_hint": "기념일 테마가 적용 중입니다. 끄면 사용자 지정 색상이 반영됩니다",
     "names": {
       "spring-festival": "설날",
       "lantern-festival": "정월 대보름",
@@ -4833,7 +4832,6 @@
       "childrens-day": "어린이날",
       "national-day": "국경절",
       "teachers-day": "스승의 날",
-      "double-eleven": "광군제",
       "programmers-day": "프로그래머의 날"
     }
   },

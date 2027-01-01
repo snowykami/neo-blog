@@ -2,8 +2,10 @@
 
 import type { Scene } from './scene'
 import type { HomeHeroSettings } from '@/utils/common/siteinfo'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useDevice } from '@/contexts/device-context'
+import { usePageBackground } from '@/contexts/page-background-context'
+import { useTheme } from '@/contexts/theme-context'
 import { enhance } from './enhance'
 import { boundaries, periodIndex, scenePeriod } from './period'
 import { sceneUrl } from './resource'
@@ -13,7 +15,9 @@ export default function SceneObject({ hero, onError }: { hero: HomeHeroSettings,
   const source = hero.scene || ''
   const { mode, isDark } = useDevice()
   const [hour, setHour] = useState<number>()
-  // SSR 和首次水合共用后台默认时段，随后依据实际配色和本地晨昏时段切换。
+  const { theme, enabled } = useTheme()
+  const { background } = usePageBackground()
+  const holiday = enabled && background.decorations ? theme?.id : undefined
   const scene = useMemo(() => {
     try {
       return JSON.parse(source) as Scene
@@ -25,9 +29,10 @@ export default function SceneObject({ hero, onError }: { hero: HomeHeroSettings,
   const index = hour !== undefined && Array.isArray(scene?.times)
     ? periodIndex(scene.times, scenePeriod(mode, hour, isDark), isDark)
     : -1
-  const url = sceneUrl(hero, index < 0 || index === scene?.time ? undefined : index)
+  // 在首个布局阶段与 DeviceProvider 一起确定时段，避免先下载、显示错误的默认场景。
+  const url = hour === undefined ? null : sceneUrl(hero, index < 0 || index === scene?.time ? undefined : index)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     let timer: number | undefined
     function sync() {
       window.clearTimeout(timer)
@@ -63,7 +68,7 @@ export default function SceneObject({ hero, onError }: { hero: HomeHeroSettings,
       const doc = host.contentDocument
       const svg = doc?.querySelector<SVGSVGElement>('svg[data-focus]')
       if (!svg) {
-        // 水合前失败时浏览器已显示 object 后备内容，仍在请求时不能提前判错。
+        // 加载失败时浏览器已显示 object 后备内容，仍在请求时不能提前判错。
         const completed = doc?.readyState === 'complete' && doc.URL !== 'about:blank'
         if (event || completed || host.firstElementChild?.getClientRects().length)
           onError(source)
@@ -72,7 +77,7 @@ export default function SceneObject({ hero, onError }: { hero: HomeHeroSettings,
       dispose?.()
       dispose = enhance(host, svg)
     }
-    // 静态资源可能在 React 水合以前已经加载完毕。
+    // 命中浏览器缓存时资源可能已经就绪。
     host.addEventListener('load', attach)
     attach()
     return () => {
@@ -80,6 +85,39 @@ export default function SceneObject({ hero, onError }: { hero: HomeHeroSettings,
       dispose?.()
     }
   }, [url, source, onError])
+
+  // 只切换 SVG 内的细节，不重载场景，也不打断列车动画。
+  useEffect(() => {
+    const host = ref.current
+    if (!host)
+      return
+    const detail = holiday === 'spring-festival' || holiday === 'lantern-festival' ? 'lantern' : holiday
+    let burst: Animation | undefined
+    const sync = () => {
+      burst?.cancel()
+      host.contentDocument?.querySelectorAll<SVGGElement>('[data-holiday]').forEach((node) => {
+        const show = node.dataset.holiday === detail
+        node.setAttribute('display', show ? 'inline' : 'none')
+        if (show && detail === 'new-year' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          // 夜空里只绽放一次，避免持续吸引阅读时的注意力。
+          burst = node.animate([
+            { transform: 'scale(0.1)', opacity: 0 },
+            { transform: 'scale(0.8)', opacity: 0.85, offset: 0.3 },
+            { transform: 'translateY(8px) scale(1)', opacity: 0 },
+          ], { duration: 2200, fill: 'forwards' })
+        }
+      })
+    }
+    host.addEventListener('load', sync)
+    sync()
+    return () => {
+      host.removeEventListener('load', sync)
+      burst?.cancel()
+    }
+  }, [url, holiday])
+
+  if (!url)
+    return <noscript><object data={sceneUrl(hero)} type="image/svg+xml" tabIndex={-1} className="block size-full" /></noscript>
 
   return <object key={url} ref={ref} data={url} type="image/svg+xml" tabIndex={-1} className="block size-full" onError={() => onError(source)}><span className="block size-full" /></object>
 }

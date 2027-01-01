@@ -58,7 +58,7 @@ describe('节日主题预览 cookie', () => {
 const admin = { role: Role.ADMIN }
 
 describe('按 cookie 解析实际生效的主题（客户端）', () => {
-  it('未设置或自动时沿用布局按日期算出的主题', () => {
+  it('未设置或自动时沿用按日期算出的主题', () => {
     const fallback = BUILTIN_THEMES[0]
     expect(resolvePreviewThemeClient(fallback, admin)).toEqual({ theme: fallback, override: false })
     writePreviewCookie(THEME_PREVIEW_AUTO)

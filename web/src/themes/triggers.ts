@@ -5,7 +5,7 @@ import type { MonthDay, MonthDayRange, ThemeDefinition, ThemeSchedule } from './
  * 纯函数，只依赖 Intl，不引农历库：Node 与浏览器内置的中国农历历法足够判断春节、中秋等日期。
  */
 
-// 固定时区：让所有访客在同一刻进入、退出节日主题，也保证服务端与客户端算出的结果一致
+// 固定时区：让所有访客在同一刻进入、退出节日主题
 const TIME_ZONE = 'Asia/Shanghai'
 
 const SOLAR_FORMAT = new Intl.DateTimeFormat('en-CA', {

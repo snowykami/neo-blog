@@ -1068,7 +1068,7 @@
       "page_background_enabled": "啟用自訂背景",
       "page_background_enabled_desc": "關閉時使用純色背景（主題色衍生的底色）",
       "page_background_decorations": "顯示節日裝飾",
-      "page_background_decorations_desc": "節日期間在正文兩側留白處顯示插畫；窄螢幕（<1536px）自動隱藏",
+      "page_background_decorations_desc": "在首頁動態風景中顯示節日細節，例如中秋滿月和新春燈籠。",
       "page_background_image": "背景圖",
       "page_background_image_desc": "填了就鋪滿網誌的非內容區（內容卡片浮在其上），清空即回到純色背景",
       "page_background_blur": "高斯模糊",
@@ -4817,7 +4817,6 @@
     "title": "節日主題",
     "enable": "開啟節日主題",
     "disable": "關閉節日主題",
-    "color_override_hint": "節日主題生效中，關閉後切換自訂配色",
     "names": {
       "spring-festival": "春節",
       "lantern-festival": "元宵節",
@@ -4833,7 +4832,6 @@
       "childrens-day": "兒童節",
       "national-day": "國慶節",
       "teachers-day": "教師節",
-      "double-eleven": "雙十一",
       "programmers-day": "程式設計師節"
     }
   },

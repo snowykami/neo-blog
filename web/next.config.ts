@@ -71,8 +71,6 @@ export default (phase: string): NextConfig => {
       site: { stale: 300, revalidate: isDev ? 300 : 30, expire: isDev ? 300 : 3600 },
       // 按地址取的单条内容（文章、页面、用户）：浏览器缓存 60 秒（同改前 staleTimes.static），不进 App Shell，悬停时按链接预取
       detail: { stale: 60, revalidate: isDev ? 300 : 60, expire: isDev ? 300 : 3600 },
-      // 节日 / 季节主题：只按日期变化，生产环境 10 分钟算一次（浏览器挂载后按本机日期复核，见 themes/active-theme.server.ts）
-      theme: { stale: 300, revalidate: isDev ? 300 : 600, expire: isDev ? 300 : 3600 },
     },
     // 开发模式下不挂载自定义 Redis / 文件缓存处理器，避免开发时连 Redis、轮询标签或被 Next 的 dev tiered 内存层挡住失效；
     // 注意：不在开发态设置 cacheMaxMemorySize: 0，否则 Next 16.4 的 use-cache 每次请求后台重验证会覆写当前请求的

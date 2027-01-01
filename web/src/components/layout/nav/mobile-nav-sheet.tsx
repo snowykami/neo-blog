@@ -1,7 +1,7 @@
 'use client'
 
 import type { NavGroupItem, NavMenuItem } from './nav-shared'
-import { ChevronDownIcon, PaletteIcon, SparklesIcon } from 'lucide-react'
+import { ChevronDownIcon, PaletteIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useState } from 'react'
 import {
@@ -13,7 +13,6 @@ import { ScrollAffordance } from '@/components/common/scroll-affordance'
 import { ThemeModeToggle } from '@/components/common/theme-toggle'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
-import { useTheme } from '@/contexts/theme-context'
 import { useColorSchemeName } from '@/hooks/use-color-scheme-name'
 import { usePathname } from '@/i18n/navigation'
 import { cn } from '@/lib/utils'
@@ -140,7 +139,6 @@ function MobileColorSchemeButton({ sheetOpen }: { sheetOpen: boolean }) {
   const t = useTranslations('ColorScheme')
   const schemeName = useColorSchemeName()
   const { color, colorSchemes, selectColor } = useColorScheme()
-  const { theme, enabled: themeEnabled } = useTheme()
   const [popoverOpen, setPopoverOpen] = useState(false)
 
   useEffect(() => {
@@ -167,9 +165,7 @@ function MobileColorSchemeButton({ sheetOpen }: { sheetOpen: boolean }) {
             />
             <span className="truncate">{currentLabel}</span>
           </span>
-          {themeEnabled && theme
-            ? <SparklesIcon aria-hidden className="size-3.5 shrink-0 text-primary" />
-            : <PaletteIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
+          <PaletteIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         </button>
       </PopoverTrigger>
       <PopoverContent

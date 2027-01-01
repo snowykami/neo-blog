@@ -23,9 +23,9 @@ export interface ResolvedPageBackground {
   }
   /** 蒙版不透明度 0-1：图片越花，这里越高；没有图片时就是纯色背景的不透明度 */
   veil: number
-  /** 蒙版颜色；未设置时由 CSS 回退到 var(--background)，从而跟随明暗与节日主题 */
+  /** 蒙版颜色；未设置时由 CSS 回退到 var(--background)，从而跟随明暗 */
   veilColor?: string
-  /** 是否渲染节日装饰（两侧留白轨道） */
+  /** 是否渲染节日装饰（首页场景） */
   decorations: boolean
 }
 

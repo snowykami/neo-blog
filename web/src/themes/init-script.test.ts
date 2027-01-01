@@ -52,67 +52,28 @@ describe('首帧脚本：明暗解析', () => {
     expect(document.documentElement.classList.contains('dark')).toBe(true)
   })
 
-  it('节日绑定夜晚时优先用夜晚，即使系统是亮色', () => {
-    document.documentElement.setAttribute('data-theme', 'halloween')
+  it('旧节日属性和覆盖值不再改变明暗', () => {
     document.documentElement.setAttribute('data-theme-mode', 'dark')
+    localStorage.setItem('theme-mode-override', '{"id":"new-year","mode":"dark"}')
     localStorage.setItem('theme', 'light')
-    runScript()
-    expect(document.documentElement.classList.contains('dark')).toBe(true)
-  })
-
-  it('用户在节日期间手动改成亮色，就按用户的来', () => {
-    document.documentElement.setAttribute('data-theme', 'halloween')
-    document.documentElement.setAttribute('data-theme-mode', 'dark')
-    localStorage.setItem('theme-mode-override', JSON.stringify({ id: 'halloween', mode: 'light' }))
-    runScript()
-    expect(document.documentElement.classList.contains('dark')).toBe(false)
-  })
-
-  it('用户在节日期间手动选「跟随系统」也生效', () => {
-    document.documentElement.setAttribute('data-theme', 'halloween')
-    document.documentElement.setAttribute('data-theme-mode', 'dark')
-    localStorage.setItem('theme-mode-override', JSON.stringify({ id: 'halloween', mode: 'system' }))
-    runScript()
-    // 系统是亮色 → 亮色
-    expect(document.documentElement.classList.contains('dark')).toBe(false)
-
-    // 换成系统暗色 → 暗色
-    document.documentElement.className = ''
     setSystemDark(true)
     runScript()
-    expect(document.documentElement.classList.contains('dark')).toBe(true)
-  })
-})
-
-describe('首帧脚本：开关与标记清理', () => {
-  it('用户关掉节日主题时摘掉属性并回到自己的偏好', () => {
-    document.documentElement.setAttribute('data-theme', 'halloween')
-    document.documentElement.setAttribute('data-theme-effect', 'flicker')
-    document.documentElement.setAttribute('data-theme-mode', 'dark')
-    localStorage.setItem('theme-pack', 'off')
-    localStorage.setItem('theme', 'light')
-    runScript()
-    expect(document.documentElement.getAttribute('data-theme')).toBeNull()
-    expect(document.documentElement.getAttribute('data-theme-mode')).toBeNull()
     expect(document.documentElement.classList.contains('dark')).toBe(false)
+    expect(document.documentElement.style.colorScheme).toBe('light')
   })
 
-  it('手动标记属于别的节日时直接清掉', () => {
-    document.documentElement.setAttribute('data-theme', 'christmas')
-    document.documentElement.setAttribute('data-theme-mode', 'dark')
-    localStorage.setItem('theme-mode-override', JSON.stringify({ id: 'halloween', mode: 'light' }))
-    runScript()
-    expect(localStorage.getItem('theme-mode-override')).toBeNull()
-    // 标记失效后回到节日默认
-    expect(document.documentElement.classList.contains('dark')).toBe(true)
-  })
-
-  it('节日已经过去（没有 data-theme）时也清掉残留标记', () => {
-    localStorage.setItem('theme-mode-override', JSON.stringify({ id: 'halloween', mode: 'light' }))
-    localStorage.setItem('theme', 'dark')
-    runScript()
-    expect(localStorage.getItem('theme-mode-override')).toBeNull()
-    expect(document.documentElement.classList.contains('dark')).toBe(true)
+  it('本地存储不可用时也能跟随系统深色', () => {
+    setSystemDark(true)
+    const storage = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    try {
+      runScript()
+      expect(document.documentElement.style.colorScheme).toBe('dark')
+    }
+    finally {
+      storage.mockRestore()
+    }
   })
 
   it('本地配色方案仍然被应用', () => {

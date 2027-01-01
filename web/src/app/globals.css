@@ -109,7 +109,7 @@
   --card-foreground: var(--foreground);
   --popover: oklch(1 0 0);
   --popover-foreground: var(--foreground);
-  /* 优先使用 Radix Colors v3 官方色阶（styles/*.css），节日主题或未定义时回退到 --hue 动态 OKLCH 派生：
+  /* 优先使用 Radix Colors v3 官方色阶（styles/*.css），未定义时回退到 --hue 动态 OKLCH 派生：
    * 浅色文字/标题用 Step 11（白底严格 ≥ 4.5:1），浅彩底文字用 Step 11/12 混合（--radix-text，Step 3 上 ≥ 5.0:1），实心主按钮用 Step 9 */
   --primary: var(--radix-11, oklch(var(--primary-l) var(--chroma) var(--hue)));
   --primary-foreground: oklch(1 0 0);
@@ -242,7 +242,7 @@
 
 /* ---------------------------------------------------------------------------
  * 后台控制台：纯净无彩色中性灰底盘（对齐 luna-devops / Kumo UI）+ 品牌强调色
- * 后台用于高频管理、数据图表与长时写作，表面与边框解耦前台的高彩度色相与节日背景装饰，
+ * 后台用于高频管理、数据图表与长时写作，表面与边框解耦前台的高彩度色相，
  * 仅在主按钮、选中指示条与图表（--primary / --secondary / --ring / --chart-*）保留站点品牌色。
  * SSR 首帧由 [data-slot='sidebar-wrapper'] 兜底，水合后 html[data-console] 同步覆盖 body 与所有 Radix Portal 弹层
  * ------------------------------------------------------------------------- */
@@ -288,7 +288,7 @@ html.dark[data-console],
   --post-summary-fg: oklch(0.78 0 0);
 }
 
-/* Kumo UI 强调按钮表面变量（优先取 Radix Colors Step 9，兼容全部配色方案与节日主题） */
+/* Kumo UI 强调按钮表面变量（优先取 Radix Colors Step 9，兼容全部配色方案） */
 .kumo-btn-primary {
   --kumo-btn-token: var(--radix-btn, var(--radix-9, var(--primary)));
 }
@@ -316,54 +316,6 @@ html[data-console] body {
   background-image: none !important;
 }
 
-/* 后台与沉浸式编辑器内同步屏蔽节日主题的灯笼、飘雪、礼花等固定层伪元素动效，避免遮挡顶栏与长时写作合成开销 */
-html[data-console] body::before,
-html[data-console] body::after {
-  display: none !important;
-}
-
-/* ---------------------------------------------------------------------------
- * 主题包（节日 / 将来用户自定义）：把 html 上注入的 --theme-* 原料
- * 映射到既有 token。同时覆盖亮色与暗色（`html.dark[data-theme]` 特异性 0,2,1 高于
- * `.dark[data-user-color='...']` 的 0,2,0），确保暗色下节日主色不被用户配色覆盖；
- * 关闭主题只需移除 data-theme 属性即可整体回退。
- * 主题不提供任何尺寸 / 圆角 / 布局变量，所以不可能改变界面形状。
- * ------------------------------------------------------------------------- */
-html[data-theme],
-html.dark[data-theme] {
-  --hue: var(--theme-hue);
-  --chroma: var(--theme-chroma, 0.16);
-  --chroma-dark: var(--theme-chroma, 0.14);
-  --primary-l: var(--theme-primary-l, 0.56);
-  --primary-l-dark: var(--theme-primary-l-dark, 0.75);
-  /* 节日主题使用动态 --theme-hue，清空静态 Radix 色阶覆盖以自动回退到 OKLCH 派生 */
-  --radix-3: initial;
-  --radix-4: initial;
-  --radix-5: initial;
-  --radix-7: initial;
-  --radix-9: initial;
-  --radix-11: initial;
-  --radix-12: initial;
-  --radix-text: initial;
-  --radix-btn: initial;
-}
-
-/* 页面装饰渐变：固定背景，不参与布局、不吃事件；只在主题生效时存在 */
-html[data-theme] body {
-  background-image: var(--theme-overlay-light, none);
-  background-attachment: fixed;
-  background-repeat: no-repeat;
-}
-
-html.dark[data-theme] body {
-  background-image: var(--theme-overlay-dark, var(--theme-overlay-light, none));
-}
-
-/* 主色元素（按钮、色块）上叠加同色系透明渐变，制造「布料质感」，不影响对比度 */
-html[data-theme] .bg-primary {
-  background-image: var(--theme-primary-image, none);
-}
-
 /* 选中文字使用主色浅底 */
 ::selection {
   background-color: color-mix(in oklab, var(--primary) 25%, transparent);
@@ -381,7 +333,7 @@ html[data-theme] .bg-primary {
 }
 
 /* 首页头图底部透明渐变羽化：采用非线性多段缓动曲线避免人眼敏感的线性硬折痕，
- * 同时直接羽化到透明以无缝兼容 8 套配色、明暗模式、全站背景图与节日主题氛围渐变 */
+ * 同时直接羽化到透明以无缝兼容 8 套配色、明暗模式、全站背景图氛围渐变 */
 .home-hero-mask {
   -webkit-mask-image: linear-gradient(
     to bottom,

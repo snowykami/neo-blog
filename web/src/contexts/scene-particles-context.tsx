@@ -74,7 +74,7 @@ function writeStoredDisabled(disabled: boolean) {
 
 export function SceneParticlesProvider({ children }: { children: React.ReactNode }) {
   const { siteInfo } = useSiteInfo()
-  const { theme, enabled: themeEnabled } = useTheme()
+  const { ready: themeReady, theme, enabled: themeEnabled } = useTheme()
   const { user, loading: authLoading } = useAuth()
   const locale = useLocale()
 
@@ -110,7 +110,8 @@ export function SceneParticlesProvider({ children }: { children: React.ReactNode
   const resolved = useMemo(
     () =>
       resolveSceneParticle({
-        enabled: hydrated ? enabled : false,
+        // 登录和节日预览尚未确定时，不提前播放常驻或天气粒子。
+        enabled: hydrated && themeReady && enabled,
         configMode,
         themeEnabled,
         themeParticle: theme?.particle,
@@ -118,7 +119,7 @@ export function SceneParticlesProvider({ children }: { children: React.ReactNode
         canPreview,
         weather,
       }),
-    [hydrated, enabled, configMode, themeEnabled, theme?.particle, previewChoice, canPreview, weather],
+    [hydrated, themeReady, enabled, configMode, themeEnabled, theme?.particle, previewChoice, canPreview, weather],
   )
 
   // 仅当存在实际消费天气粒子的界面表面（排除 /auth、/oauth、非外观控制台）、鉴权完成、

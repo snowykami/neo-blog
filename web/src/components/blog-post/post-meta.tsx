@@ -154,7 +154,7 @@ export function PostStats({
 }) {
   const t = useTranslations('Common')
   // key 用固定的统计项名，不用文本值：浏览量/点赞数同为 0 或相等时文本 key 会重复
-  // 图标统一收敛成同一签名：这些图标会随主题包变化（见 contexts/theme-context）
+  // 图标统一收敛成同一签名
   const items: { key: string, icon: ComponentType<{ className?: string }>, text: ReactNode }[] = [
     { key: 'words', icon: FileTextIcon, text: t('word_count', { count: words }) },
     { key: 'minutes', icon: ClockIcon, text: t('reading_time', { count: minutes }) },

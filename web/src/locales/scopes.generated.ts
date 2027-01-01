@@ -217,6 +217,7 @@ export const SCOPES = {
     'ImageCompress',
     'SceneParticles',
     'ThemePack',
+    'TopbarIsland',
   ],
   'console/labels': [
     'Console.categories',

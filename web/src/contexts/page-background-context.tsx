@@ -13,11 +13,9 @@ import { mergePageBackground } from '@/utils/common/page-background'
  * 背景不是「一张写死的图」，而是一个可以放任意内容的层：
  * - 站点信息里配的底色 / 背景图 / 高斯模糊 / 遮罩（后台可调，见 Console → 全局设置 → 外观）；
  * - 页面级覆盖：任意页面调 `setPageBackground({ image, blur })` 或直接塞 `slots`；
- * - 节日主题的装饰（两侧留白插画）也由这一层统一渲染，因此**所有前台页面**都能享受，
- *   不再只挂在文章页上。
  *
  * 层的绘制顺序（从后到前）：
- *   底色 → base 槽位（任意内容）→ 背景图 → 遮罩 → 节日装饰 → left / right 槽位 → overlay 槽位
+ *   底色 → base 槽位（任意内容）→ 背景图 → 遮罩 → left / right 槽位 → overlay 槽位
  * 全部 `pointer-events: none`，不参与布局，内容区的宽度与不铺背景时完全一致。
  */
 
@@ -26,9 +24,9 @@ export interface PageBackgroundSlots {
   base?: ReactNode
   /** 背景图与遮罩之上：适合放噪点、暗角等整屏覆盖层 */
   overlay?: ReactNode
-  /** 左侧留白轨道，追加在节日装饰之后 */
+  /** 左侧留白轨道 */
   left?: ReactNode
-  /** 右侧留白轨道，追加在节日装饰之后 */
+  /** 右侧留白轨道 */
   right?: ReactNode
 }
 

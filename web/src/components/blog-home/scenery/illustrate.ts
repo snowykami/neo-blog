@@ -247,6 +247,8 @@ export function illustrate(d: Scene, top: number, id: string) {
       s += e(red, 4, -14, 2)
     return at(i * 197, 0, s)
   }
+  // 节日细节放在景物自身的图层里，随景物裁切、遮挡与视差移动。
+  const holiday = (name: string, content: string) => group(`data-holiday="${name}" display="none"`, content)
   const art: Record<Layer['type'], (o: Layer) => string> = {
     sky: () =>
       box(S[0], -40, -600, 1680, 600)
@@ -257,6 +259,11 @@ export function illustrate(d: Scene, top: number, id: string) {
         : '')
       + fade(0.57, glow(sun, sy, 175))
       + e('#fffde8', sun, sy, N ? 20 : 25)
+      + (N
+        ? holiday('mid-autumn', e('#fff6cb', sun, sy, 29))
+        + at(sun > 800 ? 535 : 1065, -top * 0.62, holiday('new-year', many(14, i =>
+          at(0, 0, line(i % 2 ? '#ffdb99' : '#ffefc4', 1.6, 'M0 -9Q2 -17 0 -29M0 -34v-1'), i % 2 ? 0.7 : 1, i * 360 / 14))))
+        : '')
       + fade(
         0.26,
         many(13, () => {
@@ -404,7 +411,11 @@ export function illustrate(d: Scene, top: number, id: string) {
             i * 214 - 18,
             0,
             line(I, 2.4, 'M0 0V-97M-6 -90H26M1 -68L21 -90')
-            + line(I, 1.2, 'M0 -97Q107 -77 214 -97M0 -76H214M107 -87V-76'),
+            + line(I, 1.2, 'M0 -97Q107 -77 214 -97M0 -76H214M107 -87V-76')
+            + (i % 2
+              ? holiday('lantern', line(I, 1, 'M24 -90v10') + e(red, 24, -73, 8, 7)
+              + box('#ffcc75', 21, -67, 6, 2) + line(red, 2, 'M24 -65v5'))
+              : ''),
           )),
     train: (o) => {
       const n = o.cars || 3

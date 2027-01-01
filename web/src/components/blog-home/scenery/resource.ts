@@ -6,6 +6,6 @@ export function sceneUrl(hero: HomeHeroSettings, time?: number) {
   let version = 2166136261
   for (let i = 0; i < input.length; i++)
     version = Math.imul(version ^ input.charCodeAt(i), 16777619)
-  const url = `/home-hero.svg?v=1-${(version >>> 0).toString(36)}`
+  const url = `/home-hero.svg?v=2-${(version >>> 0).toString(36)}`
   return time === undefined ? url : `${url}&time=${time}`
 }

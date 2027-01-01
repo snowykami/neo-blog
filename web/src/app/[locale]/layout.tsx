@@ -29,8 +29,6 @@ import { ThemeProvider } from '@/contexts/theme-context'
 import { resolveRouteLocale, routing } from '@/i18n/routing'
 import { BUILD_PLACEHOLDER_PARAM } from '@/lib/cache-tags'
 import { buildSeoRobots, buildSiteVerification, resolveHomeSeoDescription } from '@/lib/seo'
-import { themeAttributes, themeCssVars } from '@/themes'
-import { getActiveTheme } from '@/themes/active-theme.server'
 import { themeInitScript } from '@/themes/init-script'
 import { getServerImageOptimizeHosts } from '@/utils/common/image.server'
 import { getSiteMetadataIcons, safeMetadataBase } from '@/utils/common/siteinfo'
@@ -119,14 +117,14 @@ export default async function RootLayout({
 }>) {
   // 根布局对所有人输出同一份外壳：不读 Cookie、不查当前用户。
   // 登录状态、配色偏好、时区都在浏览器里补（见 AuthProvider、themeInitScript、ClientI18nProvider）；
-  // 节日 / 季节性主题只按日期计算且跨请求缓存，用户关闭主题的偏好、管理员的预览主题在客户端处理
+  // 节日问候、场景和粒子由客户端按日期决定，不参与首屏明暗或配色。
   // 界面语言来自 URL（[locale] 根参数，见 i18n/request.ts 与 proxy.ts）。不认识的语言段按 404 处理：
   // 前台地址都经 proxy 改写过，走到这里的只有 proxy 不处理的地址（/foo.png、/api/不存在），只返回 404 状态与空白页
   const locale = await rootLocale()
   if (!hasLocale(routing.locales, locale))
     notFound()
   setRequestLocale(locale)
-  const [siteInfo, theme] = await Promise.all([getCachedSiteInfo(), getActiveTheme()])
+  const siteInfo = await getCachedSiteInfo()
   const imageOptimizeHosts = getServerImageOptimizeHosts()
   const assetPreconnectOrigin = resolveAssetPreconnectOrigin(siteInfo.baseUrl)
   // 运行时环境变量优先；若未设置则回退到构建时内联的 NEXT_PUBLIC_ENABLE_TELEMETRY，默认开启
@@ -141,9 +139,6 @@ export default async function RootLayout({
       data-telemetry={telemetryEnabled}
       // 站点默认配色；访客 / 用户自己选的配色存在 localStorage，由 themeInitScript 在首帧前换上
       data-user-color={siteInfo?.defaultColorScheme || 'blue'}
-      // 主题色板以 CSS 自定义属性的形式注入，globals.css 里映射到既有 token
-      style={themeCssVars(theme) as React.CSSProperties}
-      {...themeAttributes(theme)}
     >
       <head>
         {assetPreconnectOrigin && (
@@ -168,7 +163,7 @@ export default async function RootLayout({
                 <DeferredAppUpdateChecker />
                 {/* ThemeProvider 要按登录用户的角色决定是否应用管理员的主题预览，所以放在 AuthProvider 里面 */}
                 <AuthProvider>
-                  <ThemeProvider theme={theme}>
+                  <ThemeProvider>
                     {/* 快捷登录弹窗里的注册表单要用到站点信息（验证码冷却），所以站点信息在弹窗外层 */}
                     <SiteInfoProvider initialData={siteInfo}>
                       <SceneParticlesProvider>

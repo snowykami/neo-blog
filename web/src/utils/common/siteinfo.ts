@@ -51,7 +51,7 @@ export interface PageBackground {
   veil?: number
   /** 蒙版颜色，任意 CSS 颜色；留空则跟随主题底色。没有背景图时这个颜色本身就是纯色背景 */
   veilColor?: string
-  /** 是否显示节日装饰（正文两侧留白处的插画） */
+  /** 是否显示节日装饰（首页场景） */
   decorations?: boolean
 }
 

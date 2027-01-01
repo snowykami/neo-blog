@@ -124,12 +124,11 @@ export function ColorSchemeCircles({
 
 /**
  * 节日主题与场景粒子双开关：
- * - 节日主题开关：仅当前有生效节日时显示；开启时提示上方自定义配色会被节日覆盖；
+ * - 节日主题开关：仅当前有生效节日时显示；
  * - 场景粒子开关：总控所有 Canvas 粒子（节日自带粒子与实时天气粒子）；关闭节日主题时粒子自动回落至实时天气/站点设置。
  */
 export function ThemePackSection() {
   const t = useTranslations('ThemePack')
-  const tMode = useTranslations('ThemeMode')
   const tParticles = useTranslations('SceneParticles')
   const { theme, enabled, setEnabled } = useTheme()
   const particles = useSceneParticles()
@@ -162,14 +161,6 @@ export function ThemePackSection() {
             <span className="flex min-w-0 items-center gap-1.5">
               <SparklesIcon aria-hidden className="size-3.5 shrink-0 text-primary" />
               <span className="truncate">{themeName}</span>
-              {/* 节日绑定的明暗：让用户知道当前为什么是夜里 */}
-              {theme.mode && (
-                <span className="shrink-0 text-muted-foreground/70">
-                  ·
-                  {' '}
-                  {tMode(`${theme.mode}_mode`)}
-                </span>
-              )}
             </span>
             <Switch
               checked={enabled}
@@ -178,11 +169,6 @@ export function ThemePackSection() {
               title={enabled ? t('disable') : t('enable')}
             />
           </label>
-          {enabled && (
-            <p className="text-[11px] leading-snug text-muted-foreground/80">
-              {t('color_override_hint')}
-            </p>
-          )}
         </>
       )}
 

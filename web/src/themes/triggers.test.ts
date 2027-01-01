@@ -1,6 +1,6 @@
+import type { ThemeDefinition } from './types'
 import { describe, expect, it } from 'vitest'
 import { BUILTIN_THEME_MAP, resolveActiveTheme, resolveScheduledTheme } from './index'
-import { parseThemeDefinition } from './schema'
 import { isWithinRange, matchesSchedule } from './triggers'
 
 /** 用固定时刻（北京时间的正午）构造时间，避免测试机器时区影响结果 */
@@ -42,18 +42,18 @@ describe('matchesSchedule', () => {
 })
 
 describe('resolveScheduledTheme', () => {
-  const themed = parseThemeDefinition({
+  const themed: ThemeDefinition = {
     id: 'test-theme',
     priority: 10,
     schedule: { lunar: [[8, 14], [8, 16]] },
-    tokens: { hue: 42 },
-  })!
-  const stronger = parseThemeDefinition({
+    icon: 'star',
+  }
+  const stronger: ThemeDefinition = {
     id: 'stronger-theme',
     priority: 20,
     schedule: { lunar: [[8, 14], [8, 16]] },
-    tokens: { hue: 88 },
-  })!
+    icon: 'star',
+  }
 
   it('区间重叠时取 priority 更大的', () => {
     expect(resolveScheduledTheme([themed, stronger], beijingNoon('2026-09-25'))?.id).toBe('stronger-theme')

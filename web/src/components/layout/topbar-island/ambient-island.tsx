@@ -16,7 +16,6 @@ import {
   CloudSunIcon,
   MoonIcon,
   MoonStarIcon,
-  PartyPopperIcon,
   SunIcon,
   SunriseIcon,
   SunsetIcon,
@@ -156,11 +155,8 @@ function writeStorage(storage: () => Storage, key: string, value: string) {
   }
 }
 
-/** 节日问候黑名单：清明以追思为主，不弹欢快问候 */
-const SILENT_HOLIDAY_IDS = new Set(['qingming'])
-
 /**
- * 氛围彩蛋：节日主题生效的日子里，当天第一次进站提示「今天是某某节」（图标用节日主题的点赞图形）；
+ * 氛围彩蛋：节日主题生效的日子里，当天第一次进站提示「今天是某某节」（图标用节日专属图形）；
  * 否则每个浏览会话问候一次（按访客本地时间分时段，登录后带上昵称，后台开启时附带当地天气）
  */
 export function AmbientIsland({ settings }: { settings: IslandSettings }) {
@@ -178,19 +174,19 @@ export function AmbientIsland({ settings }: { settings: IslandSettings }) {
       return
     let cancelled = false
     const timer = window.setTimeout(async () => {
-      // 节日：仅当今天日期实际命中该节日（排除管理员预览非当日节日）且不在静默名单内才问候
+      // 节日：仅当今天日期实际命中该节日（排除管理员预览非当日节日）且配置了问候图标才问候
       const todayTheme = resolveActiveTheme()
+      const HolidayIcon = getThemeIcon(theme?.icon)
       if (
         settings.holiday
         && themeEnabled
         && theme?.schedule
         && todayTheme?.id === theme.id
-        && !SILENT_HOLIDAY_IDS.has(theme.id)
+        && HolidayIcon
       ) {
         const now = new Date()
         const mark = `${theme.id}:${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`
         if (readStorage(() => localStorage, HOLIDAY_KEY) !== mark) {
-          const HolidayIcon = getThemeIcon(theme.icons?.like) ?? PartyPopperIcon
           if (pushIslandAlert({
             key: 'holiday',
             feature: 'holiday',

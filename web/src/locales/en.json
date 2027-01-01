@@ -1068,7 +1068,7 @@
       "page_background_enabled": "Enable custom background",
       "page_background_enabled_desc": "When off, the plain theme-derived background is used",
       "page_background_decorations": "Show seasonal decorations",
-      "page_background_decorations_desc": "Illustrations in the empty side margins during festivals; hidden below 1536px",
+      "page_background_decorations_desc": "Show seasonal details in the animated home scene, such as a harvest moon or New Year lanterns.",
       "page_background_image": "Background image",
       "page_background_image_desc": "Once set, it fills the whole blog background behind the content cards; clear it to return to a plain background",
       "page_background_blur": "Gaussian blur",
@@ -4817,7 +4817,6 @@
     "title": "Seasonal theme",
     "enable": "Enable seasonal theme",
     "disable": "Disable seasonal theme",
-    "color_override_hint": "Holiday theme is active; turn it off to apply a custom color",
     "names": {
       "spring-festival": "Spring Festival",
       "lantern-festival": "Lantern Festival",
@@ -4833,7 +4832,6 @@
       "childrens-day": "Children's Day",
       "national-day": "National Day",
       "teachers-day": "Teachers' Day",
-      "double-eleven": "Double 11",
       "programmers-day": "Programmers' Day"
     }
   },
