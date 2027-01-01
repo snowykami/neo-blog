@@ -146,13 +146,27 @@ function formatSiteSnippet(format: CopyFormat, card: { name: string, url: string
   }
 }
 
-export function FriendsDirectory({ initialData, referenceUtcYear }: { initialData: PublicFriendsData, referenceUtcYear?: number }) {
+export function FriendsDirectory({ initialData, referenceTime }: { initialData: PublicFriendsData, referenceTime?: number }) {
   const t = useTranslations('Friends')
   const operationT = useOperationT()
   const errorMessageT = useErrorMessageT()
   const presetT = useFriendPresetTranslator()
   const { user } = useAuth()
   const { siteInfo: runtimeSiteInfo } = useSiteInfo()
+
+  // 首屏沿用缓存时间，挂载后校准并在本地午夜统一刷新所有友链角标。
+  const [today, setToday] = useState(referenceTime)
+  useEffect(() => {
+    let timer: number
+    function refresh() {
+      const now = new Date()
+      setToday(now.getTime())
+      const midnight = new Date(now).setHours(24, 0, 0, 0)
+      timer = window.setTimeout(refresh, midnight - now.getTime())
+    }
+    refresh()
+    return () => window.clearTimeout(timer)
+  }, [])
 
   const [publicData, setPublicData] = useState<PublicFriendsData>(initialData)
   const [sortMode, setSortMode] = useState<FriendSortMode>(initialData.sortMode ?? 'manual')
@@ -905,7 +919,7 @@ export function FriendsDirectory({ initialData, referenceUtcYear }: { initialDat
                                 key={link.id}
                                 item={link}
                                 showActivityBadge={sortMode === 'activity'}
-                                referenceUtcYear={referenceUtcYear}
+                                referenceTime={today}
                               />
                             ))}
                           </div>

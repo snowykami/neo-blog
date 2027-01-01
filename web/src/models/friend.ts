@@ -1,4 +1,5 @@
 import type { UserBrief } from './user'
+import { getDateInTimeZone } from '@/utils/common/time-zone'
 
 export const FRIEND_GROUP_PRESETS = ['friends', 'seniors', 'official', 'projects', 'tech', 'others', 'custom'] as const
 export type FriendGroupPresetKey = (typeof FRIEND_GROUP_PRESETS)[number]
@@ -617,9 +618,9 @@ export function parseFriendTextSnippet(raw: string): ParsedFriendSnippet {
 }
 
 /**
- * 将后端返回的友链最新文章 ISO 时间格式化为跨时区确定性的 YYYY-MM-DD（避免 SSR 水合偏移）
+ * 将后端返回的友链最新文章 ISO 时间格式化为YYYY-MM-DD，默认使用 UTC
  */
-export function formatFriendPostDate(raw?: string | null): string | null {
+export function formatFriendPostDate(raw?: string | null, timeZone?: string): string | null {
   if (!raw || typeof raw !== 'string')
     return null
   const trimmed = raw.trim()
@@ -628,23 +629,25 @@ export function formatFriendPostDate(raw?: string | null): string | null {
   const ms = Date.parse(trimmed)
   if (!Number.isFinite(ms) || ms <= 0)
     return null
-  return new Date(ms).toISOString().slice(0, 10)
+  const date = new Date(ms)
+  return timeZone ? getDateInTimeZone(timeZone, date) : date.toISOString().slice(0, 10)
 }
 
-/**
- * 将友链最新文章时间格式化为紧凑角标：与基准年份相同显示 MM-DD（如 11-27），其余显示 YYYY-MM（如 2025-03）。
- * 不在函数内隐式调用 `new Date()`，避免 Next.js 16 静态预渲染期间在 Client Component 中触发 unstable time 报错。
- */
+/** 按同一时区的日历日期计算天数，避免跨年和夏令时影响角标。 */
 export function formatFriendCompactPostDate(
-  raw?: string | null,
-  referenceUtcYear?: number,
+  full: string | null,
+  referenceDate: string | undefined,
+  locale: string,
 ): string | null {
-  const full = formatFriendPostDate(raw)
   if (!full)
     return null
-  const year = Number(full.slice(0, 4))
-  if (referenceUtcYear !== undefined && year === referenceUtcYear)
-    return full.slice(5)
+  if (referenceDate) {
+    const days = (Date.parse(referenceDate) - Date.parse(full)) / 86_400_000
+    if (days === 0 || days === 1)
+      return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(-days, 'day')
+    if (days > 1 && days <= 180)
+      return full.slice(5)
+  }
   return full.slice(0, 7)
 }
 

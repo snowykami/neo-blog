@@ -300,8 +300,10 @@ describe('friend-card 技术栈展示与双端悬浮窗', () => {
       root.render(
         React.createElement(NextIntlClientProvider, {
           locale: 'zh',
+          timeZone: 'UTC',
           messages: zhMessages,
           children: React.createElement(FriendCard, {
+            referenceTime: Date.parse('2027-01-01T00:00:00Z'),
             item: {
               name: 'Alice 博客',
               url: 'https://alice.example.com',
@@ -340,16 +342,18 @@ describe('friend-card 技术栈展示与双端悬浮窗', () => {
       root.render(
         React.createElement(NextIntlClientProvider, {
           locale: 'zh',
+          timeZone: 'Asia/Shanghai',
           messages: zhMessages,
           children: React.createElement(FriendCard, {
             showActivityBadge: true,
+            referenceTime: Date.parse('2026-12-31T16:01:00Z'),
             item: {
               name: 'Alice 博客',
               url: 'https://alice.example.com',
               avatar: 'https://alice.example.com/avatar.png',
               description: '技术与随笔',
               colorKey: 'sky',
-              lastPostAt: '2025-03-16T16:30:00Z',
+              lastPostAt: '2026-12-31T15:59:00Z',
             },
           }),
         }),
@@ -357,7 +361,8 @@ describe('friend-card 技术栈展示与双端悬浮窗', () => {
     })
     expect(container.querySelector('.friend-card-adaptive')?.className).toContain('h-[80px]')
     expect(container.querySelector('.friend-card-hover-date')).toBeNull()
-    expect(container.querySelector('.friend-card-meta time')?.textContent).toBe('2025-03 更新')
+    expect(container.querySelector('.friend-card-meta time')?.textContent).toBe('昨天 更新')
+    expect(container.querySelector('.friend-card-meta time')?.parentElement?.title).toBe('最近更新 2026-12-31 23:59:00')
 
     await act(async () => {
       root.unmount()

@@ -176,10 +176,19 @@ describe('formatFriendPostDate & sortFriendLinksInGroup', () => {
     expect(formatFriendPostDate('')).toBeNull()
     expect(formatFriendPostDate(null)).toBeNull()
     expect(formatFriendPostDate('not-a-date')).toBeNull()
+    expect(formatFriendPostDate('2026-12-31T16:00:00Z', 'Asia/Shanghai')).toBe('2027-01-01')
+  })
 
-    expect(formatFriendCompactPostDate('2026-11-29T08:15:30Z', 2026)).toBe('11-29')
-    expect(formatFriendCompactPostDate('2025-03-16T10:00:00Z', 2026)).toBe('2025-03')
-    expect(formatFriendCompactPostDate(null, 2026)).toBeNull()
+  it('uses a rolling 180-day window across calendar years', () => {
+    const compact = (date: string | null) => formatFriendCompactPostDate(date, '2027-01-01', 'zh')
+    expect(compact('2027-01-01')).toBe('今天')
+    expect(compact('2026-12-31')).toBe('昨天')
+    expect(compact('2026-12-30')).toBe('12-30')
+    expect(compact('2026-07-05')).toBe('07-05')
+    expect(compact('2026-07-04')).toBe('2026-07')
+    expect(compact(null)).toBeNull()
+    expect(formatFriendCompactPostDate('2026-01-01', '2026-12-31', 'zh')).toBe('2026-01')
+    expect(formatFriendCompactPostDate('2024-02-29', '2024-03-01', 'en')).toBe('yesterday')
   })
 
   it('sorts links within a group by latest post timestamp desc in activity mode and places timeless links after in manual order', () => {

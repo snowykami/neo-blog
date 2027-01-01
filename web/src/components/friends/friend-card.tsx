@@ -9,7 +9,7 @@ import type {
   FriendTechItem,
 } from '@/models/friend'
 import { InfoIcon, RssIcon, XIcon } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTimeZone, useTranslations } from 'next-intl'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ImageAvatar } from '@/components/common/avatar'
 import { FriendTechIcon, getFriendTechVisualMeta } from '@/components/friends/friend-tech-icon'
@@ -21,6 +21,7 @@ import {
   FRIEND_TECH_CATEGORIES,
   resolveFriendPalette,
 } from '@/models/friend'
+import { DEFAULT_TIME_ZONE, getDateInTimeZone } from '@/utils/common/time-zone'
 import './friend-card.css'
 
 const HOVER_OPEN_DELAY_MS = 60
@@ -542,14 +543,14 @@ export function FriendCard({
   item,
   interactive = true,
   showActivityBadge = false,
-  referenceUtcYear,
+  referenceTime,
   className,
 }: {
   item: FriendCardItem
   interactive?: boolean
   showActivityBadge?: boolean
-  /** 用于判断紧凑日期是否省略年份（MM-DD vs YYYY-MM）；由服务端缓存传入可避免 SSR 预渲染调用 new Date() */
-  referenceUtcYear?: number
+  /** 列表共享的基准时间戳（毫秒） */
+  referenceTime?: number
   className?: string
 }) {
   const t = useTranslations('Friends')
@@ -560,25 +561,31 @@ export function FriendCard({
     '--fl-c': String(palette.c),
   } as CSSProperties
 
-  // 未显式传入基准年份时，仅在客户端挂载后读取当前 UTC 年份，避免 Next.js 16 静态预渲染报错
-  const [clientUtcYear, setClientUtcYear] = useState<number | undefined>(undefined)
+  const locale = useLocale()
+  const timeZone = useTimeZone() ?? DEFAULT_TIME_ZONE
+  const [clientTime, setClientTime] = useState<number>()
   useEffect(() => {
-    if (referenceUtcYear !== undefined)
-      return
-    setClientUtcYear(new Date().getUTCFullYear())
-  }, [referenceUtcYear])
-  const effectiveUtcYear = referenceUtcYear ?? clientUtcYear
+    if (referenceTime === undefined)
+      setClientTime(Date.now())
+  }, [referenceTime])
+  const now = referenceTime ?? clientTime
 
   const primaryAvatar = item.avatarUrl || item.avatar || undefined
   const backupAvatar = item.avatarUrl && item.avatarUrl !== item.avatar ? item.avatar : undefined
   const techStack = useMemo(() => normalizeTechStack(item.techStack), [item.techStack])
   const avatarTech = useMemo(() => pickFriendAvatarTech(techStack), [techStack])
   const hasTechStack = techStack.length > 0
-  const lastPostDate = useMemo(() => formatFriendPostDate(item.lastPostAt), [item.lastPostAt])
-  const compactPostDate = useMemo(
-    () => formatFriendCompactPostDate(item.lastPostAt, effectiveUtcYear),
-    [item.lastPostAt, effectiveUtcYear],
-  )
+  const lastPostDate = useMemo(() => formatFriendPostDate(item.lastPostAt, timeZone), [item.lastPostAt, timeZone])
+  const compactPostDate = useMemo(() => {
+    const today = now === undefined ? undefined : getDateInTimeZone(timeZone, new Date(now))
+    return formatFriendCompactPostDate(lastPostDate, today, locale)
+  }, [lastPostDate, now, timeZone, locale])
+  const lastPostTitle = useMemo(() => {
+    if (!lastPostDate || !item.lastPostAt)
+      return undefined
+    const time = new Date(item.lastPostAt).toLocaleTimeString('en-GB', { timeZone })
+    return t('last_post_at', { date: `${lastPostDate} ${time}` })
+  }, [lastPostDate, item.lastPostAt, timeZone, t])
   const hasInfoPopover = hasTechStack || Boolean(lastPostDate)
   const hasSignal = Boolean(item.healthStatus && item.healthStatus !== 'unknown')
   const showPinnedDateBadge = Boolean(showActivityBadge && compactPostDate)
@@ -696,7 +703,7 @@ export function FriendCard({
           )}
           {showPinnedDateBadge && compactPostDate && (
             <span
-              title={lastPostDate ? t('last_post_at', { date: lastPostDate }) : undefined}
+              title={lastPostTitle}
               className="pointer-events-auto inline-flex h-[18px] shrink-0 items-center rounded-full bg-(--fl-pill-bg) px-1.5 text-[10px] leading-none font-medium whitespace-nowrap text-(--fl-sig) ring-1 ring-(--fl-pill-border) select-none"
             >
               <time

@@ -41,15 +41,15 @@ const EMPTY_PUBLIC_FRIENDS: PublicFriendsData = {
 }
 
 // 公开友链列表跨请求缓存：后台审核、增删改友链或分组时 friends 标签失效，修改站点信息时 site 标签失效
-// 同时在缓存边界内冻结 referenceUtcYear，透传给客户端卡片用于紧凑日期展示，避免预渲染期在 Client Component 中调用 new Date()
-async function loadPublicFriends(): Promise<{ data: PublicFriendsData, referenceUtcYear: number }> {
+// 同时在缓存边界内冻结 referenceTime，透传给客户端卡片用于紧凑日期展示，避免预渲染期在 Client Component 中调用 new Date()
+async function loadPublicFriends(): Promise<{ data: PublicFriendsData, referenceTime: number }> {
   'use cache'
   cacheLife('site')
   cacheTag(CacheTag.Friends, CacheTag.Site)
   const data = await getPublicFriends().then(res => res.data ?? EMPTY_PUBLIC_FRIENDS)
   return {
     data,
-    referenceUtcYear: new Date().getUTCFullYear(),
+    referenceTime: Date.now(),
   }
 }
 
@@ -57,10 +57,10 @@ export default async function FriendsPage() {
   const locale = resolveRouteLocale(await rootLocale())
   setRequestLocale(locale)
   skipBackendAtBuild()
-  const { data: initialData, referenceUtcYear } = await loadPublicFriends()
+  const { data: initialData, referenceTime } = await loadPublicFriends()
   return (
     <SiteShell>
-      <FriendsDirectory initialData={initialData} referenceUtcYear={referenceUtcYear} />
+      <FriendsDirectory initialData={initialData} referenceTime={referenceTime} />
     </SiteShell>
   )
 }
